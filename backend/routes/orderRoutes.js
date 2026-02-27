@@ -605,7 +605,7 @@ router.post("/bill-preview", verifyToken, async (req, res) => {
     }
 
     /* GET MENU DATA */
-    const ids = cart.map(i => i.id);
+    const ids = cart.map(i =>  i.id);
 
     const [items] = await db.query(
       `SELECT id, price, name FROM menu WHERE id IN (?)`,

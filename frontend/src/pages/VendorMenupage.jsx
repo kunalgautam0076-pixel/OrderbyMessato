@@ -6,7 +6,6 @@ import "./VendorMenuPage.css";
    HELPERS
 ══════════════════════════════════════════════ */
 const todayStr = () => new Date().toISOString().split("T")[0];
-
 const fmtDate = (d) => {
   if (!d) return "";
   return new Date(d).toLocaleDateString("en-IN", {

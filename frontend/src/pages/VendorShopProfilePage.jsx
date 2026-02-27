@@ -287,10 +287,12 @@ const submitProfile = async () => {
   try {
     const token = localStorage.getItem("token");
 
+
     if (!token) {
       alert("Please login again");
       return;
     }
+
 
     const formData = new FormData();
 
@@ -311,24 +313,18 @@ const submitProfile = async () => {
     formData.set("longitude", form.longitude || "");
     formData.set("location", form.location || "");
 
-    await API.post("/vendor/profile", formData);
+    const res = await API.post("/vendor/profile", formData, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "multipart/form-data"
+      }
+    });
 
-    // update local vendor status
-    const vendor = JSON.parse(localStorage.getItem("vendor"));
-
-    localStorage.setItem(
-      "vendor",
-      JSON.stringify({
-        ...vendor,
-        status: "pending"
-      })
-    );
-
+    alert(res.data.message);
     navigate("/vendor-dashboard");
 
   } catch (err) {
-    console.error("PROFILE SAVE ERROR:", err.response?.data || err.message);
-    alert(err.response?.data?.message || "Profile save failed");
+    console.log("FULL ERROR 👉", err.response?.data || err);
   }
 };
 useEffect(() => {

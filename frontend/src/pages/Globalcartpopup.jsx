@@ -1,11 +1,14 @@
 import { useCart } from "../components/useCart";
 import { useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
 import "./Globalcartpopup.css";
 
 const Globalcartpopup = () => {
   const { cart, setCartOpen } = useCart();
   const location = useLocation();
   const navigate = useNavigate();
+
+  const [visible, setVisible] = useState(true);
 
   const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
 
@@ -21,7 +24,21 @@ const Globalcartpopup = () => {
     totalItems === 0 ||
     hideOnRoutes.some((route) =>
       location.pathname.startsWith(route)
-    );
+    ) ||
+    !visible;
+
+  /* ✅ AUTO HIDE AFTER 5 SECONDS */
+  useEffect(() => {
+    if (totalItems > 0) {
+      setVisible(true);
+
+      const timer = setTimeout(() => {
+        setVisible(false);
+      }, 5000);
+
+      return () => clearTimeout(timer);
+    }
+  }, [totalItems]);
 
   if (shouldHide) return null;
 
