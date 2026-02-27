@@ -9,7 +9,7 @@
 //     role: "admin",          // 🔥 THIS IS THE KEY
 //   },
 //   process.env.JWT_SECRET,   // 🔥 SAME SECRET AS verifyUser
-//   { expiresIn: "1d" }
+//   { expiresIn: process.env.JWT_EXPIRES }
 // );
 
 // res.json({

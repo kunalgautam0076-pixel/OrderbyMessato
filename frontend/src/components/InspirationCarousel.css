@@ -1,7 +1,7 @@
 /* ================= SECTION ================= */
 .inspiration-section {
   width: 100%;
-  padding: 40px 60px;
+  padding: 40px 30px;
   box-sizing: border-box;
 }
 
@@ -11,13 +11,14 @@
   font-weight: 600;
   margin-bottom: 24px;
   color: #0f172a;
+  font-family:Georgia, 'Times New Roman', Times, serif;
 }
 
 /* ================= ROW ================= */
 .inspiration-row {
   display: flex;
-  gap: clamp(12px, 3vw, 60px);   /* adaptive gap */
-  overflow-x: auto;
+  gap: clamp(80px, 9vw, 120px);
+  overflow:hidden;
   scroll-behavior: smooth;
   width: 100%;
   padding-bottom: 16px;

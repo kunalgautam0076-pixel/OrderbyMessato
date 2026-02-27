@@ -67,3 +67,6 @@ node_modules
 backend/.env
 
 
+# Ignore generated bills
+backend/bills/
+backend/bills/

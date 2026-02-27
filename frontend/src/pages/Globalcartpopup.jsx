@@ -1,38 +1,65 @@
+import { useCart } from "../components/useCart";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
-import { useCart } from "../components/useCart";   // ⭐ add this
 import "./Globalcartpopup.css";
 
 const Globalcartpopup = () => {
-  const [data, setData] = useState(null);
-  const { setCartOpen } = useCart();  // ⭐ access drawer control
+  const { cart, setCartOpen } = useCart();
+  const location = useLocation();
+  const navigate = useNavigate();
 
+  const [visible, setVisible] = useState(true);
+
+  const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
+
+  const totalPrice = cart.reduce(
+    (sum, item) => sum + item.quantity * item.price,
+    0
+  );
+
+  /* ✅ HIDE ON CART + PAYMENT PAGES */
+  const hideOnRoutes = ["/cart", "/payment"];
+
+  const shouldHide =
+    totalItems === 0 ||
+    hideOnRoutes.some((route) =>
+      location.pathname.startsWith(route)
+    ) ||
+    !visible;
+
+  /* ✅ AUTO HIDE AFTER 5 SECONDS */
   useEffect(() => {
-    const handler = (e) => {
-      setData(e.detail);
+    if (totalItems > 0) {
+      setVisible(true);
 
-      setTimeout(() => {
-        setData(null);
-      }, 2000);
-    };
+      const timer = setTimeout(() => {
+        setVisible(false);
+      }, 5000);
 
-    window.addEventListener("show-cart-popup", handler);
-    return () => window.removeEventListener("show-cart-popup", handler);
-  }, []);
+      return () => clearTimeout(timer);
+    }
+  }, [totalItems]);
 
-  if (!data) return null;
+  if (shouldHide) return null;
 
   return (
     <div
       className="global-cart-popup"
-      onClick={() => setCartOpen(true)}   // ⭐ OPEN DRAWER
+      onClick={() => {
+        setCartOpen(true);
+        navigate("/cart");
+      }}
     >
-      <img src={data.image} alt={data.name} />
-
-      <div>
-        <h4>{data.name}</h4>
-        <p>₹{data.price}</p>
-        <span>Item added sucessfully</span>
+      <div className="cart-popup-left">
+        <h4>
+          {totalItems} item{totalItems > 1 && "s"} added
+        </h4>
+        <p>₹{totalPrice}</p>
       </div>
+
+      <button className="view-cart-btn">
+        View Cart 🛒
+      </button>
     </div>
   );
 };

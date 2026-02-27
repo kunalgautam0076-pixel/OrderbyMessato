@@ -10,33 +10,35 @@ function UserLogin() {
   const [password, setPassword] = useState("");
   const navigate = useNavigate();
 
- const handleLogin = async (e) => {
+const handleLogin = async (e) => {
   e.preventDefault();
-  // console.log("🔐 Login clicked");
 
   try {
     const res = await axios.post(
       "http://localhost:5000/api/auth/login",
       { email, password },
       {
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         withCredentials: true,
       }
     );
 
     console.log("✅ LOGIN RESPONSE:", res.data);
 
-    // store data
-    localStorage.setItem("user", JSON.stringify(res.data.user));
+  if (res.data.role === "vendor") {
+  localStorage.setItem("vendor", JSON.stringify(res.data.vendor));
+} else {
+  localStorage.setItem("user", JSON.stringify(res.data.user));
+}
     localStorage.setItem("isLoggedIn", "true");
     localStorage.setItem("token", res.data.token);
     localStorage.setItem("role", res.data.role);
 
+    /* ⭐ ADD THIS LINE */
+    window.dispatchEvent(new Event("auth-changed"));
+
     alert(res.data.message || "Login successful");
 
-    // ✅ ROLE BASED REDIRECT (ONLY ONCE)
     if (res.data.role === "vendor") {
       navigate("/vendor-dashboard/home", { replace: true });
     } else {
@@ -45,11 +47,7 @@ function UserLogin() {
 
   } catch (err) {
     console.error("❌ LOGIN ERROR:", err);
-
-    alert(
-      err?.response?.data?.message ||
-      "Login failed. Please try again."
-    );
+    alert(err?.response?.data?.message || "Login failed. Please try again.");
   }
 };
 

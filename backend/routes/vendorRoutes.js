@@ -140,12 +140,13 @@ router.post(
     { name: "profileImage", maxCount: 1 },
     { name: "fssaiCert", maxCount: 1 },
     { name: "gstCert", maxCount: 1 },
-    { name: "shopAct", maxCount: 1 },
-    { name: "addressDoc", maxCount: 1 },
+     { name: "aadhaarDoc", maxCount: 1 },
+    { name: "panDoc", maxCount: 1 },
     { name: "ownerId", maxCount: 1 }
   ]),
   vendorController.saveVendorProfile
 );
+
 
 /* =======================
    GET VENDOR PROFILE
@@ -201,6 +202,15 @@ router.get("/reverse-geocode", async (req, res) => {
     res.status(500).json({ message: "Failed to fetch location" });
   }
 });
+
+
+
+
+
+
+
+// router.get("/wallet", verifyToken, vendorController.getVendorWallet);
+router.get("/earnings-dashboard", verifyToken, vendorController.getVendorEarningsDashboard);
 
 
 

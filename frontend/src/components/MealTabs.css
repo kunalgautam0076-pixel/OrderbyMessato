@@ -1,22 +1,30 @@
 /* ================= MEAL NAVBAR ================= */
 .meal-navbar {
-  display: flex;
-  align-items: center;
-  gap: 190px;
+ position: sticky;
+  /* top: var(--navbar-height); */
+  top:0;
+  z-index: 999;
 
-  padding: 16px 300px;
+  display: flex;
+  justify-content: center;        /* 🔥 center tabs */
+  align-items: center;
+
+  width: 100%;
   background: #ffffff;
   border-bottom: 1px solid #e5e7eb;
-  width: 100%;
+  gap:200px ;
+  padding: 14px 16px;
 
-  overflow-x: auto;        /* 🔥 important for mobile */
-  scrollbar-width: none;  /* Firefox */
+  overflow-x: auto;
+  scrollbar-width: none; /* Firefox */
 }
 
 .meal-navbar::-webkit-scrollbar {
   display: none;           /* Chrome */
 }
-
+.meal-navbar > * {
+  flex-shrink: 0;
+}
 /* ================= TAB ITEM ================= */
 .meal-item {
   display: flex;
@@ -24,7 +32,7 @@
   gap: 8px;
   white-space: nowrap;
 
-  font-size: 14px;
+  font-size: clamp(13px, 1vw, 15px);
   font-weight: 500;
   color: #64748b;
 
@@ -32,7 +40,12 @@
   position: relative;
   padding-bottom: 8px;
 
-  transition: color 0.2s ease;
+  transition: 0.25s ease;
+}
+
+/* spacing between tabs */
+.meal-item:not(:last-child) {
+  margin-right: clamp(24px, 6vw, 80px);
 }
 
 /* ICON */
@@ -51,7 +64,7 @@
   font-weight: 600;
 }
 
-/* ACTIVE UNDERLINE (DESKTOP) */
+/* ACTIVE UNDERLINE */
 .meal-item.active::after {
   content: "";
   position: absolute;
@@ -65,32 +78,32 @@
 
 /* ================= TABLET ================= */
 @media (max-width: 992px) {
-  .meal-navbar {
-    gap: 28px;
-    padding: 14px 50px;
-  }
-
-  .meal-item {
-    font-size: 13px;
-  }
-
-  .meal-item.active::after {
-    bottom: -8px;
+  .meal-item:not(:last-child) {
+    margin-right: 40px;
   }
 }
 
 /* ================= MOBILE ================= */
 @media (max-width: 600px) {
+
   .meal-navbar {
-    gap: 25px;
-    padding: 12px 50px;
+    justify-content: flex-start; 
+    gap:10px;
+    padding-top: 30px;  /* allow scroll */
   }
 
   .meal-item {
     font-size: 13px;
   }
 
+  .meal-item:not(:last-child) {
+    margin-right: 28px;
+  }
+
   .meal-item.active::after {
-    display: none; /* cleaner on mobile */
+    display: none; /* cleaner mobile UI */
   }
 }
+
+
+

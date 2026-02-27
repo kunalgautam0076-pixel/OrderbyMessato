@@ -1,134 +1,209 @@
-/* ===== PAGE WRAPPER ===== */
+/* PAGE BASE */
+
+.page-with-navbar {
+  min-height: 100vh;
+  background: #f6f7fb;
+  padding-top: 90px; /* prevents navbar overlap */
+}
+
+/* CONTAINER */
+
 .order-details-container {
-  max-width: 900px;
-  margin: 40px auto;
-  padding: 16px;
+  max-width: 820px;
+  margin: auto;
+  padding: 20px;
 }
 
-/* ===== PAGE TITLE ===== */
-.order-details-container h2 {
-  text-align: center;
-  margin-bottom: 28px;
-  font-size: 26px;
-  color: #0f172a;
-}
+/* COMMON CARD */
 
-/* ===== MAIN CARD ===== */
-.details-card {
-  background: #ffffff;
-  border-radius: 18px;
-  padding: 28px;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.08);
-}
-
-/* ===== BASIC INFO ===== */
-.details-card p {
-  font-size: 15px;
-  color: #334155;
-  margin: 8px 0;
-  line-height: 1.6;
-}
-
-.details-card strong {
-  color: #0f172a;
-}
-
-/* ===== HIGHLIGHT STATUS ===== */
-.details-card p strong + span {
-  font-weight: 600;
-}
-
-.details-card .status {
-  color: #2563eb;
-  font-weight: 600;
-}
-
-/* ===== DIVIDER ===== */
-.details-card hr {
-  margin: 24px 0;
-  border: none;
-  height: 1px;
-  background: linear-gradient(to right, transparent, #e2e8f0, transparent);
-}
-
-/* ===== SECTION BLOCK ===== */
-.section {
-  background: #f8fafc;
+.summary-card,
+.bill-card1,
+.details-card1,
+.help-card {
+  background: #fff;
   border-radius: 14px;
   padding: 18px;
-  margin-bottom: 22px;
-  border: 1px solid #e2e8f0;
+  margin-bottom: 18px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
 }
 
+/* HEADINGS */
 
-/* ===== SECTION TITLE ===== */
-.section h4 {
+.summary-card h3,
+.bill-card1 h3,
+.details-card1 h3,
+.help-card h3 {
   margin-bottom: 12px;
-  font-size: 16px;
-  color: #1e293b;
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  font-size: 18px;
+  font-weight: 600;
 }
 
-/* ===== ITEMS LIST ===== */
-.section ul {
-  padding-left: 18px;
-}
+/* ARRIVAL TEXT */
 
-.section ul li {
-  font-size: 14px;
-  color: #475569;
+.arrival {
+  color: #16a34a;
+  font-weight: 500;
   margin-bottom: 6px;
 }
 
-/* ===== VENDOR TEXT ===== */
-.section p {
-  font-size: 14px;
-  color: #334155;
+/* INVOICE LINK */
+
+.invoice {
+  display: inline-block;
+  color: #16a34a;
+  font-weight: 500;
+  margin-bottom: 12px;
+  cursor: pointer;
+  text-decoration: none;
 }
 
-/* ===== BACK BUTTON ===== */
-.back-btn {
-  /* display: inline-block; */
-  margin-top: 28px;
-  background: linear-gradient(135deg, #2563eb, #1d4ed8);
-  width: 100%;
-  color: #181717;
-  border: none;
-  padding: 14px 26px;
-  border-radius: 4px;
+/* ITEM COUNT */
+
+.item-count {
   font-size: 14px;
+  color: #666;
+  margin-bottom: 10px;
+}
+
+/* ITEM ROW */
+
+.summary-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+}
+
+/* ITEM IMAGE */
+
+.summary-item img {
+  width: 58px;
+  height: 58px;
+  object-fit: cover;
+  border-radius: 10px;
+  margin-right: 12px;
+}
+
+/* ITEM INFO */
+
+.summary-item h4 {
+  font-size: 15px;
+  margin-bottom: 4px;
+}
+
+.summary-item p {
+  font-size: 13px;
+  color: #666;
+}
+
+/* PRICE RIGHT */
+
+.summary-item span {
+  font-weight: 600;
+  font-size: 15px;
+}
+
+/* BILL ROW */
+
+.bill-row {
+  display: flex;
+  justify-content: space-between;
+  margin: 10px 0;
+  font-size: 15px;
+}
+
+/* TOTAL */
+
+.bill-row.total {
+  border-top: 1px dashed #ddd;
+  padding-top: 12px;
+  font-size: 17px;
+  color: #1d4ed8;
+}
+
+/* ORDER DETAILS TEXT */
+
+.details-card1 p {
+  margin: 6px 0;
+  font-size: 14px;
+}
+
+/* REORDER BUTTON */
+
+.reorder-btn {
+  width: 100%;
+  background: linear-gradient(to right, #2563eb, #1d4ed8);;
+  color: #fff;
+  border: none;
+  padding: 14px;
+  border-radius: 10px;
+  font-size: 16px;
   font-weight: 600;
   cursor: pointer;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  margin-bottom: 18px;
+}
+
+.reorder-btn:hover {
+  background: linear-gradient(to right, #2563eb, #1d4ed8);
+}
+
+/* HELP CARD */
+
+.help-card {
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.help-card:hover {
+  background: #f9fafb;
+}
+
+.chat-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #6b7280;
+  margin-top: 8px;
+}
+
+/* BACK BUTTON */
+
+.back-btn {
+  width: 100%;
+  background: linear-gradient(to right, #2563eb, #1d4ed8);
+  color: white;
+  border: none;
+  padding: 14px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
 }
 
 .back-btn:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.3);
+  opacity: 0.95;
 }
 
-/* ===== CENTER TEXT ===== */
+/* CENTER TEXT */
+
 .center {
   text-align: center;
-  margin-top: 60px;
-  font-size: 18px;
-  color: #475569;
+  margin-top: 100px;
 }
 
-/* ===== RESPONSIVE ===== */
-@media (max-width: 768px) {
-  .details-card {
-    padding: 20px;
-  }
+/* MOBILE RESPONSIVE */
 
-  .section {
+@media (max-width: 600px) {
+  .order-details-container {
     padding: 14px;
   }
 
-  .back-btn {
-    width: 100%;
-    text-align: center;
+  .summary-item img {
+    width: 50px;
+    height: 50px;
+  }
+
+  .reorder-btn {
+    font-size: 15px;
   }
 }

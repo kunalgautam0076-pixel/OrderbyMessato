@@ -11,6 +11,12 @@ const ITEMS_PER_PAGE = 6;
 const AdminBills = () => {
 
   const [bills, setBills] = useState([]);
+
+  const [summary, setSummary] = useState({
+  totalRevenue: 0,
+  totalBills: 0
+});
+  
   const [loading, setLoading] = useState(true);
   const [sendingId, setSendingId] = useState(null);
   const [search, setSearch] = useState("");
@@ -18,9 +24,37 @@ const AdminBills = () => {
   const [sortOrder, setSortOrder] = useState("desc");
   const [currentPage, setCurrentPage] = useState(1);
 
-  useEffect(() => {
-    fetchBills();
-  }, []);
+//   useEffect(() => {
+//   fetchBills();
+//   const interval = setInterval(fetchBills, 5000); // every 5 sec
+//   return () => clearInterval(interval);
+// }, []);
+
+
+useEffect(() => {
+  fetchBills();
+  fetchSummary();
+}, []);
+
+
+
+
+const fetchSummary = async () => {
+  try {
+    const token = localStorage.getItem("adminToken");
+    const res = await API.get("/admin/bills/summary", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+
+    setSummary({
+      totalRevenue: res.data.totalRevenue || 0,
+      totalBills: res.data.totalBills || 0,
+    });
+
+  } catch (err) {
+    console.error("Summary fetch error", err);
+  }
+};
 
   const fetchBills = async () => {
     try {
@@ -37,31 +71,26 @@ const AdminBills = () => {
     }
   };
 
-  const sendBillWhatsApp = async (billId) => {
-    try {
-      setSendingId(billId);
-      const token = localStorage.getItem("adminToken");
+const sendBillWhatsApp = (bill) => {
+  if (!bill.phone) {
+    alert("Phone number not available");
+    return;
+  }
 
-      await API.post(
-        `/admin/bills/${billId}/send`,
-        {},
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
+  const phone = bill.phone.replace(/\D/g, "");
+  const message = `🧾 Your Messato Bill
 
-      alert("📤 Bill sent on WhatsApp successfully!");
-    } catch (err) {
-      alert("❌ WhatsApp send failed");
-    } finally {
-      setSendingId(null);
-    }
-  };
+Order ID: ${bill.order_id}
+Amount: ₹${bill.total_amount}
 
-  const totalRevenue = useMemo(() => {
-    return bills.reduce(
-      (sum, bill) => sum + Number(bill.total_amount || 0),
-      0
-    );
-  }, [bills]);
+Download Bill:
+http://localhost:5000${bill.bill_url}`;
+
+  const whatsappURL = `https://wa.me/91${phone}?text=${encodeURIComponent(message)}`;
+  window.open(whatsappURL, "_blank");
+};
+
+ 
 
   const filteredBills = useMemo(() => {
     let filtered = bills.filter(
@@ -97,26 +126,25 @@ const AdminBills = () => {
       {/* SUMMARY */}
       {/* SUMMARY */}
 <div className="summary-cards">
-
-  <div className="card">
-    <div className="card-icon revenue-icon">
-      <FaMoneyBillWave />
-    </div>
-    <div>
-      <h3>Total Revenue</h3>
-      <p>₹{totalRevenue.toLocaleString()}</p>
-    </div>
+<div className="card">
+  <div className="card-icon revenue-icon">
+    <FaMoneyBillWave />
   </div>
-
-  <div className="card">
-    <div className="card-icon bills-icon">
-      <FaFileInvoice />
-    </div>
-    <div>
-      <h3>Total Bills</h3>
-      <p>{bills.length}</p>
-    </div>
+  <div>
+    <h3>Total Revenue</h3>
+    <p>₹{Number(summary.totalRevenue).toLocaleString()}</p>
   </div>
+</div>
+
+<div className="card">
+  <div className="card-icon bills-icon">
+    <FaFileInvoice />
+  </div>
+  <div>
+    <h3>Total Bills</h3>
+    <p>{summary.totalBills}</p>
+  </div>
+</div>
 
   <div className="card export">
     <div className="card-icon export-icon">
@@ -182,27 +210,28 @@ const AdminBills = () => {
                       ₹{Number(b.total_amount).toLocaleString()}
                     </td>
                     <td>
-                      <a
-  href={`http://localhost:5000${b.bill_url}`}
-  target="_blank"
-  rel="noreferrer"
-  className="pdf-link"
->
-  <FaFilePdf className="pdf-icon" />
-  View
-</a>
-
-
-                    </td>
+  <a
+    href={
+      b.bill_url?.startsWith("http")
+        ? b.bill_url
+        : `http://localhost:5000${b.bill_url}`
+    }
+    target="_blank"
+    rel="noopener noreferrer"
+    className="pdf-link"
+  >
+    <FaFilePdf /> View
+  </a>
+</td>
                     <td>
-                      <button
-  onClick={() => sendBillWhatsApp(b.id)}
-  disabled={sendingId === b.id}
+                     <button
+  onClick={() => sendBillWhatsApp(b)}
   className="send-btn"
 >
   <FaWhatsapp className="wa-icon" />
-  {sendingId === b.id ? "Sending..." : "Send"}
+  Send
 </button>
+
 
                     </td>
                   </tr>

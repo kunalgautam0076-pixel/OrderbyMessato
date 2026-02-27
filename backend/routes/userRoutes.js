@@ -8,19 +8,15 @@ const db = require("../config/db");
 ========================= */
 router.put("/update-location", verifyToken, async (req, res) => {
   try {
-    // ✅ SAFETY CHECK
-    if (!req.user || !req.user.id) {
-      return res.status(401).json({ message: "Unauthorized" });
-    }
+    const userId = req.auth.id;   // ✅ IMPORTANT (not req.user.id)
 
-    const userId = req.user.id;
     const { location } = req.body;
 
     if (!location) {
       return res.status(400).json({ message: "Location is required" });
     }
 
-    await db.query(
+    await db.execute(
       "UPDATE users SET location = ? WHERE id = ?",
       [location, userId]
     );
@@ -89,5 +85,34 @@ router.get("/addresses", verifyToken, async (req, res) => {
     res.status(500).json({ message: "Server error" });
   }
 });
+router.post("/reviews", verifyToken, async (req, res) => {
+  try {
+    const { order_id, vendor_id, menu_id, rating, comment } = req.body;
+    const user_id = req.user.id;
 
+    if (!order_id || !rating) {
+      return res.status(400).json({ message: "Missing required fields" });
+    }
+
+    await db.execute(
+      `INSERT INTO reviews 
+       (order_id, vendor_id, menu_id, user_id, rating, comment) 
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [
+        order_id,
+        vendor_id || null,
+        menu_id || null,
+        user_id,
+        rating,
+        comment || null,
+      ]
+    );
+
+    res.json({ message: "Review added successfully" });
+
+  } catch (err) {
+    console.error("❌ REVIEW INSERT ERROR:", err);
+    res.status(500).json({ message: "Server error while adding review" });
+  }
+});
 module.exports = router;

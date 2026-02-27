@@ -1,5 +1,7 @@
 /* ================= LAYOUT ================= */
-
+.page-with-navbar {
+  padding-top: 90px; /* same height as navbar */
+}
 .checkout-container {
   max-width: 1200px;
   margin: 20px auto;

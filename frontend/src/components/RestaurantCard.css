@@ -1,211 +1,266 @@
-/* ===============================
-   GRID (PARENT CONTAINER)
-   ⚠️ Use this where cards are rendered
-================================ */
-.restaurant-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  column-gap: 24px;
-  row-gap: 28px;
-  padding: 16px 0;
+/* ═══════════════════════════════════════
+   RestaurantCard.css  ·  Blue & White
+═══════════════════════════════════════ */
+
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display&display=swap');
+
+:root {
+  --rc-font:    'DM Sans', sans-serif;
+  --rc-white:   #ffffff;
+  --rc-b50:     #eef5ff;
+  --rc-b100:    #d9eaff;
+  --rc-b200:    #b6d4ff;
+  --rc-b600:    #1a65cc;
+  --rc-text:    #0b1623;
+  --rc-mid:     #4a6080;
+  --rc-soft:    #93aec8;
+  --rc-radius:  18px;
+  --rc-rsm:     10px;
 }
 
-/* ===============================
-   CARD CONTAINER
-================================ */
-.restaurant-card {
-  width: 100%;
-  background: #ffffff;
-  border-radius: 16px;
+/* ── CARD ── */
+.rc {
+  font-family: var(--rc-font);
+  background: var(--rc-white);
+  border-radius: var(--rc-radius);
   overflow: hidden;
   cursor: pointer;
-
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
-  transition: transform 0.25s ease, box-shadow 0.25s ease;
+  width: 100%;
+  max-width: 320px;
+  border: 1.5px solid var(--rc-b100);
+  box-shadow: 0 1px 4px rgba(26,101,204,0.06), 0 5px 18px rgba(26,101,204,0.09);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  display: flex;
+  flex-direction: column;
 }
-
-/* Hover only on non-touch devices */
-@media (hover: hover) {
-  .restaurant-card:hover {
-    transform: translateY(-6px);
-    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.15);
-  }
+.rc:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 3px 8px rgba(26,101,204,0.08), 0 14px 36px rgba(26,101,204,0.16);
 }
+.rc--dim { opacity: 0.60; }
 
-/* ===============================
-   IMAGE
-================================ */
-.image-wrapper {
+/* ── IMAGE ── */
+.rc__img-wrap {
   position: relative;
   width: 100%;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 16 / 10;
   overflow: hidden;
+  background: var(--rc-b50);
 }
-
-.restaurant-card img {
-  width: 100%;
-  height: 100%;
+.rc__img {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
   object-fit: cover;
-  display: block;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+.rc__img--on { opacity: 1; }
+.rc__scrim {
+  position: absolute; inset: 0;
+  background: linear-gradient(to bottom, transparent 48%, rgba(11,22,35,0.54) 100%);
+  pointer-events: none;
 }
 
-/* ===============================
-   ADD / QTY BUTTON
-================================ */
-.add-cart-btn {
-  position: absolute;
-  bottom: 12px;
-  right: 12px;
+/* Veg badge */
+.rc__veg {
+  position: absolute; top: 10px; left: 10px;
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 11px; font-weight: 700;
+  padding: 4px 9px; border-radius: 20px;
+  backdrop-filter: blur(6px); border: 1.5px solid;
+}
+.rc__veg--v  { background: rgba(232,245,233,0.93); color: #1b5e20; border-color: #81c784; }
+.rc__veg--nv { background: rgba(255,235,238,0.93); color: #b71c1c; border-color: #ef9a9a; }
+.rc__veg-dot {
+  display: block; width: 7px; height: 7px; border-radius: 50%;
+}
+.rc__veg--v  .rc__veg-dot { background: #2e7d32; }
+.rc__veg--nv .rc__veg-dot { background: #c62828; }
 
-  min-width: 88px;
-  height: 36px;
+/* Offer */
+.rc__offer {
+  position: absolute; top: 10px; right: 10px;
+  background: var(--rc-b600); color: #fff;
+  font-size: 10px; font-weight: 800;
+  letter-spacing: 0.5px; text-transform: uppercase;
+  padding: 4px 10px; border-radius: 20px;
+}
 
-  border-radius: 10px;
-  border: none;
+/* Unavailable overlay */
+.rc__unavail {
+  position: absolute; inset: 0;
+  background: rgba(11,22,35,0.48);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 700; color: #fff; letter-spacing: 0.3px;
+}
 
-  background: linear-gradient(90deg, #2563eb, #38bdf8);
-  color: white;
+/* ADD button */
+.rc__add {
+  position: absolute; bottom: 10px; right: 10px;
+  background: var(--rc-white); color: var(--rc-b600);
+  border: 2px solid var(--rc-b600);
+  border-radius: var(--rc-rsm);
+  font-family: var(--rc-font); font-size: 12.5px; font-weight: 700;
+  padding: 5px 15px; cursor: pointer;
+  box-shadow: 0 2px 8px rgba(26,101,204,0.14);
+  transition: background 0.15s, color 0.15s, transform 0.12s;
+}
+.rc__add:hover { background: var(--rc-b600); color: #fff; transform: scale(1.04); }
 
-  font-size: 13px;
-  font-weight: 600;
+/* QTY */
+.rc__qty {
+  position: absolute; bottom: 10px; right: 10px;
+  display: flex; align-items: center;
+  background: var(--rc-b600); border-radius: var(--rc-rsm);
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(26,101,204,0.25);
+}
+.rc__qty button {
+  background: none; border: none; color: #fff;
+  font-size: 17px; font-weight: 700;
+  width: 30px; height: 30px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: background 0.12s;
+}
+.rc__qty button:hover { background: rgba(255,255,255,0.18); }
+.rc__qty span { color: #fff; font-size: 13px; font-weight: 700; min-width: 22px; text-align: center; }
 
+/* ══════════════════════════════════════════
+   DATE BADGE  —  shows only when data exists
+   4 variants: today · tomorrow · future · weekly
+══════════════════════════════════════════ */
+.rc__date {
   display: flex;
   align-items: center;
-  justify-content: center;
-
-  box-shadow: 0 6px 16px rgba(91, 136, 231, 0.35);
-}
-
-/* Quantity mode */
-.add-cart-btn.qty-mode {
-  padding: 0 12px;
-}
-
-/* Quantity controls */
-.qty-inline {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.qty-inline span {
-  font-size: 18px;
-  cursor: pointer;
-  user-select: none;
-}
-
-.qty-inline strong {
-  font-size: 14px;
-}
-
-/* ===============================
-   CARD BODY
-================================ */
-.card-body {
-  padding: 14px 16px;
-}
-
-/* HEADER: name + rating */
-.card-header {
-  display: flex;
   justify-content: space-between;
-  align-items: flex-start;
-  gap: 8px;
+  padding: 8px 14px 8px 14px;
+  border-left: 3px solid transparent;
 }
 
-.card-header h4 {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-  color: #1f2937;
-  line-height: 1.3;
+/* TODAY — green left border, green tint */
+.rc__date--today {
+  background: #f0fdf4;
+  border-left-color: #22c55e;
 }
+.rc__date--today .rc__date-label { color: #14532d; }
+.rc__date--today .rc__date-sub   { color: #16a34a; }
 
-/* Rating badge */
-.rating {
-  background: #16a34a;
-  color: #ffffff;
-  font-size: 12px;
-  padding: 4px 8px;
-  border-radius: 999px;
-  white-space: nowrap;
+/* TOMORROW — blue tint */
+.rc__date--tomorrow {
+  background: #eff6ff;
+  border-left-color: #3b82f6;
 }
-.restaurant-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  column-gap: 24px;
-  row-gap: 28px;
-}
+.rc__date--tomorrow .rc__date-label { color: #1e3a8a; }
+.rc__date--tomorrow .rc__date-sub   { color: #2563eb; }
 
-/* ===============================
-   CUISINE
-================================ */
-.cuisine {
-  font-size: 13px;
-  color: #64748b;
-  margin: 6px 0;
+/* FUTURE — lighter blue */
+.rc__date--future {
+  background: var(--rc-b50);
+  border-left-color: var(--rc-b200);
 }
+.rc__date--future .rc__date-label { color: var(--rc-b600); }
+.rc__date--future .rc__date-sub   { color: var(--rc-soft); }
 
-/* ===============================
-   FOOTER
-================================ */
-.card-footer {
+/* WEEKLY — subtle indigo */
+.rc__date--weekly {
+  background: #f5f3ff;
+  border-left-color: #818cf8;
+}
+.rc__date--weekly .rc__date-label { color: #3730a3; }
+.rc__date--weekly .rc__date-sub   { color: #6366f1; }
+
+.rc__date-left {
   display: flex;
-  justify-content: space-between;
-  margin-top: 8px;
-  font-size: 13px;
-  color: #374151;
+  flex-direction: column;
+  gap: 1px;
+}
+.rc__date-label {
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.05px;
+}
+.rc__date-sub {
+  font-size: 10.5px;
   font-weight: 500;
+  line-height: 1.2;
+}
+.rc__date-icon {
+  font-size: 17px;
+  line-height: 1;
 }
 
-/* ===============================
-   TOAST
-================================ */
-.toast-card {
-  position: fixed;
-  bottom: 24px;
-  right: 24px;
-
-  background: #16a34a;
-  color: #ffffff;
-
-  padding: 12px 18px;
-  border-radius: 12px;
-
-  font-weight: 600;
-  z-index: 9999;
+/* ── BODY ── */
+.rc__body {
+  padding: 12px 14px 13px;
+  display: flex; flex-direction: column; gap: 5px;
+  flex: 1;
 }
 
-/* ===============================
-   TABLET
-================================ */
-@media (max-width: 1024px) {
-  .restaurant-grid {
-    column-gap: 20px;
-    row-gap: 24px;
-  }
+.rc__top {
+  display: flex; align-items: flex-start;
+  justify-content: space-between; gap: 8px;
 }
 
-/* ===============================
-   MOBILE
-================================ */
-@media (max-width: 640px) {
-  .restaurant-grid {
-    grid-template-columns: 1fr;
-    row-gap: 20px;
-    padding: 12px 0;
-  }
+.rc__name {
+  margin: 0;
+  font-size: 14.5px; font-weight: 700;
+  color: var(--rc-text);
+  flex: 1;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 
-  .add-cart-btn {
-    bottom: 8px;
-    right: 8px;
-    height: 34px;
-    font-size: 12px;
-  }
+.rc__rating {
+  flex-shrink: 0;
+  font-size: 11px; font-weight: 700;
+  color: var(--rc-b600);
+  background: var(--rc-b50); border: 1px solid var(--rc-b200);
+  border-radius: 20px; padding: 2px 8px;
+}
 
-  .toast {
-    right: 50%;
-    transform: translateX(50%);
-    bottom: 20px;
-  }
+.rc__meta {
+  margin: 0;
+  font-size: 11.5px; font-weight: 500; color: var(--rc-mid);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+.rc__desc {
+  margin: 0;
+  font-size: 11.5px; color: var(--rc-soft); line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+
+/* Pills */
+.rc__pills { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 1px; }
+.rc__pill {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 11px; font-weight: 600;
+  padding: 3px 10px; border-radius: 20px;
+  background: var(--rc-b50); color: var(--rc-b600); border: 1px solid var(--rc-b200);
+}
+.rc__pill--day {
+  background: #f0fdf4; color: #166534; border-color: #86efac;
+}
+
+/* Footer */
+.rc__footer {
+  display: flex; align-items: center; justify-content: space-between;
+  padding-top: 9px; margin-top: 3px;
+  border-top: 1px solid var(--rc-b100);
+}
+.rc__price {
+  font-family: 'DM Serif Display', serif;
+  font-size: 19px; color: var(--rc-text); letter-spacing: -0.2px;
+}
+.rc__avail {
+  font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 20px; letter-spacing: 0.2px;
+}
+.rc__avail--on  { background: #f0fdf4; color: #166534; border: 1px solid #86efac; }
+.rc__avail--off { background: #fff1f2; color: #9f1239; border: 1px solid #fca5a5; }
+
+@media (max-width: 400px) {
+  .rc { max-width: 100%; }
+  .rc__name { font-size: 13.5px; }
+  .rc__price { font-size: 17px; }
 }

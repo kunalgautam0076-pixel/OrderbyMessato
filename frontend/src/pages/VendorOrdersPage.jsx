@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import socket from "../socket";
 // import axios from "axios";
 import API from "../utils/api";
 import {
@@ -97,13 +98,21 @@ const isOnline =
     }
   };
  useEffect(() => {
-  // fetchOrders();
+  fetchOrders();
 
-  const interval = setInterval(() => {
-    fetchOrders();
-  }, 5000); // har 5 sec me new orders
+  socket.on("orderStatusUpdated", (data) => {
+    setOrders((prev) =>
+      prev.map((order) =>
+        order.id === Number(data.orderId)
+          ? { ...order, order_status: data.status }
+          : order
+      )
+    );
+  });
 
-  return () => clearInterval(interval);
+  return () => {
+    socket.off("orderStatusUpdated");
+  };
 }, []);
 
 
@@ -316,24 +325,24 @@ const isOnline =
                     <>
                       <button
                         className="accept-btn"
-                        onClick={() => updateOrderStatus(o.id, "accepted")}
+                        onClick={() => updateOrderStatus(o.id, "Accepted")}
                       >
                         Accept
                       </button>
 
                       <button
                         className="reject-btn"
-                        onClick={() => updateOrderStatus(o.id, "cancelled")}
+                        onClick={() => updateOrderStatus(o.id, "Cancelled")}
                       >
                         Reject
                       </button>
                     </>
                   )}
 
-                  {o.order_status?.toLowerCase() === "accepted" && (
+                  {o.order_status === "Accepted" && (
                     <button
                       className="prepare-btn"
-                      onClick={() => updateOrderStatus(o.id, "preparing")}
+                      onClick={() => updateOrderStatus(o.id, "Preparing")}
                     >
                       Mark Preparing
                     </button>
@@ -341,11 +350,11 @@ const isOnline =
 
 
                   {/* Preparing → Out for Delivery */}
-                  {o.order_status?.toLowerCase() === "preparing" && (
+                  {o.order_status === "Preparing" && (
                     <button
                       className="out-btn"
                       onClick={() =>
-                        updateOrderStatus(o.id, "out_for_delivery")
+                        updateOrderStatus(o.id, "Out for Delivery")
                       }
                     >
                       Out for Delivery
@@ -353,7 +362,7 @@ const isOnline =
                   )}
 
 
-                  {o.order_status?.toLowerCase() === "out for delivery" && (
+                 {o.order_status === "Out for Delivery" && (
                     <button
                       className="deliver-btn"
                       onClick={() => {
@@ -502,7 +511,7 @@ const isOnline =
                           <button
                             className="confirm-btn"
                             onClick={() => {
-                              updateOrderStatus(selectedOrder.id, "delivered");
+                             updateOrderStatus(selectedOrder.id, "delivered");
                               setShowDeliveryModal(false);
                               setSelectedOrder(null);
                               // 
@@ -529,8 +538,8 @@ const isOnline =
 
 
 
-                  {o.order_status?.toLowerCase() === "delivered" ||
-o.order_status?.toLowerCase() === "cancelled" ? (
+                  {o.order_status === "Delivered" ||
+o.order_status === "Cancelled" ? (
   <span className="no-action">–</span>
 ) : (
   <>

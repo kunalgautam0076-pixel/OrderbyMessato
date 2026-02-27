@@ -6,15 +6,19 @@ const storage = new CloudinaryStorage({
   cloudinary,
   params: {
     folder: "messato_offers",
-    allowed_formats: ["jpg", "png", "jpeg", "webp"],
-  },
-
-  // ⚠️ Cloudinary ignores these, but keeping as per your request
-  destination: (req, file, cb) => cb(null, "uploads/"),
-  filename: (req, file, cb) =>
-    cb(null, Date.now() + "-" + file.originalname),
+    allowed_formats: ["jpg", "png", "jpeg", "webp"]
+  }
 });
 
-const upload = multer({ storage });
+const upload = multer({
+  storage,
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (!file.mimetype.startsWith("image/")) {
+      cb(new Error("Only image files allowed"), false);
+    }
+    cb(null, true);
+  }
+});
 
 module.exports = upload;

@@ -32,6 +32,7 @@ import VendorShopProfilePage from "./pages/VendorShopProfilePage";
 import VendorOtpDeliveryPage from "./pages/VendorOtpDeliveryPage";
 import VendorReports from "./pages/VendorReports";
 import CartProvider from "./components/cartProviser";
+import VendorEarnings from "./pages/VendorEarnings";  
 
 
 /* ================= ROUTES ================= */
@@ -81,6 +82,7 @@ function App() {
         <Route path="/orders/:orderId" element={<OrderDetails />} />
         <Route path="/logout" element={<Logout />} />
 
+
       {/* VENDOR ROUTES */}
       {/* <Route path="/vendor-auth" element={<VendorAuth />} /> */}
 
@@ -100,6 +102,7 @@ function App() {
           <Route path="shop-profile" element={<VendorShopProfilePage />} />
           <Route path="otp-delivery" element={<VendorOtpDeliveryPage />} />
           <Route path="reports" element={<VendorReports />} />
+          <Route path="earnings" element={<VendorEarnings />} />
         </Route>
 
       </Routes>

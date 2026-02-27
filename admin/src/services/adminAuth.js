@@ -11,9 +11,9 @@ export const adminLogin = async (email, password) => {
 };
 
 export const getAdminToken = () => {
-  return localStorage.getItem("adminToken");
+  return sessionStorage.getItem("adminToken");
 };
 
 export const adminLogout = () => {
-  localStorage.removeItem("adminToken");
+  sessionStorage.removeItem("adminToken");
 };

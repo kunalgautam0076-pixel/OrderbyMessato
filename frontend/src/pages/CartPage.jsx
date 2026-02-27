@@ -112,6 +112,7 @@ console.log("BILL DATA =", data);
 
   return (
     <>
+    <div className="page-with-navbar">
       <Navbar />
 
       <div className="checkout-container">
@@ -151,7 +152,7 @@ console.log("BILL DATA =", data);
 
   <div className="rating1">
   <span className="rating-box">
-    {item.rating ?? 0} ★
+   {Number(item.rating || 0).toFixed(1)} ★
   </span>
 </div>
 
@@ -250,6 +251,7 @@ console.log("BILL DATA =", data);
 </div>
 
 
+      </div>
       </div>
     </>
   );

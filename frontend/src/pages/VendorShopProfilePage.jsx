@@ -1,687 +1,639 @@
 import { useNavigate } from "react-router-dom";
-
-import { useState } from "react";
-import { useEffect } from "react";
-
-
+import { useState,useEffect } from "react";
 import "./VendorShopProfilePage.css";
-import API from "../utils/api";  // adjust path if needed
+import API from "../utils/api";
 
 const steps = [
-    //   "Vendor Profile",
-    "Service Area",
-    "Food Type",
-    "FSSAI & Legal Documents",
-    "Bank Details Setup"
+  "Basic Info",
+  "Service Area",
+  "Food Details",
+  "Bank Details",
+  "Verification (Optional)"
 ];
 
+const UploadBox = ({
+  label,
+  name,
+  form,
+  onChange,
+  uploadStatus,
+  useCamera = false   // 👈 NEW PROP
+}) => {
+  const file = form[name];
 
-const validateField = (name, value) => {
-  let error = "";
+  return (
+    <div className="upload-wrapper">
 
-  if (name === "shopName" && !value.trim()) {
-    error = "Shop name is required";
-  }
+      <label className={`upload-box ${uploadStatus[name] ? "uploaded" : ""}`}>
 
-  if (name === "email") {
-    if (!value.trim()) error = "Email is required";
-    else if (!/\S+@\S+\.\S+/.test(value))
-      error = "Enter valid email address";
-  }
+        <span className="upload-text">
+          {file ? file.name : label}
+        </span>
 
-  if (name === "mobile") {
-    if (!value.trim()) error = "Mobile number is required";
-    else if (!/^[6-9]\d{9}$/.test(value))
-      error = "Enter valid 10-digit mobile number";
-  }
+        <span className="upload-action">
+          {file ? "Change" : "Upload"}
+        </span>
 
-  if (name === "accountNumber" && value && value.length < 8) {
-    error = "Account number seems too short";
-  }
+        <input
+          type="file"
+          name={name}
+          accept="image/*"
+          capture={useCamera ? "environment" : undefined} // 👈 CAMERA ONLY WHEN TRUE
+          onChange={onChange}
+          hidden
+        />
+      </label>
 
-  return error;
+      {file && (
+        <img
+          src={URL.createObjectURL(file)}
+          alt="preview"
+          className="preview-img"
+        />
+      )}
+
+    </div>
+  );
 };
 
-
-const onChange = (e) => {
-  const { name, type, value, checked, files } = e.target;
-
-  if (type === "file") {
-    setForm({ ...form, [name]: files[0] });
-    setUploadStatus({ ...uploadStatus, [name]: "success" });
-  } else {
-    const newValue = type === "checkbox" ? checked : value;
-
-    setForm({
-      ...form,
-      [name]: newValue
-    });
-
-    // 🔥 real-time validation
-
-    const error = validateField(name, newValue);
-    setErrors(prev => ({
-      ...prev,
-      [name]: error
-    }));
-  }
-};
-
-
-
-const validateStep = () => {
-  let newErrors = {};
-
-  if (step === 0) {
-    ["shopName", "email", "mobile"].forEach(field => {
-      const error = validateField(field, form[field]);
-      if (error) newErrors[field] = error;
-    });
-  }
-
-  if (step === 3 && !form.fssaiCert) {
-    newErrors.fssaiCert = "FSSAI certificate is required";
-  }
-
-  setErrors(newErrors);
-
-  return Object.keys(newErrors).length === 0;
-};
-
-const UploadBox = ({ label, name, required, form, onChange, uploadStatus }) => {
-    const file = form[name];
-
-    return (
-        <div className="upload-wrapper">
-            <div className={`upload-box ${uploadStatus[name] ? "uploaded" : ""}`}>
-                <span className="upload-text">
-                    {file ? file.name : label}
-                    {required && <span className="req">*</span>}
-                </span>
-
-                <span className="upload-action">
-                    {file ? "Change" : "Upload file"}
-                </span>
-
-                <input type="file" name={name} onChange={onChange} />
-            </div>
-
-            {uploadStatus[name] && (
-                <>
-                    <div className="upload-success">
-                        ✔ Document uploaded successfully
-                    </div>
-                    <div
-                        className="view-doc"
-                        onClick={() => window.open(URL.createObjectURL(file))}
-                    >
-                        View document
-                    </div>
-                </>
-            )}
-        </div>
-    );
-};
 
 
 const VendorProfilePage = () => {
-    const [step, setStep] = useState(0);
-    const [popup, setPopup] = useState(false);
-    // const [editMode, setEditMode] = useState(false);
-    const [uploadStatus, setUploadStatus] = useState({});
-    const [errors, setErrors] = useState({});
+  const navigate = useNavigate();
 
-    // 
-    const [location, setLocation] = useState("");
-    const [town, setTown] = useState("");
-    const [radius, setRadius] = useState("");
-    const [loadingLocation, setLoadingLocation] = useState(false);
-    const navigate = useNavigate();
+  const [step, setStep] = useState(0);
+  const [uploadStatus, setUploadStatus] = useState({});
+  const [errors, setErrors] = useState({});
+  const [loadingLocation, setLoadingLocation] = useState(false);
+  const [isProfileLoaded, setIsProfileLoaded] = useState(false);
+
+  
+  const [form, setForm] = useState({
+    shopName: "",
+    ownerName: "",
+    mobile: "",
+    alternateMobile: "",
+    description: "",
+    profileImage: null,
+
+    location: "",
+    town: "",
+    pincode: "",
+    radius: "",
+    latitude: "",
+    longitude: "",
+
+    pureVeg: false,
+    nonVeg: false,
+    jainFood: false,
+    satvik: false,
+    mealType: "",
+    dailyCapacity: "",
+
+    accountHolder: "",
+    accountNumber: "",
+    ifsc: "",
+    bankName: "",
+
+    fssaiNumber: "",
+    fssaiCert: null,
+    gstCert: null
+  });
+const fetchBankDetails = async (ifscValue) => {
+  if (ifscValue.length !== 11) return;
+
+  try {
+    const res = await fetch(`https://ifsc.razorpay.com/${ifscValue}`);
+    const data = await res.json();
+
+    if (data) {
+      setForm(prev => ({
+        ...prev,
+        bankName: data.BANK || "",
+        branch: data.BRANCH || ""
+      }));
+
+      setErrors(prev => ({ ...prev, ifsc: "" }));
+    }
+  } catch {
+    setErrors(prev => ({ ...prev, ifsc: "Invalid IFSC code" }));
+  }
+};
 
 
-    const getLiveLocation = () => {
-        if (!navigator.geolocation) {
-            alert("Geolocation is not supported");
-            return;
+  // 📍 LIVE LOCATION
+  const getLiveLocation = () => {
+    if (!navigator.geolocation) return alert("Geolocation not supported");
+
+    setLoadingLocation(true);
+
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const { latitude, longitude } = pos.coords;
+
+          const res = await fetch(
+            `https://us1.locationiq.com/v1/reverse?key=pk.03aa8aa197e545e2562c86042b923dd8&lat=${latitude}&lon=${longitude}&format=json`
+          );
+
+          const data = await res.json();
+
+          setForm((prev) => ({
+            ...prev,
+            latitude,
+            longitude,
+            location: data.display_name || "",
+            town:
+              data.address?.city ||
+              data.address?.town ||
+              data.address?.state_district ||
+              "",
+            pincode: data.address?.postcode || ""
+          }));
+        } catch {
+          alert("Failed to fetch address");
+        } finally {
+          setLoadingLocation(false);
         }
+      },
+      () => {
+        alert("Location permission denied");
+        setLoadingLocation(false);
+      }
+    );
+  };
 
-        setLoadingLocation(true);
+  // INPUT HANDLER
+const onChange = (e) => {
+  const { name, type, value, checked, files } = e.target;
 
-        navigator.geolocation.getCurrentPosition(
-            async (position) => {
-                const { latitude, longitude } = position.coords;
+  let newValue = type === "checkbox" ? checked : value;
 
-                // Reverse geocoding (FREE OpenStreetMap)
-                const res = await fetch(
-                    `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`
-                );
-                const data = await res.json();
+  if (type === "file") {
+    newValue = files[0];
+    setUploadStatus(prev => ({ ...prev, [name]: "success" }));
+  }
 
-                setLocation(data.display_name);
-                setLoadingLocation(false);
-            },
-            () => {
-                alert("Unable to fetch location");
-                setLoadingLocation(false);
-            }
-        );
-    };
+  setForm(prev => ({
+    ...prev,
+    [name]: newValue
+  }));
 
-
-    // 
+  // ✅ remove error when user fixes field
+  setErrors(prev => ({
+    ...prev,
+    [name]: ""
+  }));
+};
 
 
-    const [form, setForm] = useState({
-        shopName: "",
-        ownerName: "",
-        email: "",
-        mobile: "",
-        experience: "",
-        description: "",
-        profileImage: null,
+//   const next = () => setStep((p) => p + 1);
+  const back = () => setStep((p) => p - 1);
+const validateStep = () => {
+  let e = {};
 
-        town: "",
-        radius: "",
-        addressDoc: null,
-        ownerId: null,
+  // STEP 0 — BASIC INFO
+  if (step === 0) {
 
-        pureVeg: false,
-        jainFood: false,
-        satvik: false,
-        specialDiet: false,
-        cuisine: "",
-        onionGarlic: "",
-        operatingDays: "",
+    if (!form.shopName.trim())
+      e.shopName = "Mess name is required";
 
-        fssaiNumber: "",
-        fssaiCert: null,
-        gstCert: null,
-        shopAct: null,
+    if (!form.ownerName.trim())
+      e.ownerName = "Owner name is required";
 
-        accountHolder: "",
-        bankName: "",
-        accountNumber: "",
-        ifsc: "",
-        branch: ""
-    });
+    if (!form.mobile)
+      e.mobile = "Mobile number required";
+    else if (!/^[6-9]\d{9}$/.test(form.mobile))
+      e.mobile = "Enter valid 10 digit mobile";
 
-    const onChange = (e) => {
-        const { name, type, value, checked, files } = e.target;
+    // ✅ EMAIL REQUIRED + FORMAT
+    if (!form.email)
+      e.email = "Email is required";
+    else if (!/^\S+@\S+\.\S+$/.test(form.email))
+      e.email = "Invalid email format";
+  }
 
-        if (type === "file") {
-            setForm({ ...form, [name]: files[0] });
-            setUploadStatus({ ...uploadStatus, [name]: "success" });
-        } else {
-            setForm({
-                ...form,
-                [name]: type === "checkbox" ? checked : value
-            });
-        }
-    };
+  // STEP 1 — LOCATION
+  if (step === 1) {
 
-    const validateStep = () => {
-        let e = {};
-        if (step === 0) {
-            if (!form.shopName) e.shopName = true;
-            if (!form.email) e.email = true;
-            if (!form.mobile) e.mobile = true;
-        }
-        if (step === 3 && !form.fssaiCert) {
-            e.fssaiCert = true;
-        }
-        setErrors(e);
-        return Object.keys(e).length === 0;
-    };
+    if (!form.location.trim())
+      e.location = "Address required";
 
-    const next = () => {
-        if (!validateStep()) return;
-        setStep(step + 1);
-    };
+    if (!form.town)
+      e.town = "Select city";
 
-    const back = () => setStep(step - 1);
+    if (!form.pincode)
+      e.pincode = "Pincode required";
+    else if (!/^\d{6}$/.test(form.pincode))
+      e.pincode = "Invalid pincode";
+
+    if (!form.radius)
+      e.radius = "Select delivery radius";
+  }
+
+  // STEP 2 — FOOD
+  if (step === 2) {
+
+    if (!form.pureVeg && !form.nonVeg && !form.jainFood && !form.satvik)
+      e.foodType = "Select at least one food type";
+
+    if (!form.mealType)
+      e.mealType = "Select meal type";
+
+    if (!form.dailyCapacity)
+      e.dailyCapacity = "Enter capacity";
+  }
+
+  // STEP 3 — BANK
+  if (step === 3) {
+
+    if (!form.accountHolder.trim())
+      e.accountHolder = "Required";
+
+    if (!form.accountNumber)
+      e.accountNumber = "Required";
+
+    if (!form.ifsc)
+      e.ifsc = "Required";
+    else if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(form.ifsc))
+      e.ifsc = "Invalid IFSC";
+  }
+  if (step === 4){
+    if (form.aadhaarNumber && !/^\d{12}$/.test(form.aadhaarNumber)) {
+  e.aadhaarNumber = "Enter valid 12 digit Aadhaar number";
+}
+
+if (form.panNumber && !/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(form.panNumber)) {
+  e.panNumber = "Invalid PAN number";
+}
+  }
+
+
+  setErrors(e);
+  return Object.keys(e).length === 0;
+};
+
+const next = () => {
+  const isValid = validateStep();
+
+  if (!isValid) return;   // ❌ STOP
+
+  setStep(prev => prev + 1);
+};
 
 const submitProfile = async () => {
   try {
     const token = localStorage.getItem("token");
 
-    if (!token) {
-      alert("Please login again");
-      return;
-    }
-
     const formData = new FormData();
 
     Object.keys(form).forEach((key) => {
-      if (form[key] !== null && form[key] !== "") {
+
+      // ✅ handle mealType object separately
+      if (key === "mealType") {
+        formData.append("mealType", JSON.stringify(form.mealType));
+      }
+
+      else if (form[key] !== null && form[key] !== "") {
         formData.append(key, form[key]);
       }
     });
 
-    formData.append("location", location || "");
-    formData.append("town", town || "");
-    formData.append("radius", radius || "");
+    // ✅ ALWAYS SEND LOCATION FIELDS (important for nearby search)
+    formData.set("latitude", form.latitude || "");
+    formData.set("longitude", form.longitude || "");
+    formData.set("location", form.location || "");
 
-    await API.post("/vendor/profile", formData);
+    const res = await API.post("/vendor/profile", formData, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "multipart/form-data"
+      }
+    });
 
-    // update local vendor status
-    const vendor = JSON.parse(localStorage.getItem("vendor"));
-
-    localStorage.setItem(
-      "vendor",
-      JSON.stringify({
-        ...vendor,
-        status: "pending"
-      })
-    );
-
+    alert(res.data.message);
     navigate("/vendor-dashboard");
 
   } catch (err) {
-    console.error("PROFILE SAVE ERROR:", err.response?.data || err.message);
-    alert(err.response?.data?.message || "Profile save failed");
+    console.log("FULL ERROR 👉", err.response?.data || err);
   }
 };
-
-
 useEffect(() => {
-  const loadProfile = async () => {
+  const fetchProfile = async () => {
     try {
       const res = await API.get("/vendor/profile");
 
-      if (res.data) {
-        setForm({
+      if (res.data && !isProfileLoaded) {
+        setForm(prev => ({
+          ...prev,
           shopName: res.data.shop_name || "",
           ownerName: res.data.owner_name || "",
           email: res.data.email || "",
           mobile: res.data.mobile || "",
-          experience: res.data.experience || "",
-          description: res.data.description || "",
+          location: res.data.location || "",
+          town: res.data.town || "",
+          radius: res.data.service_radius || "",
+          mealType:
+  typeof res.data.meal_type === "string"
+    ? JSON.parse(res.data.meal_type)
+    : res.data.meal_type || prev.mealType
+        }));
 
-          pureVeg: !!res.data.pure_veg,
-          jainFood: !!res.data.jain_food,
-          satvik: !!res.data.satvik,
-          specialDiet: !!res.data.special_diet,
-
-          cuisine: res.data.cuisine || "",
-          onionGarlic: res.data.onion_garlic || "",
-          operatingDays: res.data.operating_days || "",
-
-          fssaiNumber: res.data.fssai_number || "",
-
-          accountHolder: res.data.account_holder || "",
-          bankName: res.data.bank_name || "",
-          accountNumber: res.data.account_number || "",
-          ifsc: res.data.ifsc_code || "",
-          branch: res.data.branch_name || "",
-        });
-
-        setTown(res.data.town || "");
-        setRadius(res.data.service_radius || "");
-        setLocation(res.data.location || "");
+        setIsProfileLoaded(true);
       }
     } catch (err) {
-      console.log("Profile load failed");
+      console.log("Profile fetch failed", err);
     }
   };
 
-  loadProfile();
-}, []);
+  fetchProfile();
+}, [isProfileLoaded]);
 
 
 
+  return (
+    <div className="vendor-profile-layout">
+        <div className="vendor-profile-right">
+    <div className="intro-overlay">
+      <h1>Messato Partner</h1>
+      <p>
+        Grow your tiffin business with Messato 💙  
+        Reach nearby customers, manage orders, and earn more —
+        all in one platform.
+      </p>
 
+      <div className="intro-points">
+        <span>✔ Get orders within 1–2 km</span>
+        <span>✔ Daily payouts</span>
+        <span>✔ Smart vendor dashboard</span>
+      </div>
+    </div>
+  </div>
+      <div className="vendor-profile-left">
+        <div className="vendor-profile-card">
 
+          <h3>Step {step + 1} of {steps.length} — {steps[step]}</h3>
 
-    
-    return (
-        <div className="vendor-profile-bg">
-            <div className="vendor-profile-card">
-
-            
-                {/* HEADER */}
-                <div className="profile-header">
-                    <h4 className="step-indicator">
-    Step {step + 1} of {steps.length} — {steps[step]}
-</h4>
-                    <h3 className="profile-title">Vendor Profile</h3>
-                    <button className="back-btn right" onClick={back}>‹</button>
-                </div>
-
-                {/* STEP CONTENT BELOW */}
-                {/* {step === 0 && ( ... )} */}
-
-
-
-                {/* STEP 1 */}
-                {step === 0 && (
-                    <>
-                        <input
-  className={`form-input ${errors.shopName ? "error" : ""}`}
-  name="shopName"
-  value={form.shopName}
-  placeholder="Mess / Kitchen Name*"
+          {/* STEP 1 */}
+          {step === 0 && (
+            <>
+              <input name="shopName" placeholder="Mess Name*" value={form.shopName} onChange={onChange}/>
+              {errors.shopName && <p className="error">{errors.shopName}</p>}
+              <input name="ownerName" placeholder="Owner Name*" value={form.ownerName} onChange={onChange}/>
+              {errors.ownerName && <p className="error">{errors.ownerName}</p>}
+              <input name="email" placeholder="Email Address"  value={form.email} onChange={onChange}/>
+              <input name="mobile" placeholder="Mobile*" value={form.mobile} onChange={onChange}/>
+                {errors.mobile && <p className="error">{errors.mobile}</p>}
+              <textarea name="description" placeholder="About your service" value={form.description} onChange={onChange}/>
+              <UploadBox label="Kitchen Logo" name="profileImage" form={form} onChange={onChange} uploadStatus={uploadStatus}/>
+              {/* <UploadBox
+  label="📸 Take Kitchen / Owner Photo"
+  name="profileImage"
+  form={form}
   onChange={onChange}
-/>
-{errors.shopName && <div className="error-text">{errors.shopName}</div>}
+  uploadStatus={uploadStatus}
+  useCamera={true}   // 👈 CAMERA ENABLED
+/> */}
+            </>
+          )}
 
-                        <input name="ownerName" placeholder="Owner / Manager Name" onChange={onChange} />
-                        <input className={`form-input ${errors.email ? "error" : ""}`} name="email" placeholder="Email id*" onChange={onChange} />
-                        <input className={`form-input ${errors.mobile ? "error" : ""}`} name="mobile" placeholder="Mobile Number*" onChange={onChange} />
-                        <input name="experience" placeholder="Years of Experience (optional)" onChange={onChange} />
-                        <textarea name="description" placeholder="Mess Description (short)*" onChange={onChange} />
-                        <UploadBox
-    label="Profile Image / Logo"
-    name="profileImage"
-    form={form}
-    onChange={onChange}
-    uploadStatus={uploadStatus}
-/>
+          {/* STEP 2 */}
+          {step === 1 && (
+            <>
+              <button type="button" onClick={getLiveLocation}>
+                {loadingLocation ? "Detecting..." : "📍 Detect Live Location"}
+              </button>
 
-                    </>
-                )}
+              <input name="location" placeholder="Full Address*" value={form.location} onChange={onChange}/>
+              {errors.location && <p className="error">{errors.location}</p>}
+              <input name="pincode" placeholder="Pincode*" value={form.pincode} onChange={onChange}/>
+              {errors.pincode && <p className="error">{errors.pincode}</p>}
 
-                {/* STEP 2 */}
-                {/* {step === 1 && (
-          
+              <select name="town" value={form.town} onChange={onChange}>
+                
+                <option value="">City</option>
+                <option>Nagpur</option>
+                <option>Pune</option>
+                <option>Mumbai</option>
+              </select>
+              {errors.town && <p className="error">{errors.town}</p>}
 
-                {/* STEP 2 — SERVICE AREA */}
-                {step === 1 && (
-                    <div className="service-area">
+              <select name="radius" value={form.radius} onChange={onChange}>
+                
+                <option value="">Delivery Radius</option>
+                <option value="1">1 km</option>
+                <option value="2">2 km</option>
+                <option value="3">3 km</option>
+              </select>
+              {errors.radius && <p className="error">{errors.radius}</p>}
+            </>
+          )}
 
-                        {/* Page Title */}
-                        <p className="page-subtitle">Service Area</p>
-
-                        <h2 className="service-title">Select Your Delivery Town</h2>
-                        <p className="service-desc">
-                            Find Nearby Mess & Home Kitchen <br />
-                            within 1 – 2 km
-                        </p>
-
-                        {/* Current Location */}
-                        <div className="current-location">
-                            {/* <span>Hinjewadi, Pune -110045</span> */}
-
-                            <div className="location-icons">
-                                <button title="Detect location" onClick={getLiveLocation}>
-    {loadingLocation ? "..." : "📍"}
-</button>
-
-                                <button title="Edit location">✎</button>
-                            </div>
-                        </div>
-
-                        {/* Choose Town */}
-
-                        <label className="section-label">CHOOSE YOUR TOWN</label>
-                        <select
-                            className="select-input"
-                            value={town}
-                            onChange={(e) => setTown(e.target.value)}
-                        >
-                            <option value="">Choose Town</option>
-                            <option value="Pune">Pune</option>
-                            <option value="Mumbai">Mumbai</option>
-                            <option value="Nagpur">Nagpur</option>
-                            <option value="Bangalore">Bangalore</option>
-                        </select>
-
-                        <select
-                            className="select-input"
-                            value={radius}
-                            onChange={(e) => setRadius(e.target.value)}
-                        >
-                            <option value="">Service Radius</option>
-                            <option value="1">1 km</option>
-                            <option value="2">2 km</option>
-                            <option value="3">3 km</option>
-                            <option value="5">5 km</option>
-                        </select>
-
-
-
-                        {/* Documents Required */}
-                        
-                        <div className="documents-required">
-                            <p className="documents-title">DOCUMENTS REQUIRED (ANY ONE)</p>
-
-                            <label className="radio-item">
-                                <input type="radio" name="docType" value="electricity" />
-                                <span className="radio-text">ELECTRICITY BILL</span>
-                            </label>
-
-                            <label className="radio-item">
-                                <input type="radio" name="docType" value="rent" />
-                                <span className="radio-text">RENT AGREEMENT</span>
-                            </label>
-
-                            <label className="radio-item">
-                                <input type="radio" name="docType" value="shopact" />
-                                <span className="radio-text">SHOP ACT CERTIFICATE</span>
-                            </label>
-                        </div>
-
-
-
-{/* ytuytuuhjjbjb */}
-
-
-
-
-
-{/* gvhgvhv */}
-
-
-                        {/* Upload Inputs */}
-                       <UploadBox
-    label="Documents"
-    name="addressDoc"
-    form={form}
-    onChange={onChange}
-    uploadStatus={uploadStatus}
-/>
-
-<UploadBox
-    label="Owner ID Proof (Aadhaar / PAN)"
-    name="ownerId"
-    form={form}
-    onChange={onChange}
-    uploadStatus={uploadStatus}
-/>
-
-<UploadBox
-    label="FSSAI Certificate"
-    name="fssaiCert"
-    required
-    form={form}
-    onChange={onChange}
-    uploadStatus={uploadStatus}
-/>
-
-<UploadBox
-    label="GST Certificate (if applicable)"
-    name="gstCert"
-    form={form}
-    onChange={onChange}
-    uploadStatus={uploadStatus}
-/>
-
-<UploadBox
-    label="Shop Act License (optional)"
-    name="shopAct"
-    form={form}
-    onChange={onChange}
-    uploadStatus={uploadStatus}
-/>
-
-
-                        <UploadBox
-    label="Owner ID Proof (Aadhaar / PAN)"
-    name="ownerId"
-    form={form}
-    onChange={onChange}
-    uploadStatus={uploadStatus}
-/>
-
-                    </div>
-                )}
-
-
-                {/* STEP 3 */}
-                       {/* STEP 3 — FOOD TYPE */}
+          {/* STEP 3 */}
 {step === 2 && (
-    <div className="food-type-section">
+  <div className="food-step">
 
-        <div className="food-type-box">
-            <p className="food-type-title">Food Type (Multi-select)</p>
+    {errors.foodType && <p className="error">{errors.foodType}</p>}
 
-            <label className="check-item">
-                <input type="checkbox" name="pureVeg" onChange={onChange} />
-                <span>PURE VEG</span>
-            </label>
+    {/* FOOD TYPE */}
+    <div className="option-group">
 
-            <label className="check-item">
-                <input type="checkbox" name="jainFood" onChange={onChange} />
-                <span>JAIN FOOD</span>
-            </label>
+      <p className="group-title">Food Type</p>
 
-            <label className="check-item">
-                <input type="checkbox" name="satvik" onChange={onChange} />
-                <span>SATVIK</span>
-            </label>
-
-            <label className="check-item">
-                <input type="checkbox" name="specialDiet" onChange={onChange} />
-                <span>SPECIAL DIET (DIABETIC / LOW OIL / HIGH PROTEIN)</span>
-            </label>
+      <div
+        className={`select-card ${form.pureVeg ? "active" : ""}`}
+        onClick={() =>
+          setForm(prev => ({ ...prev, pureVeg: !prev.pureVeg }))
+        }
+      >
+        <div>
+          <h4>Veg</h4>
+          <p>Pure vegetarian home-style meals</p>
         </div>
+        <div className="radio-circle">{form.pureVeg && "✓"}</div>
+      </div>
 
-        <div className="dropdown-input">
-            <select name="cuisine" onChange={onChange}>
-                <option value="">Cuisine Type</option>
-                <option value="North Indian">North Indian</option>
-                <option value="South Indian">South Indian</option>
-                <option value="Maharashtrian">Maharashtrian</option>
-                <option value="Punjabi">Punjabi</option>
-                <option value="Gujarati">Gujarati</option>
-            </select>
+      <div
+        className={`select-card ${form.nonVeg ? "active" : ""}`}
+        onClick={() =>
+          setForm(prev => ({ ...prev, nonVeg: !prev.nonVeg }))
+        }
+      >
+        <div>
+          <h4>Non-Veg</h4>
+          <p>Includes egg & meat dishes</p>
         </div>
-
-        <div className="dropdown-input">
-            <select name="onionGarlic" onChange={onChange}>
-                <option value="">Uses Onion & Garlic? (Yes / No)</option>
-                <option value="Yes">Yes</option>
-                <option value="No">No</option>
-            </select>
-        </div>
-
-        <div className="dropdown-input">
-            <select name="operatingDays" onChange={onChange}>
-                <option value="">Operating Days</option>
-                <option value="Everyday">Everyday</option>
-                <option value="Monday - Friday">Monday – Friday</option>
-                <option value="6 Days">6 Days</option>
-                <option value="Weekends Only">Weekends Only</option>
-            </select>
-        </div>
+        <div className="radio-circle">{form.nonVeg && "✓"}</div>
+      </div>
 
     </div>
-)}
 
+    {/* MEAL TYPE */}
+    <div className="option-group">
 
-{/*                 */}
-                {/* STEP 4 */}
-                {step === 3 && (
-                    <>
-                        <input name="fssaiNumber" placeholder="FSSAI Registration Number" onChange={onChange} />
-                        <UploadBox
-    label="FSSAI Certificate"
-    name="fssaiCert"
-    required
-    form={form}
-    onChange={onChange}
-    uploadStatus={uploadStatus}
-/>
-                        <UploadBox
-    label="GST Certificate (if applicable)"
-    name="gstCert"
-    form={form}
-    onChange={onChange}
-    uploadStatus={uploadStatus}
-/>
-                        <UploadBox
-    label="Shop Act License (optional)"
-    name="shopAct"
-    form={form}
-    onChange={onChange}
-    uploadStatus={uploadStatus}
-/>
-                    </>
-                )}
+      <p className="group-title">Select Meal Type*</p>
+      {errors.mealType && <p className="error">{errors.mealType}</p>}
 
-                {/* STEP 5 */}
-               
-                   {/* STEP 5 — BANK DETAILS */}
-{step === 4 && (
-    <>
-        <input
-            name="accountHolder"
-            placeholder="Account Holder Name"
-            value={form.accountHolder}
-            onChange={onChange}
-        />
+      <div className="card-grid">
 
-        <input
-            name="bankName"
-            placeholder="Bank Name"
-            value={form.bankName}
-            onChange={onChange}
-        />
+        {["breakfast", "lunch", "dinner"].map(meal => (
+          <div
+            key={meal}
+            className={`select-card ${form.mealType[meal] ? "active" : ""}`}
+            onClick={() =>
+              setForm(prev => ({
+                ...prev,
+                mealType: {
+                  ...prev.mealType,
+                  [meal]: !prev.mealType[meal]
+                }
+              }))
+            }
+          >
+            <h4>
+              {meal.charAt(0).toUpperCase() + meal.slice(1)}
+            </h4>
 
-        <input
-            name="accountNumber"
-            placeholder="Account Number"
-            value={form.accountNumber}
-            onChange={onChange}
-        />
-
-        <input
-            name="ifsc"
-            placeholder="IFSC Code"
-            value={form.ifsc}
-            onChange={onChange}
-        />
-
-        <input
-            name="branch"
-            placeholder="Branch Name"
-            value={form.branch}
-            onChange={onChange}
-        />
-    </>
-)}
-                {/* BUTTON */}
-                {step < 4 ? (
-                    <button className="main-btn" onClick={next}>
-                        {step === 1 ? "CONTINUE" : "NEXT"}
-                    </button>
-                ) : (
-                    <button className="main-btn" onClick={submitProfile}>DONE</button>
-                )}
+            <div className="radio-circle">
+              {form.mealType[meal] && "✓"}
             </div>
+          </div>
+        ))}
+
+      </div>
+    </div>
+
+    {/* CAPACITY */}
+    <input
+      className="capacity-input"
+      name="dailyCapacity"
+      placeholder="Tiffins per day"
+      value={form.dailyCapacity}
+      onChange={onChange}
+    />
+
+    {errors.dailyCapacity && (
+      <p className="error">{errors.dailyCapacity}</p>
+    )}
+
+  </div>
+)}
 
 
-            {/* POPUP */}
-            {popup && (
-                <div className="popup">
-                    <div className="popup-card">
-                        <h3>Profile Completed Successfully 🎉</h3>
-                        <p>All required details and documents have been uploaded.</p>
-                        <button onClick={() => setPopup(false)}>OK</button>
-                    </div>
-                </div>
-            )}
+
+          {/* STEP 4 */}
+          {step === 3 && (
+            <>
+              <input name="accountHolder" placeholder="Account Holder*" value={form.accountHolder} onChange={onChange}/>
+              {errors.accountHolder && <p className="error">{errors.accountHolder}</p>}
+              {errors.accountNumber && <p className="error">{errors.accountNumber}</p>}
+              <input name="accountNumber" placeholder="Account Number*" value={form.accountNumber} onChange={onChange}/>
+           <input
+  name="ifsc"
+  placeholder="IFSC*"
+  value={form.ifsc}
+  onChange={(e) => {
+    const value = e.target.value.toUpperCase();
+
+    setForm(prev => ({ ...prev, ifsc: value }));
+
+    if (value.length === 11) {
+      fetchBankDetails(value);
+    }
+  }}
+/>
+
+{errors.ifsc && <p className="error">{errors.ifsc}</p>}
+              <input name="bankName" placeholder="Bank Name" value={form.bankName} readOnly/>
+              <input
+  name="branch"
+  placeholder="Branch"
+  value={form.branch}
+  readOnly
+/>
+            </>
+          )}
+
+          {/* STEP 5 */}
+          {step === 4 && (
+            <>
+             <div className="kyc-section">
+              <p>Optional – upload later</p>
+              {/* AADHAAR NUMBER */}
+    <input
+      name="aadhaarNumber"
+      placeholder="Aadhaar Number"
+      value={form.aadhaarNumber}
+      onChange={onChange}
+      maxLength={12}
+    />
+    {errors.aadhaarNumber && (
+      <p className="error">{errors.aadhaarNumber}</p>
+    )}
+   {form.aadhaarNumber?.length === 12 && (
+  <div className="kyc-upload-animate">
+    <UploadBox
+      label="Upload Aadhaar Card"
+      name="aadhaarDoc"
+      form={form}
+      onChange={onChange}
+      uploadStatus={uploadStatus}
+    />
+    </div>
+)}
+<input
+      name="panNumber"
+      placeholder="PAN Number"
+      value={form.panNumber}
+      maxLength={10}
+      onChange={(e) => {
+        const value = e.target.value.toUpperCase();
+        setForm(prev => ({ ...prev, panNumber: value }));
+      }}
+    />
+    {errors.panNumber && (
+      <p className="error">{errors.panNumber}</p>
+    )}
+
+    {/* PAN UPLOAD */}
+  {form.panNumber?.length === 10 && (
+    <div className="kyc-upload-animate">
+      <UploadBox
+        label="Upload PAN Card"
+        name="panDoc"
+        form={form}
+        onChange={onChange}
+        uploadStatus={uploadStatus}
+      />
+    </div>
+  )}
+              <input name="fssaiNumber" placeholder="FSSAI Number" value={form.fssaiNumber} onChange={onChange}/>
+              {form.fssaiNumber?.length >= 14 && (
+    <div className="kyc-upload-animate">
+      <UploadBox
+        label="Upload FSSAI Certificate"
+        name="fssaiCert"
+        form={form}
+        onChange={onChange}
+        uploadStatus={uploadStatus}
+      />
+    </div>
+  )}
+              <UploadBox label="GST Certificate" name="gstCert" form={form} onChange={onChange} uploadStatus={uploadStatus}/>
+              </div>
+            </>
+          )}
+
+          <button onClick={step < 4 ? next : submitProfile}>
+            {step < 4 ? "Next" : "Submit"}
+          </button>
+
+          {step > 0 && <button onClick={back}>Back</button>}
+
         </div>
-    );
+      </div>
+    </div>
+  );
 };
 
 export default VendorProfilePage;

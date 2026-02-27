@@ -3,6 +3,8 @@ const router = express.Router();
 const mysql = require("mysql2/promise");
 const { URL } = require("url");
 require("dotenv").config();
+const controller = require("../controllers/orderController");
+const { updateOrderStatus } = require("../controllers/vendorController");
 
 const verifyToken = require("../middleware/verifytoken");
 
@@ -44,13 +46,62 @@ const isMealAllowed = (mealType) => {
 /* =========================
    GET MY ORDERS (FIXED)
 ========================= */
-router.get("/my-orders", verifyToken, async (req, res) => {
+// router.get("/my-orders", verifyToken, async (req, res) => {
   
-  try {
-    const userId = req.auth.id;
+//   try {
+//     const userId = req.auth.id;
     
 
-    // ✅ SAME LOGIC (UNCHANGED)
+//     // ✅ SAME LOGIC (UNCHANGED)
+//     const [orders] = await db.query(
+//       `
+//       SELECT *
+//       FROM orders
+//       WHERE user_id = ?
+//       ORDER BY id DESC
+//       `,
+//       [userId]
+//     );
+
+//     // ✅ ADD ITEMS + IMAGE SAFELY
+//     for (const order of orders) {
+//       const [items] = await db.query(
+//         `
+//         SELECT
+//           oi.quantity,
+//           oi.price,
+//           m.name,
+//           m.image
+//         FROM order_items oi
+//         LEFT JOIN menu m ON oi.menu_id = m.id
+//         WHERE oi.order_id = ?
+//         `,
+//         [order.id]
+//       );
+
+//       order.items = Array.isArray(items)
+//         ? items.map(item => ({
+//             ...item,
+//             image: item.image
+//   ? item.image.startsWith("http")
+//     ? item.image
+//     : `http://localhost:5000/${item.image.replace(/^\/+/, "")}`
+//   : null
+
+//           }))
+//         : [];
+//     }
+
+//     res.json(orders);
+//   } catch (err) {
+//     console.error("❌ Get orders error:", err);
+//     res.status(500).json({ message: "Server error" });
+//   }
+// });
+router.get("/my-orders", verifyToken, async (req, res) => {
+  try {
+    const userId = req.auth.id;
+
     const [orders] = await db.query(
       `
       SELECT *
@@ -61,7 +112,6 @@ router.get("/my-orders", verifyToken, async (req, res) => {
       [userId]
     );
 
-    // ✅ ADD ITEMS + IMAGE SAFELY
     for (const order of orders) {
       const [items] = await db.query(
         `
@@ -78,25 +128,61 @@ router.get("/my-orders", verifyToken, async (req, res) => {
       );
 
       order.items = Array.isArray(items)
-        ? items.map(item => ({
-            ...item,
-            image: item.image
-  ? item.image.startsWith("http")
-    ? item.image
-    : `http://localhost:5000/${item.image.replace(/^\/+/, "")}`
-  : null
+        ? items.map(item => {
+            let images = [];
 
-          }))
+            if (item.image) {
+              // ✅ Try JSON parse (for multiple images stored as JSON)
+              try {
+                const parsed = JSON.parse(item.image);
+                images = Array.isArray(parsed) ? parsed : [item.image];
+              } catch {
+                // ✅ Comma separated OR single image
+                images = item.image.includes(",")
+                  ? item.image.split(",")
+                  : [item.image];
+              }
+            }
+
+            // ✅ Convert to full URL
+            images = images.map(img =>
+              img.startsWith("http")
+                ? img
+                : `http://localhost:5000/${img.replace(/^\/+/, "")}`
+            );
+
+            return {
+              ...item,
+
+              // 🔥 keep backward compatibility
+              image: images[0] || null,
+
+              // ⭐ new field for multiple images
+              images
+            };
+          })
         : [];
     }
+     orders.forEach(order => {
+  if (order.created_at) {
+    const utc = new Date(order.created_at);
 
+    order.created_at = utc.toLocaleString("en-IN", {
+      timeZone: "Asia/Kolkata",
+      day: "2-digit",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    });
+  }
+});
     res.json(orders);
   } catch (err) {
     console.error("❌ Get orders error:", err);
     res.status(500).json({ message: "Server error" });
   }
 });
-
 
 
 
@@ -155,10 +241,6 @@ router.post("/place", verifyToken, async (req, res) => {
       return res.status(400).json({ message: "Vendor not found" });
     }
 
-    if (!total_amount || total_amount <= 0) {
-      return res.status(400).json({ message: "Invalid order amount" });
-    }
-
     /* ================= ADDRESS ================= */
 
     if (!address) {
@@ -203,13 +285,34 @@ if (!isMealAllowed(meal_time)) {
       order_date = new Date().toISOString().slice(0, 10);
     }
 
+    /* =====================================================
+       🧾 BILL CALCULATION (THIS WAS MISSING ❗)
+    ===================================================== */
+
+    const [configRows] = await connection.query(`SELECT * FROM app_config`);
+
+    const config = {};
+    configRows.forEach(c => config[c.key] = Number(c.value));
+
+    let itemTotal = 0;
+
+    cart.forEach(item => {
+      itemTotal += Number(item.price) * Number(item.quantity);
+    });
+
+    const deliveryCharge = config.delivery_charge || 0;
+    const handlingCharge = config.handling_charge || 0;
+    const gst = (itemTotal * (config.gst_percent || 0)) / 100;
+
+    total_amount = itemTotal + deliveryCharge + handlingCharge + gst;
+
     /* ================= STATUS LOGIC ================= */
 
     let payment_status = "Pending";
     let order_status = "Pending";
 
     if (payment_method === "COD") {
-      order_status = "Preparing";   // direct kitchen flow
+      order_status = "Preparing";
     }
 
     /* ================= INSERT ORDER ================= */
@@ -219,6 +322,10 @@ if (!isMealAllowed(meal_time)) {
         user_id,
         vendor_id,
         total_amount,
+        item_total,
+        delivery_charge,
+        handling_charge,
+        gst_amount,
         meal_time,
         address,
         order_date,
@@ -227,11 +334,15 @@ if (!isMealAllowed(meal_time)) {
         order_type,
         status
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         userId,
         vendor_id,
         total_amount,
+        itemTotal,
+        deliveryCharge,
+        handlingCharge,
+        gst,
         meal_time,
         address,
         order_date,
@@ -260,8 +371,6 @@ if (!isMealAllowed(meal_time)) {
     );
 
     await connection.commit();
-
-    /* ================= RESPONSE ================= */
 
     res.status(201).json({
       success: true,
@@ -392,13 +501,22 @@ router.get("/:id", verifyToken, async (req, res) => {
     const [orders] = await db.query(
       `
       SELECT
-        o.id, o.status, o.payment_status,
-        o.total_amount, o.meal_time,
-        o.address, v.shop_name AS vendor_name,
+        o.id,
+        o.status,
+        o.payment_status,
+        o.total_amount,
+        o.meal_time,
+        o.address,
+        o.created_at,
+        o.delivery_time,
+        o.payment_method,
+        v.shop_name AS vendor_name,
         v.latitude AS vendor_latitude,
-        v.longitude AS vendor_longitude
+        v.longitude AS vendor_longitude,
+        b.bill_url
       FROM orders o
       JOIN vendors v ON o.vendor_id = v.vendor_id
+      LEFT JOIN bills b ON b.order_id = o.id
       WHERE o.id = ? AND o.user_id = ?
       `,
       [orderId, userId]
@@ -423,16 +541,52 @@ router.get("/:id", verifyToken, async (req, res) => {
       [orderId]
     );
 
-    const order = orders[0];   // ✅ FIXED
+    const order = orders[0];
 
-    order.items = items.map(item => ({
-      ...item,
-      image: item.image
-        ? item.image.startsWith("http")
-          ? item.image
-          : `http://localhost:5000/${item.image.replace(/^\/+/, "")}`
-        : null
-    }));
+    // ✅ FORMAT TIMES (IST)
+    const formatTime = (date) => {
+      if (!date) return null;
+
+      return new Date(date).toLocaleString("en-IN", {
+        timeZone: "Asia/Kolkata",
+        day: "2-digit",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true
+      });
+    };
+
+    order.placed_at = formatTime(order.created_at);
+    order.arrived_at = formatTime(order.delivery_time);
+
+    // ✅ IMAGE HANDLING (unchanged logic)
+    order.items = items.map(item => {
+      let images = [];
+
+      if (item.image) {
+        try {
+          const parsed = JSON.parse(item.image);
+          images = Array.isArray(parsed) ? parsed : [item.image];
+        } catch {
+          images = item.image.includes(",")
+            ? item.image.split(",")
+            : [item.image];
+        }
+      }
+
+      images = images.map(img =>
+        img.startsWith("http")
+          ? img
+          : `http://localhost:5000/${img.replace(/^\/+/, "")}`
+      );
+
+      return {
+        ...item,
+        image: images[0] || null,
+        images
+      };
+    });
 
     res.json(order);
 
@@ -451,7 +605,7 @@ router.post("/bill-preview", verifyToken, async (req, res) => {
     }
 
     /* GET MENU DATA */
-    const ids = cart.map(i => i.id);
+    const ids = cart.map(i =>  i.id);
 
     const [items] = await db.query(
       `SELECT id, price, name FROM menu WHERE id IN (?)`,
@@ -519,6 +673,27 @@ router.post("/verify", async (req, res) => {
   res.json({ success: true });
 });
 
+/* ================= ORDER STATUS ================= */
+router.put("/status/:id", verifyToken, controller.updateOrderStatus);
+
+/* ================= WALLET ================= */
+// router.get("/wallet", verifyToken, controller.getWallet);
+
+// router.get("/wallet/stats", verifyToken, controller.getVendorEarningStats);
+
+// router.get("/wallet/total-earning", verifyToken, controller.getTotalVendorEarning); // ⭐ REQUIRED
+
+// router.get("/wallet", verifyToken, controller.getWallet);
+router.get("/wallet/panel", verifyToken, controller.getVendorEarningPanel);
+router.post("/wallet/withdraw", verifyToken, controller.requestWithdrawal);
+router.post('/wallet/deposit-cod',verifyToken, controller.depositCod);
+router.get('/vendor/payment-methods',verifyToken, controller.getPaymentMethods);
+// router.get("/wallet/dashboard", verifyToken, controller.getVendorFinanceDashboard);
+// router.put(
+//   "/update-status/:id",
+//   verifyToken,
+//   updateOrderStatus
+// );
 
 
 module.exports = router;

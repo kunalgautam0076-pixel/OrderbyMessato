@@ -1,4 +1,5 @@
-import { NavLink } from "react-router-dom";
+
+import { NavLink, useNavigate } from "react-router-dom";
 import {
   FaHome,
   FaUsers,
@@ -14,12 +15,12 @@ const Sidebar = ({ open, setOpen }) => {
   const closeSidebar = () => {
     if (window.innerWidth <= 1024) setOpen(false);
   };
+  const navigate = useNavigate();
 
-  const logout = () => {
-    localStorage.clear();
-    window.location.href = "/admin-login";
-  };
-
+const logout = () => {
+  sessionStorage.removeItem("adminToken");   // ya localStorage (jo use kar raha hai)
+  navigate("/admin-login");
+};
   return (
     <>
       <aside className={`sidebar ${open ? "open" : ""}`}>

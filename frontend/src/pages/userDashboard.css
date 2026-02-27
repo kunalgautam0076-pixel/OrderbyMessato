@@ -1,202 +1,117 @@
 /* ===============================
-   GLOBAL BODY + NAVBAR OFFSET
+   NAVBAR HEIGHT
 ================================= */
-body {
-  padding-top: 93px; /* Default navbar height */
+:root {
+  --navbar-height: 93px;
+}
+
+@media (max-width: 768px) {
+  :root {
+    --navbar-height: 160px;
+  }
+}
+
+/* ===============================
+   BODY OFFSET
+================================= */
+.user-dashboard-body {
+  padding-top: var(--navbar-height);
   overflow-x: hidden;
 }
 
 /* ===============================
-   DASHBOARD CONTAINER
+   MAIN CONTAINER (USED IN JSX)
 ================================= */
-.userdashboard-content {
+.container {
   width: 100%;
-  max-width: 1400px;
-  margin: 0 auto;
-  padding: 24px 20px 40px;
-  box-sizing: border-box;
+  max-width: 1600px;
+  margin: auto;
+  padding-left: clamp(16px, 4vw, 60px);
+  padding-right: clamp(16px, 4vw, 60px);
 }
 
-/* Section spacing */
-.userdashboard-content section {
-  margin-bottom: 40px;
+/* 🔥 allow more width on large screens */
+@media (min-width: 1800px) {
+  .container {
+    max-width: 95%;
+  }
 }
+
+@media (min-width: 2400px) {
+  .container {
+    max-width: 92%;
+  }
+} 
 
 /* ===============================
-   FADE ANIMATION
+   DASHBOARD CONTENT SPACING
 ================================= */
-.fade-observe {
-  opacity: 0;
-  transform: translateY(30px);
-  transition: opacity 0.6s ease, transform 0.6s ease;
+.userdashboard-content {
+  padding-top: 24px;
+  padding-bottom: 40px;
 }
 
-.fade-observe.visible {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-.fade-observe.visible > * {
-  animation: fadeUp 0.6s ease forwards;
-}
-
-@keyframes fadeUp {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.userdashboard-content section {
+  margin-bottom: 40px;
 }
 
 /* ===============================
    INSPIRATION CAROUSEL
 ================================= */
 .inspiration-carousel {
-  margin: 20px auto 30px;
-  max-width: 1400px;
-  padding: 0 20px;
+  margin: 20px 0 30px;
 }
 
 /* ===============================
-   LARGE DESKTOP (1400px+)
+   MEAL TAB (STICKY + CENTERED)
 ================================= */
-@media (min-width: 1400px) {
-  .userdashboard-content {
-    padding: 40px 30px 60px;
-  }
-}
-
-/* ===============================
-   LAPTOP (1024px - 1399px)
-================================= */
-@media (max-width: 1399px) {
-  .userdashboard-content {
-    padding: 28px 20px 40px;
-  }
-}
-
-/* ===============================
-   TABLET LANDSCAPE
-================================= */
-@media (max-width: 1024px) {
-  .userdashboard-content {
-    padding: 20px 16px 36px;
-  }
-
-  .inspiration-carousel {
-    padding: 0 16px;
-  }
-}
-
-/* ===============================
-   TABLET PORTRAIT
-================================= */
-@media (max-width: 768px) {
-
-  body {
-    padding-top: 180px; /* If navbar + tabs stacked */
-  }
-
-  .userdashboard-content {
-    padding: 16px 14px 32px;
-  }
-
-  .userdashboard-content section {
-    margin-bottom: 28px;
-  }
-
-  .inspiration-carousel {
-    padding: 0 14px;
-  }
-}
-
-/* ===============================
-   MOBILE LARGE (480px - 767px)
-================================= */
-@media (max-width: 480px) {
-
-  body {
-    padding-top: 180px;
-  }
-
-  .userdashboard-content {
-    padding: 14px 12px 28px;
-  }
-
-  .userdashboard-content section {
-    margin-bottom: 24px;
-  }
-
-  .inspiration-carousel {
-    padding: 0 12px;
-  }
-}
-
-/* ===============================
-   SMALL MOBILE (Below 360px)
-================================= */
-@media (max-width: 360px) {
-
-  body {
-    padding-top: 170px;
-  }
-
-  .userdashboard-content {
-    padding: 12px 10px 24px;
-  }
-
-  .userdashboard-content section {
-    margin-bottom: 20px;
-  }
-}
-/* =========================
-   MEAL TAB CONTAINER
-========================= */
-
 .meal-tab {
   position: sticky;
-  top: 93px; /* navbar height */
+  top: var(--navbar-height);
+  z-index: 999;
+
   background: #f3f5f9;
+  border-bottom: 1px solid #e2e6ef;
+
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 80px;
-  padding: 16px 20px 12px;
-  border-bottom: 1px solid #e2e6ef;
-  z-index: 999;
+
+  padding: 14px 16px;
 }
 
-/* =========================
-   INDIVIDUAL TAB
-========================= */
-
-.meal-item {
-  position: relative;
+/* inner wrapper inside MealTab component */
+.meal-tab-inner {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 17px;
+  justify-content: center;
+  gap: clamp(24px, 6vw, 80px);
+  width: max-content;
+}
+
+/* ===============================
+   TAB ITEM
+================================= */
+.meal-item {
+  position: relative;
+  font-size: clamp(14px, 1.1vw, 17px);
   font-weight: 500;
   color: #5f6b85;
   cursor: pointer;
   padding-bottom: 8px;
-  transition: all 0.3s ease;
+  white-space: nowrap;
+  transition: 0.3s;
 }
 
 .meal-item:hover {
   color: #2f6fed;
 }
 
-/* ACTIVE TAB */
 .meal-item.active {
   color: #2f6fed;
   font-weight: 600;
 }
 
-/* BLUE UNDERLINE */
 .meal-item.active::after {
   content: "";
   position: absolute;
@@ -208,54 +123,78 @@ body {
   border-radius: 3px;
 }
 
-/* =========================
-   TABLET RESPONSIVE
-========================= */
-
-@media (max-width: 1024px) {
-  .meal-tab {
-    gap: 50px;
-  }
-
-  .meal-item {
-    font-size: 16px;
-  }
-}
-
-/* =========================
-   MOBILE RESPONSIVE
-========================= */
-
+/* ===============================
+   MOBILE TAB SCROLL
+================================= */
 @media (max-width: 768px) {
-
   .meal-tab {
-    justify-content: flex-start;
-    gap: 30px;
     overflow-x: auto;
-    padding: 14px 16px 10px;
   }
 
   .meal-tab::-webkit-scrollbar {
     display: none;
   }
 
-  .meal-item {
-    flex: 0 0 auto;
-    font-size: 15px;
+  .meal-tab-inner {
+    margin: auto;
   }
 }
 
-/* =========================
-   SMALL MOBILE
-========================= */
+/* ===============================
+   FADE ANIMATION
+================================= */
+.user-fade-in {
+  animation: fadeUp 0.5s ease;
+}
 
-@media (max-width: 480px) {
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(25px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
 
-  .meal-tab {
-    gap: 24px;
+/* ===============================
+   TABLET
+================================= */
+@media (max-width: 1024px) {
+  .userdashboard-content {
+    padding-top: 20px;
   }
 
-  .meal-item {
-    font-size: 14px;
+  .userdashboard-content section {
+    margin-bottom: 32px;
+  }
+}
+
+/* ===============================
+   MOBILE
+================================= */
+@media (max-width: 768px) {
+  .userdashboard-content {
+    padding-top: 18px;
+    padding-bottom: 30px;
+  }
+
+  .userdashboard-content section {
+    margin-bottom: 26px;
+  }
+}
+
+/* ===============================
+   SMALL MOBILE
+================================= */
+@media (max-width: 480px) {
+  .userdashboard-content {
+    padding-top: 16px;
+    padding-bottom: 24px;
+  }
+
+  .userdashboard-content section {
+    margin-bottom: 22px;
   }
 }

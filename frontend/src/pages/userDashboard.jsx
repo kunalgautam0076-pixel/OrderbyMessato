@@ -4,14 +4,13 @@ import { useNavigate } from "react-router-dom";
 import Navbar from "../components/navbar";
 import MealTab from "../components/MealTab";
 import InspirationCarousel from "../components/InspirationCarousel";
-
 import LunchTab from "../components/LunchTab";
 import BreakfastTab from "../components/breakFastTab";
 import DinnerTab from "../components/DinnerTab";
-
 import Footer from "../components/footer";
-import "./userDashboard.css";
 import GlobalCartPopup from "./Globalcartpopup";
+
+import "./userDashboard.css";
 
 const MEAL_TABS = ["breakfast", "lunch", "dinner"];
 
@@ -26,6 +25,15 @@ const UserDashboard = () => {
   const lunchRef = useRef(null);
   const dinnerRef = useRef(null);
 
+  /* ================= ADD BODY CLASS ================= */
+  useEffect(() => {
+    document.body.classList.add("user-dashboard-body");
+
+    return () => {
+      document.body.classList.remove("user-dashboard-body");
+    };
+  }, []);
+
   /* ================= AUTH CHECK ================= */
   useEffect(() => {
     const token = localStorage.getItem("token");
@@ -34,7 +42,8 @@ const UserDashboard = () => {
 
   /* ================= FETCH NEARBY VENDORS ================= */
   useEffect(() => {
-    const location = JSON.parse(localStorage.getItem("USER_LOCATION"));
+    const storedLocation = localStorage.getItem("USER_LOCATION");
+    const location = storedLocation ? JSON.parse(storedLocation) : null;
 
     if (!location?.lat || !location?.lng) {
       navigate("/select-location", { replace: true });
@@ -73,15 +82,15 @@ const UserDashboard = () => {
 
     const element = refMap[activeTab]?.current;
     const navbar = document.querySelector(".navbar");
-    const navbarHeight = navbar?.offsetHeight || 80;
+    const navbarHeight = navbar?.offsetHeight || 93;
 
     if (element) {
-      setTimeout(() => {
+      requestAnimationFrame(() => {
         window.scrollTo({
           top: element.offsetTop - navbarHeight - 10,
           behavior: "smooth",
         });
-      }, 50);
+      });
     }
   }, [activeTab]);
 
@@ -98,6 +107,7 @@ const UserDashboard = () => {
     (v) => v.meal_type?.toLowerCase() === "dinner"
   );
 
+  /* ================= LOADING ================= */
   if (loading) {
     return <p style={{ textAlign: "center" }}>Loading nearby vendors…</p>;
   }
@@ -109,9 +119,9 @@ const UserDashboard = () => {
 
       <MealTab activeTab={activeTab} setActiveTab={setActiveTab} />
 
-      {MEAL_TABS.includes(activeTab) && <InspirationCarousel />}
+      {MEAL_TABS.includes(activeTab) &&<div className="container"><InspirationCarousel /></div>}
 
-      <div className="userdashboard-content">
+      <div className="container userdashboard-content">
         {activeTab === "breakfast" && (
           <section ref={breakfastRef}>
             <div className="user-fade-in">
