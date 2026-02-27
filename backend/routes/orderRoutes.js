@@ -25,6 +25,24 @@ const db = mysql.createPool({
 console.log("✅ orderRoutes loaded (JWT based)");
 
 
+
+/* =========================
+   TIME VALIDATION FUNCTION
+========================= */
+const isMealAllowed = (mealType) => {
+  const hour = new Date().getHours();
+
+  if (hour >= 5 && hour < 11 && mealType === "Breakfast") return false;
+  if (hour >= 11 && hour < 17 && mealType === "Lunch") return false;
+  if (hour >= 17 && mealType === "Dinner") return false;
+
+  return true;
+};
+
+
+
+
+
 /* =========================
    GET MY ORDERS (FIXED)
 ========================= */
@@ -246,6 +264,21 @@ router.post("/place", verifyToken, async (req, res) => {
       return res.status(400).json({ message: "Meal time missing" });
     }
 
+
+
+    // nbvbvhbvvghv
+
+    /* ================= TIME CHECK ================= */
+
+if (!isMealAllowed(meal_time)) {
+  await connection.rollback();   // 🔥 VERY IMPORTANT
+  connection.release();          // 🔥 VERY IMPORTANT
+
+  return res.status(400).json({
+    message: "This meal is out of stock for current time"
+  });
+}
+
     /* ================= ORDER DATE ================= */
 
     if (!order_date) {
@@ -366,17 +399,19 @@ router.post("/payment-success", verifyToken, async (req, res) => {
   try {
     const { order_id, razorpay_payment_id } = req.body;
 
-    await db.query(
-      `
-      UPDATE orders
-      SET payment_status = 'Paid',
-          status = 'Preparing',
-          razorpay_payment_id = ?
-      WHERE id = ?
-      `,
-      [razorpay_payment_id, order_id]
-    );
+    // bjbhjgjygjhgjhgjh1819191919
 
+    await db.query(
+  `
+  UPDATE orders
+  SET status = 'Cancelled',
+      cancel_reason = ?
+  WHERE id = ? AND user_id = ?
+  `,
+  [cancel_reason || "User Cancelled", orderId, userId]
+);
+
+    
     res.json({ message: "Payment updated successfully" });
   } catch (err) {
     console.error("Payment update failed:", err);
@@ -423,16 +458,21 @@ router.put("/cancel/:id", verifyToken, async (req, res) => {
 
 
     /* ✅ ADD: actual cancel logic */
-    await db.query(
+    
+// mnmnmnmn
+
+await db.query(
   `
   UPDATE orders
-  SET payment_status = 'Paid',
-      status = 'Preparing',
-      razorpay_payment_id = ?
-  WHERE id = ?
+  SET status = 'Cancelled',
+      cancel_reason = ?
+  WHERE id = ? AND user_id = ?
   `,
-  [razorpay_payment_id, order_id]
+  [cancel_reason || "User Cancelled", orderId, userId]
 );
+
+
+
 
     /* ❗ existing query kept (as requested) */
     await db.query(

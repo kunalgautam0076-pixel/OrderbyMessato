@@ -22,7 +22,11 @@
     "multer-storage-cloudinary": "^4.0.0",
     "node": "^24.12.0",
     "react": "^19.2.0",
+<<<<<<< HEAD
     "react-confetti": "^6.4.0",
+=======
+    "react-datepicker": "^9.1.0",
+>>>>>>> e6559c13a1bb7551efb1d507e679545d0ef9dd30
     "react-dom": "^19.2.0",
     "react-icons": "^5.5.0",
     "react-leaflet": "^5.0.0",

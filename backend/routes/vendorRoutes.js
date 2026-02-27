@@ -50,13 +50,14 @@ router.get(
 /* =======================
    MENU ROUTES (APPROVED ONLY)
 ======================= */
-router.post(
+  router.post(
   "/menu",
   verifyToken,
   checkVendorApproved,
-  upload.single("image"),
+  upload.array("images", 4),
   vendorController.addMenu
 );
+
 
 router.get(
   "/menu",
@@ -69,9 +70,10 @@ router.put(
   "/menu/:id",
   verifyToken,
   checkVendorApproved,
-  upload.single("image"),
+  upload.array("images", 5),
   vendorController.updateMenu
 );
+
 
 router.delete(
   "/menu/:id",

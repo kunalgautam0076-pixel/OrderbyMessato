@@ -65,6 +65,8 @@ const VendorProfilePage = () => {
   const [uploadStatus, setUploadStatus] = useState({});
   const [errors, setErrors] = useState({});
   const [loadingLocation, setLoadingLocation] = useState(false);
+    const navigate = useNavigate();
+
   const [isProfileLoaded, setIsProfileLoaded] = useState(false);
 
   
@@ -285,6 +287,11 @@ const submitProfile = async () => {
   try {
     const token = localStorage.getItem("token");
 
+    if (!token) {
+      alert("Please login again");
+      return;
+    }
+
     const formData = new FormData();
 
     Object.keys(form).forEach((key) => {
@@ -304,18 +311,24 @@ const submitProfile = async () => {
     formData.set("longitude", form.longitude || "");
     formData.set("location", form.location || "");
 
-    const res = await API.post("/vendor/profile", formData, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "multipart/form-data"
-      }
-    });
+    await API.post("/vendor/profile", formData);
 
-    alert(res.data.message);
+    // update local vendor status
+    const vendor = JSON.parse(localStorage.getItem("vendor"));
+
+    localStorage.setItem(
+      "vendor",
+      JSON.stringify({
+        ...vendor,
+        status: "pending"
+      })
+    );
+
     navigate("/vendor-dashboard");
 
   } catch (err) {
-    console.log("FULL ERROR 👉", err.response?.data || err);
+    console.error("PROFILE SAVE ERROR:", err.response?.data || err.message);
+    alert(err.response?.data?.message || "Profile save failed");
   }
 };
 useEffect(() => {
