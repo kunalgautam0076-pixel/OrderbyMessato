@@ -6,6 +6,7 @@ require("dotenv").config();
 const controller = require("../controllers/orderController");
 const { updateOrderStatus } = require("../controllers/vendorController");
 
+
 const verifyToken = require("../middleware/verifytoken");
 
 /* =========================
@@ -39,65 +40,6 @@ const isMealAllowed = (mealType) => {
   return true;
 };
 
-
-
-
-
-/* =========================
-   GET MY ORDERS (FIXED)
-========================= */
-// router.get("/my-orders", verifyToken, async (req, res) => {
-  
-//   try {
-//     const userId = req.auth.id;
-    
-
-//     // ✅ SAME LOGIC (UNCHANGED)
-//     const [orders] = await db.query(
-//       `
-//       SELECT *
-//       FROM orders
-//       WHERE user_id = ?
-//       ORDER BY id DESC
-//       `,
-//       [userId]
-//     );
-
-//     // ✅ ADD ITEMS + IMAGE SAFELY
-//     for (const order of orders) {
-//       const [items] = await db.query(
-//         `
-//         SELECT
-//           oi.quantity,
-//           oi.price,
-//           m.name,
-//           m.image
-//         FROM order_items oi
-//         LEFT JOIN menu m ON oi.menu_id = m.id
-//         WHERE oi.order_id = ?
-//         `,
-//         [order.id]
-//       );
-
-//       order.items = Array.isArray(items)
-//         ? items.map(item => ({
-//             ...item,
-//             image: item.image
-//   ? item.image.startsWith("http")
-//     ? item.image
-//     : `http://localhost:5000/${item.image.replace(/^\/+/, "")}`
-//   : null
-
-//           }))
-//         : [];
-//     }
-
-//     res.json(orders);
-//   } catch (err) {
-//     console.error("❌ Get orders error:", err);
-//     res.status(500).json({ message: "Server error" });
-//   }
-// });
 router.get("/my-orders", verifyToken, async (req, res) => {
   try {
     const userId = req.auth.id;
@@ -167,7 +109,7 @@ router.get("/my-orders", verifyToken, async (req, res) => {
   if (order.created_at) {
     const utc = new Date(order.created_at);
 
-    order.created_at = utc.toLocaleString("en-IN", {
+    order.created_at_ist = utc.toLocaleString("en-IN", {
       timeZone: "Asia/Kolkata",
       day: "2-digit",
       month: "short",
@@ -203,17 +145,22 @@ router.post("/place", verifyToken, async (req, res) => {
       return res.status(401).json({ message: "Unauthorized user" });
     }
 
-    let {
-      cart,
-      total_amount,
-      meal_time,
-      address,
-      order_date,
-      payment_method,
-      order_type,
-      totalAmount
-    } = req.body;
+ let {
+  cart,
+  total_amount,
+  meal_time,
+  address,
+  order_date,
+  payment_method,
+  order_type,
+  totalAmount,
+  latitude,      // ✅ ADD THIS
+  longitude      // ✅ ADD THIS
+} = req.body;
 
+// 🔥 SAFETY FIX
+latitude = latitude ?? null;
+longitude = longitude ?? null;
     /* ================= FALLBACKS ================= */
 
     total_amount = Number(total_amount ?? totalAmount ?? 0);
@@ -248,6 +195,14 @@ router.post("/place", verifyToken, async (req, res) => {
         "SELECT location FROM users WHERE id = ?",
         [userId]
       );
+
+      // 🔥 If lat/lng missing → try USER_LOCATION from frontend
+if (latitude == null || longitude == null) {
+  console.log("LAT LNG MISSING:", latitude, longitude);
+  return res.status(400).json({
+    message: "User location coordinates missing"
+  });
+}
 
       if (!user?.location) {
         return res.status(400).json({
@@ -308,50 +263,58 @@ if (!isMealAllowed(meal_time)) {
 
     /* ================= STATUS LOGIC ================= */
 
-    let payment_status = "Pending";
-    let order_status = "Pending";
+   /* ================= STATUS LOGIC ================= */
 
-    if (payment_method === "COD") {
-      order_status = "Preparing";
-    }
+/* ================= STATUS LOGIC ================= */
+
+let payment_status = "Pending"; 
+let order_status = "Pending";
+
+// if (payment_method === "COD") { order_status = "Preparing"; }
+
+    
 
     /* ================= INSERT ORDER ================= */
 
     const [orderResult] = await connection.query(
-      `INSERT INTO orders (
-        user_id,
-        vendor_id,
-        total_amount,
-        item_total,
-        delivery_charge,
-        handling_charge,
-        gst_amount,
-        meal_time,
-        address,
-        order_date,
-        payment_status,
-        payment_method,
-        order_type,
-        status
-      )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        userId,
-        vendor_id,
-        total_amount,
-        itemTotal,
-        deliveryCharge,
-        handlingCharge,
-        gst,
-        meal_time,
-        address,
-        order_date,
-        payment_status,
-        payment_method,
-        order_type,
-        order_status
-      ]
-    );
+  `INSERT INTO orders (
+    user_id,
+    vendor_id,
+    total_amount,
+    item_total,
+    delivery_charge,
+    handling_charge,
+    gst_amount,
+    meal_time,
+    address,
+    latitude,
+    longitude,
+    order_date,
+    payment_status,
+    payment_method,
+    order_type,
+    status
+  )
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  [
+    userId,
+    vendor_id,
+    total_amount,
+    itemTotal,
+    deliveryCharge,
+    handlingCharge,
+    gst,
+    meal_time,
+    address,
+    latitude,
+    longitude,
+    order_date,
+    payment_status,
+    payment_method,
+    order_type,
+    order_status
+  ]
+);
 
     const orderId = orderResult.insertId;
 
@@ -399,19 +362,17 @@ router.post("/payment-success", verifyToken, async (req, res) => {
   try {
     const { order_id, razorpay_payment_id } = req.body;
 
-    // bjbhjgjygjhgjhgjh1819191919
-
     await db.query(
   `
-  UPDATE orders
-  SET status = 'Cancelled',
-      cancel_reason = ?
-  WHERE id = ? AND user_id = ?
+  UPDATE orders 
+  SET payment_status = 'Paid',
+      status = 'Preparing',
+      razorpay_payment_id = ?
+  WHERE id = ?
   `,
-  [cancel_reason || "User Cancelled", orderId, userId]
+  [razorpay_payment_id, order_id]
 );
 
-    
     res.json({ message: "Payment updated successfully" });
   } catch (err) {
     console.error("Payment update failed:", err);
@@ -447,13 +408,13 @@ router.put("/cancel/:id", verifyToken, async (req, res) => {
     const orderItems = [];
 
     if (orderItems.length > 0) {
-  await db.query(
-    `
-    INSERT INTO order_items (order_id, menu_id, quantity, price)
-    VALUES ?
-    `,
-    [orderItems]
-  );
+  // await db.query(
+  //   `
+  //   INSERT INTO order_items (order_id, menu_id, quantity, price)
+  //   VALUES ?
+  //   `,
+  //   [orderItems]
+  // );
 }
 
 
@@ -497,6 +458,12 @@ router.get("/:id", verifyToken, async (req, res) => {
   try {
     const orderId = req.params.id;
     const userId = req.auth.id;
+
+    // ✅ ADD THIS DEBUG
+    console.log("========== ORDER DEBUG ==========");
+    console.log("Requested Order ID:", orderId);
+    console.log("Token User ID:", userId);
+    console.log("=================================");
 
     const [orders] = await db.query(
       `

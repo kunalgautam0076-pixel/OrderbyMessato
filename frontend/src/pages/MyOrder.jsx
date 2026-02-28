@@ -59,17 +59,17 @@ const MyOrders = () => {
 useEffect(() => {
   fetchOrders();
 }, [location]);
-   useEffect(() => {
-    window.history.pushState(null, "", window.location.href);
+//    useEffect(() => {
+//     window.history.pushState(null, "", window.location.href);
 
-    const handleBack = () => {
-      navigate("/user-dashboard", { replace: true });
-    };
+//     const handleBack = () => {
+//       navigate("/user-dashboard", { replace: true });
+//     };
 
-    window.addEventListener("popstate", handleBack);
+//     window.addEventListener("popstate", handleBack);
 
-    return () => window.removeEventListener("popstate", handleBack);
-  }, [navigate]);
+//     return () => window.removeEventListener("popstate", handleBack);
+//   }, [navigate]);
 
   // ❌ Cancel Order
   const cancelOrder = async (orderId) => {

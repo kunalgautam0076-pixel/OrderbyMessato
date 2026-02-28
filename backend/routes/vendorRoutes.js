@@ -204,6 +204,38 @@ router.get("/reverse-geocode", async (req, res) => {
 });
 
 
+router.get("/notifications", verifyToken, async (req, res) => {
+  res.json([]); // temporary empty notifications
+});
+
+// router.get("/orders", verifyToken, async (req, res) => {
+//   try {
+//     const vendorId = req.auth.id;
+
+//     const [orders] = await db.query(
+//       `
+//       SELECT 
+//         o.id,
+//         o.user_id,
+//         u.name AS customer_name,
+//         o.total_amount,
+//         o.status,
+//         o.payment_status,
+//         o.created_at
+//       FROM orders o
+//       JOIN users u ON o.user_id = u.id
+//       WHERE o.vendor_id = ?
+//       ORDER BY o.id DESC
+//       `,
+//       [vendorId]
+//     );
+
+//     res.json(orders);
+//   } catch (err) {
+//     console.error("Vendor orders fetch error:", err);
+//     res.status(500).json({ message: "Failed to fetch vendor orders" });
+//   }
+// });
 
 
 

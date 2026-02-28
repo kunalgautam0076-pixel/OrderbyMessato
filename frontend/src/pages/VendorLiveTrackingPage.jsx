@@ -76,26 +76,35 @@ const calculateBearing = (startLat, startLng, endLat, endLng) => {
 
   /* ================= FETCH ORDERS ================= */
   useEffect(() => {
-    const fetchOrders = async () => {
-      try {
-        const res = await API.get("/vendor/orders");
+  const fetchOrders = async () => {
+    try {
+      const res = await API.get("/vendor/orders");
 
-        const activeOrders = res.data.filter(
-          (o) => o.order_status?.toLowerCase() === "out for delivery"
-        );
+      const activeOrders = res.data.filter(
+        (o) => o.order_status === "Out for Delivery"
+      );
 
-        setOrders(activeOrders);
-      } catch (err) {
-        console.error("FETCH ORDER ERROR:", err.response?.data || err);
-      }
-    };
+      setOrders(activeOrders);
+    } catch (err) {
+      console.error("FETCH ORDER ERROR:", err.response?.data || err);
+    }
+  };
 
-    fetchOrders();
-  }, []);
+  fetchOrders();
+
+  // 🔥 Auto refresh when order status changes
+  socket.on("orderStatusUpdated", fetchOrders);
+
+  return () => {
+    socket.off("orderStatusUpdated", fetchOrders);
+  };
+}, []);
 
   /* ================= GOOGLE-LIKE ROAD ROUTING ================= */
   const drawRoute = async (vLat, vLng, uLat, uLng) => {
+    
   try {
+    
     const res = await fetch(
       `https://router.project-osrm.org/route/v1/driving/${vLng},${vLat};${uLng},${uLat}?overview=full&geometries=geojson`
     );
@@ -143,13 +152,18 @@ const calculateBearing = (startLat, startLng, endLat, endLng) => {
   useEffect(() => {
     if (!selectedOrder || !mapRef.current) return;
 
-    const uLat = parseFloat(selectedOrder.latitude);
-    const uLng = parseFloat(selectedOrder.longitude);
+   const uLat = Number(selectedOrder.latitude);
+const uLng = Number(selectedOrder.longitude);
 
-    if (!uLat || !uLng) {
-      alert("User location not available in database");
-      return;
-    }
+if (
+  selectedOrder.latitude === null ||
+  selectedOrder.longitude === null ||
+  isNaN(uLat) ||
+  isNaN(uLng)
+) {
+  alert("User location not available in database");
+  return;
+}
 
     mapRef.current.setView([uLat, uLng], 15);
 

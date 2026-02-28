@@ -718,14 +718,11 @@ const getVendorMenu = async (req, res) => {
 
 const getVendorOrders = async (req, res) => {
   try {
-    // 🔹 EXTRA SAFETY CHECK
     if (!req.auth || !req.auth.id) {
       return res.status(401).json({ message: "Vendor not logged in" });
     }
 
     const vendorId = req.auth.id;
-
-    console.log("🔎 Vendor ID:", vendorId);
 
     const [orders] = await db.query(
   `
@@ -736,6 +733,7 @@ const getVendorOrders = async (req, res) => {
     LOWER(o.meal_time) AS meal_type,
     o.status AS order_status,
     o.payment_status,
+    o.payment_method,
     o.total_amount AS amount,
     o.address,
     o.latitude,
@@ -746,20 +744,15 @@ const getVendorOrders = async (req, res) => {
   FROM orders o
   LEFT JOIN users u ON u.id = o.user_id
   WHERE o.vendor_id = ?
-  AND LOWER(o.status) = 'out for delivery'
   ORDER BY o.created_at DESC
   `,
   [vendorId]
 );
 
-    console.log("✅ Orders Fetched:", orders.length);
-
     return res.json(orders);
 
   } catch (err) {
-    console.error("❌ GET VENDOR ORDERS ERROR:", err.message);
-    console.error("FULL ERROR:", err);
-
+    console.error("❌ GET VENDOR ORDERS ERROR:", err);
     return res.status(500).json({
       message: "Failed to fetch orders",
       error: err.message
@@ -785,7 +778,14 @@ const updateOrderStatus = async (req, res) => {
 
     const vendorId = req.auth.id;
     const orderId = req.params.id;
-    const { order_status, reason } = req.body;
+    let { order_status, reason } = req.body;
+
+// 🔥 Normalize status format
+if (order_status) {
+  order_status = order_status
+    .toLowerCase()
+    .replace(/\b\w/g, l => l.toUpperCase()); 
+}
 
     const STATUS_MAP = {
       pending: "Pending",
@@ -805,7 +805,11 @@ const updateOrderStatus = async (req, res) => {
       arriving: ["delivered"],                     // ✅ ADDED
     };
 
-    const nextStatus = STATUS_MAP[order_status];
+ const formattedStatus = order_status
+  ?.toLowerCase()
+  .replaceAll(" ", "_");
+
+const nextStatus = STATUS_MAP[formattedStatus];
 
     if (!nextStatus) {
       return res.status(400).json({ message: "Invalid status" });
@@ -825,9 +829,9 @@ const updateOrderStatus = async (req, res) => {
       .replaceAll(" ", "_");
 
     if (
-      STATUS_FLOW[currentStatus] &&
-      !STATUS_FLOW[currentStatus].includes(order_status)
-    ) {
+  STATUS_FLOW[currentStatus] &&
+  !STATUS_FLOW[currentStatus].includes(formattedStatus)
+) {
       return res.status(400).json({ message: "Invalid status flow" });
     }
 
@@ -857,10 +861,10 @@ const updateOrderStatus = async (req, res) => {
     );
 
     // 🔥 Realtime emit
-    io.to(`order_${orderId}`).emit("statusUpdated", {
-      orderId,
-      status: nextStatus,
-    });
+    req.io.to(`order_${orderId}`).emit("orderStatusUpdated", {
+  orderId,
+  status: nextStatus,
+});
 
     return res.json({
       success: true,

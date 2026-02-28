@@ -321,59 +321,47 @@ const isOnline =
                 </td>
 
                 <td className="action-cell">
-                  {o.order_status?.toLowerCase() === "pending" && (
-                    <>
-                      <button
-                        className="accept-btn"
-                        onClick={() => updateOrderStatus(o.id, "Accepted")}
-                      >
-                        Accept
-                      </button>
 
-                      <button
-                        className="reject-btn"
-                        onClick={() => updateOrderStatus(o.id, "Cancelled")}
-                      >
-                        Reject
-                      </button>
-                    </>
-                  )}
+  {/* Pending → Preparing */}
+  {o.order_status === "Pending" && (
+    <button
+      className="prepare-btn"
+      onClick={() => updateOrderStatus(o.id, "Preparing")}
+    >
+      Start Preparing
+    </button>
+  )}
 
-                  {o.order_status === "Accepted" && (
-                    <button
-                      className="prepare-btn"
-                      onClick={() => updateOrderStatus(o.id, "Preparing")}
-                    >
-                      Mark Preparing
-                    </button>
-                  )}
+  {/* Preparing → Out for Delivery */}
+  {o.order_status === "Preparing" && (
+    <button
+      className="out-btn"
+      onClick={() =>
+        updateOrderStatus(o.id, "Out for Delivery")
+      }
+    >
+      Out for Delivery
+    </button>
+  )}
 
+  {/* Out for Delivery → Delivered */}
+  {o.order_status === "Out for Delivery" && (
+    <button
+      className="deliver-btn"
+      onClick={() => {
+        setSelectedOrder(o);
+        setShowDeliveryModal(true);
+      }}
+    >
+      Mark Delivered
+    </button>
+  )}
 
-                  {/* Preparing → Out for Delivery */}
-                  {o.order_status === "Preparing" && (
-                    <button
-                      className="out-btn"
-                      onClick={() =>
-                        updateOrderStatus(o.id, "Out for Delivery")
-                      }
-                    >
-                      Out for Delivery
-                    </button>
-                  )}
-
-
-                 {o.order_status === "Out for Delivery" && (
-                    <button
-                      className="deliver-btn"
-                      onClick={() => {
-                        setSelectedOrder(o);
-                        setShowDeliveryModal(true);
-                      }}
-                    >
-                      Mark Delivered
-                    </button>
-                  )}
-
+  {/* Delivered or Cancelled → No Action */}
+  {(o.order_status === "Delivered" ||
+    o.order_status === "Cancelled") && (
+    <span className="no-action">—</span>
+  )}
 
 
 

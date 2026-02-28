@@ -11,19 +11,20 @@ const PaymentPage = () => {
   const { state } = useLocation();
   const navigate = useNavigate();
   const { clearCart } = useCart();
+  
 
   const token = localStorage.getItem("token");
- useEffect(() => {
-  window.history.pushState(null, "", window.location.href);
+//  useEffect(() => {
+//   window.history.pushState(null, "", window.location.href);
 
-  const handleBack = () => {
-    navigate("/user-dashboard", { replace: true });
-  };
+//   const handleBack = () => {
+//     navigate("/user-dashboard", { replace: true });
+//   };
 
-  window.addEventListener("popstate", handleBack);
+//   window.addEventListener("popstate", handleBack);
 
-  return () => window.removeEventListener("popstate", handleBack);
-}, [navigate]);
+//   return () => window.removeEventListener("popstate", handleBack);
+// }, [navigate]);
 
 
   const [paymentMode, setPaymentMode] = useState(null);
@@ -38,6 +39,9 @@ const PaymentPage = () => {
 
   const vendorId = mergedCart?.[0]?.vendor_id ?? null;
   const menuId = mergedCart?.[0]?.menu_id ?? mergedCart?.[0]?.id ?? null;
+const storedLocation = localStorage.getItem("USER_LOCATION");
+const userLocation = storedLocation ? JSON.parse(storedLocation) : null;
+console.log("USER LOCATION:", userLocation);
 
   /* ================= LOAD RAZORPAY ================= */
 
@@ -54,6 +58,11 @@ const PaymentPage = () => {
   /* ================= CREATE ORDER ================= */
 
   const createOrder = async () => {
+
+    if (!userLocation || !userLocation.lat || !userLocation.lng) {
+  alert("Location missing. Please refresh page.");
+  return null;
+}
     if (orderId) return orderId;
 
     if (!paymentMode) {
@@ -64,24 +73,27 @@ const PaymentPage = () => {
     setLoading(true);
 
     try {
+      console.log("SENDING LAT LNG:", userLocation);
       const res = await fetch(`${API}/api/orders/place`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({
-          cart: mergedCart.map((item) => ({
-            id: item.id,
-            vendor_id: item.vendor_id,
-            quantity: item.quantity,
-            price: item.price,
-          })),
-          total_amount: bill.grandTotal,
-          meal_time,
-          address,
-          payment_method: paymentMode,
-        }),
+       body: JSON.stringify({
+  cart: mergedCart.map((item) => ({
+    id: item.id,
+    vendor_id: item.vendor_id,
+    quantity: item.quantity,
+    price: item.price,
+  })),
+  total_amount: bill.grandTotal,
+  meal_time,
+  address,
+  latitude: userLocation.lat,
+  longitude: userLocation.lng,
+  payment_method: paymentMode,
+}),
       });
 
       const data = await res.json();
