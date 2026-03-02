@@ -2,7 +2,7 @@ import { useEffect, useState, useMemo } from "react";
 import axios from "axios";
 import RestaurantCard from "../components/RestaurantCard";
 import FilterBar from "../components/filterbar";
-import "./breakfastTab.css";
+import "./breakFastTab.css";
 
 const getGreeting = (h) => {
   if (h < 15) return { title: "Plan Tonight's Dinner", sub: "Pre-order so it's hot when you're home 🌆" };
