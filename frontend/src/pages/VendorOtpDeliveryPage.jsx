@@ -9,7 +9,7 @@ const VendorOtpDeliveryPage = () => {
 
   // 🔹 FETCH ALL ORDERS WAITING FOR OTP
   useEffect(() => {
-    fetch("http://localhost:5000/api/orders/pending-otp")
+    fetch(`${import.meta.env.VITE_API_URL}api/orders/pending-otp`)
       .then((res) => res.json())
       .then((data) => setOrders(data));
   }, []);
@@ -23,7 +23,7 @@ const VendorOtpDeliveryPage = () => {
       return;
     }
 
-    const res = await fetch("http://localhost:5000/api/orders/verify-otp", {
+    const res = await fetch(`${import.meta.env.VITE_API_URL}api/orders/verify-otp`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ orderId, otp })

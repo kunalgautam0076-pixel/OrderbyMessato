@@ -21,7 +21,7 @@ const VendorReports = () => {
   useEffect(() => {
     const token = localStorage.getItem("token");
 
-    fetch("http://localhost:5000/api/vendor/reports", {
+    fetch(`${import.meta.env.VITE_API_URL}api/vendor/reports`, {
       method: "GET",
       headers: {
         "Content-Type": "application/json",

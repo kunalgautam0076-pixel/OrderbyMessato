@@ -21,7 +21,7 @@ const VendorPaymentsPage = () => {
         }
 
         const res = await axios.get(
-          "http://localhost:5000/api/vendor/payments",
+          `${import.meta.env.VITE_API_URL}api/vendor/payments`,
           {
             headers: {
               Authorization: `Bearer ${token}`,

@@ -148,7 +148,7 @@ const updateEdit = (field, value) => {
                 menu.image
                   ? menu.image.startsWith("http")
                     ? menu.image
-                    : `http://localhost:5000/${menu.image}`
+                    : `${import.meta.env.VITE_API_URL}${menu.image}`
                   : "https://via.placeholder.com/300x200?text=No+Image"
               }
               alt={menu.name}
@@ -194,7 +194,7 @@ const updateEdit = (field, value) => {
             editingMenu.image
               ? editingMenu.image.startsWith("http")
                 ? editingMenu.image
-                : `http://localhost:5000/${editingMenu.image}`
+                : `${import.meta.env.VITE_API_URL}${editingMenu.image}`
               : "https://via.placeholder.com/600x300?text=No+Image"
           }
           alt={editingMenu.name}

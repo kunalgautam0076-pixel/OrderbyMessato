@@ -22,7 +22,7 @@ const AuthTabs = ({ role }) => {
 
   try {
     const res = await axios.post(
-      "http://localhost:5000/api/auth/login",
+      `${import.meta.env.VITE_API_URL}/api/auth/login`,
       {
         email,
         password
@@ -50,7 +50,7 @@ const AuthTabs = ({ role }) => {
   const handleSignup = async () => {
     try {
       const res = await axios.post(
-        "http://localhost:5000/api/auth/signup",
+        `${import.meta.env.VITE_API_URL}/api/auth/signup`,
         {
           name,
           email,

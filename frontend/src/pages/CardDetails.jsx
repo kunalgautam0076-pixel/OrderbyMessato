@@ -18,7 +18,7 @@ const CardDetails = () => {
 
   useEffect(() => {
     axios
-      .get(`http://localhost:5000/api/menu/item/${id}`)
+      .get(`${import.meta.env.VITE_API_URL}api/menu/item/${id}`)
       .then((res) => setItem(res.data))
       .catch(() => setItem(null));
   }, [id]);
@@ -26,7 +26,7 @@ const CardDetails = () => {
   useEffect(() => {
     if (!item?.id) return;
     axios
-      .get(`http://localhost:5000/api/menu/suggestions/${item.id}`)
+      .get(`${import.meta.env.VITE_API_URL}api/menu/suggestions/${item.id}`)
       .then((res) => setSuggestions(res.data || []))
       .catch(() => setSuggestions([]));
   }, [item]);

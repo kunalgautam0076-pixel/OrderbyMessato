@@ -30,7 +30,7 @@ const VendorAuth = () => {
   const handleVendorSignup = async () => {
     try {
       const res = await axios.post(
-        "http://localhost:5000/api/vendor/signup",
+        `${import.meta.env.VITE_API_URL}api/vendor/signup`,
         {
           shopName,
           ownerName,
@@ -55,7 +55,7 @@ const VendorAuth = () => {
 const handleVendorLogin = async () => {
   try {
     const res = await axios.post(
-      "http://localhost:5000/api/vendor/login",
+      `${import.meta.env.VITE_API_URL}api/vendor/login`,
       { email, password }
     );
 

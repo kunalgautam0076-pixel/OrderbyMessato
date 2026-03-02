@@ -45,7 +45,7 @@ const CartPage = () => {
       setLoadingDetails(true);
 
       const data = await safeFetch(
-        "http://localhost:5000/api/menu/cart-details",
+        `${import.meta.env.VITE_API_URL}api/menu/cart-details`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -67,7 +67,7 @@ const CartPage = () => {
 
     const getBill = async () => {
       const data = await safeFetch(
-        "http://localhost:5000/api/orders/bill-preview",
+        `${import.meta.env.VITE_API_URL}api/orders/bill-preview`,
         {
           method: "POST",
           headers: {

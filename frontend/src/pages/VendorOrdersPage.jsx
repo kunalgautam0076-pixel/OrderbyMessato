@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import socket from "../socket";
-// import axios from "axios";
+import axios from "axios";
 import API from "../utils/api";
 import {
   FiFilter,
@@ -10,8 +10,8 @@ import {
   FiTruck,
 } from "react-icons/fi";
 import "./VendorOrdersPage.css";
-const capitalize = (str) =>
-  str ? str.charAt(0).toUpperCase() + str.slice(1) : "";
+// const capitalize = (str) =>
+//   str ? str.charAt(0).toUpperCase() + str.slice(1) : "";
 
 const VendorOrdersPage = () => {
   const [orders, setOrders] = useState([]);
@@ -25,34 +25,34 @@ const VendorOrdersPage = () => {
   const [deliveryOtp, setDeliveryOtp] = useState("");
   const [cashReceived, setCashReceived] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
-     const isCOD =
-  selectedOrder?.payment_method?.toLowerCase() === "cod";
+//      const isCOD =
+//   selectedOrder?.payment_method?.toLowerCase() === "cod";
 
-const isOnline =
-  selectedOrder?.payment_method?.toLowerCase() !== "cod";
-0
+// const isOnline =
+//   selectedOrder?.payment_method?.toLowerCase() !== "cod";
+
 
 
   // 🔽 dropdown state
   const [open, setOpen] = useState(false);
 
-  {
-    ["all", "pending", "accepted", "preparing", "out_for_delivery", "delivered", "cancelled"].map(
-      (s) => (
-        <div
-          key={s}
-          className={`status-option ${statusFilter === s ? "active" : ""
-            }`}
-          onClick={() => {
-            setStatusFilter(s);
-            setOpen(false);
-          }}
-        >
-          {capitalize(s)}
-        </div>
-      )
-    )
-  }
+  // {
+  //   ["all", "pending", "accepted", "preparing", "out_for_delivery", "delivered", "cancelled"].map(
+  //     (s) => (
+  //       <div
+  //         key={s}
+  //         className={`status-option ${statusFilter === s ? "active" : ""
+  //           }`}
+  //         onClick={() => {
+  //           setStatusFilter(s);
+  //           setOpen(false);
+  //         }}
+  //       >
+  //         {capitalize(s)}
+  //       </div>
+  //     )
+  //   )
+  // }
 
 
 
@@ -83,7 +83,7 @@ const isOnline =
 
 
       const res = await API.get(
-        "/vendor/orders",
+        `/vendor/orders`,
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -98,7 +98,11 @@ const isOnline =
     }
   };
  useEffect(() => {
-  fetchOrders();
+  const loadOrders = async () => {
+    await fetchOrders();
+  };
+
+  loadOrders();
 
   socket.on("orderStatusUpdated", (data) => {
     setOrders((prev) =>
@@ -277,6 +281,13 @@ const isOnline =
       </div>
 
 
+      {showSuccess && (
+  <div className="success-toast">
+    ✅ Order delivered successfully
+  </div>
+)}
+
+
       {/* TABLE */}
       <div className="table-card">
         <table>
@@ -439,7 +450,7 @@ const isOnline =
                           className="send-otp-btn"
                           onClick={async () => {
                             await axios.post(
-                              `http://localhost:5000/api/vendor/orders/${selectedOrder.id}/send-otp`,
+                              `${import.meta.env.VITE_API_URL}api/vendor/orders/${selectedOrder.id}/send-otp`,
                               {},
                               {
                                 headers: {

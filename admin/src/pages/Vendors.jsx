@@ -14,7 +14,7 @@ const fileUrl = (path) => {
   if (path.startsWith("http://") || path.startsWith("https://")) {
     return path;
   }
-  return `http://localhost:5000/${path}`;
+  return `${import.meta.env.VITE_API_URL}${path}`;
 };
 
 /* =========================

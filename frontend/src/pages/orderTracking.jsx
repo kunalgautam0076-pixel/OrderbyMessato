@@ -1,85 +1,20 @@
-// import { useEffect, useState } from "react";
-// import { GoogleMap, Marker } from "@react-google-maps/api";
-// import socket from "../socket";
-
-// const OrderTracking = ({ orderId, vendorLat, vendorLng }) => {
-//   const [location, setLocation] = useState(
-//     vendorLat && vendorLng
-//       ? { lat: Number(vendorLat), lng: Number(vendorLng) }
-//       : null
-//   );
-
-//   useEffect(() => {
-//     if (!orderId) return;
-
-//     socket.emit("joinOrderRoom", orderId);
-
-//     const handleTracking = (data) => {
-//       setLocation({
-//         lat: data.lat,
-//         lng: data.lng,
-//       });
-//     };
-
-//     socket.on(`track_${orderId}`, handleTracking);
-
-//     return () => {
-//       socket.off(`track_${orderId}`, handleTracking);
-//     };
-//   }, [orderId]);
-
-//   if (!location) {
-//   return (
-//     <p className="info">
-//       📡 Waiting for vendor to start delivery…
-//     </p>
-//   );
-// }
-
-
-//   return (
-//     <GoogleMap
-//       center={location}
-//       zoom={15}
-//       mapContainerStyle={{
-//         width: "100%",
-//         height: "300px",
-//         borderRadius: "10px",
-//       }}
-//     >
-//       <Marker position={location} />
-//     </GoogleMap>
-//   );
-// };
-
-// export default OrderTracking;
-
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import {
   GoogleMap,
   Marker,
   Polyline,
   useLoadScript,
 } from "@react-google-maps/api";
-import io from "socket.io-client";
-import axios from "../utils/api";
-import socket from "../socket"; // existing socket
-
-const localSocket = io("http://localhost:5000"); // second socket preserved
+import API from "../utils/api";
+import socket from "../socket";
 
 const mapContainerStyle = {
   width: "100%",
   height: "450px",
 };
 
-export default function OrderTracking({
-  orderId,
-  vendorLat,
-  vendorLng,
-}) {
-  /* =========================
-     STATE
-  ========================= */
+export default function OrderTracking({ orderId, vendorLat, vendorLng }) {
+  /* ================= STATE ================= */
   const [vendorLocation, setVendorLocation] = useState(
     vendorLat && vendorLng
       ? { lat: Number(vendorLat), lng: Number(vendorLng) }
@@ -95,85 +30,37 @@ export default function OrderTracking({
     googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
   });
 
-  /* =========================
-     GET USER LOCATION
-  ========================= */
-  useEffect(() => {
-    navigator.geolocation.getCurrentPosition((pos) => {
-      setUserLocation({
-        lat: pos.coords.latitude,
-        lng: pos.coords.longitude,
-      });
-    });
-  }, []);
+  /* ================= DISTANCE HELPERS ================= */
+  const deg2rad = (deg) => deg * (Math.PI / 180);
 
-  /* =========================
-     SOCKET + TRACKING
-  ========================= */
-  useEffect(() => {
-    if (!orderId) return;
+  const getDistanceFromLatLonInKm = (lat1, lon1, lat2, lon2) => {
+    const R = 6371;
+    const dLat = deg2rad(lat2 - lat1);
+    const dLon = deg2rad(lon2 - lon1);
 
-    const token = localStorage.getItem("token");
+    const a =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(deg2rad(lat1)) *
+        Math.cos(deg2rad(lat2)) *
+        Math.sin(dLon / 2) ** 2;
 
-    // Secure join
-    socket.emit("joinOrderRoom", { orderId, token });
-    localSocket.emit("joinOrderRoom", { orderId, token });
-
-    /* 🔹 LOCATION HANDLER (OLD + NEW SUPPORT) */
-    const handleTracking = (data) => {
-      const lat = Number(data.lat || data.latitude);
-      const lng = Number(data.lng || data.longitude);
-
-      const newVendorLoc = { lat, lng };
-
-      setVendorLocation(newVendorLoc);
-      setEta("10-15 mins"); // Preserved fake ETA
-
-      if (userLocation) {
-        setRoutePath([newVendorLoc, userLocation]);
-        checkArrival(newVendorLoc, userLocation);
-      }
-    };
-
-    // OLD dynamic event
-    socket.on(`track_${orderId}`, handleTracking);
-    localSocket.on(`track_${orderId}`, handleTracking);
-
-    // NEW event
-    socket.on("locationUpdated", handleTracking);
-    localSocket.on("locationUpdated", handleTracking);
-
-    /* 🔹 STATUS AUTO REFRESH */
-    fetchOrder();
-    const interval = setInterval(fetchOrder, 5000);
-
-    return () => {
-      socket.off(`track_${orderId}`, handleTracking);
-      socket.off("locationUpdated", handleTracking);
-
-      localSocket.off(`track_${orderId}`, handleTracking);
-      localSocket.off("locationUpdated", handleTracking);
-
-      clearInterval(interval);
-    };
-  }, [orderId, userLocation]);
-
-  /* =========================
-     FETCH ORDER
-  ========================= */
-  const fetchOrder = async () => {
-    try {
-      const res = await axios.get(`/orders/${orderId}`);
-      setOrderStatus(res.data.status);
-    } catch (error) {
-      console.error("Order fetch error:", error);
-    }
+    return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
   };
 
-  /* =========================
-     ARRIVAL DETECTION
-  ========================= */
-  const checkArrival = (vendor, user) => {
+  /* ================= FETCH ORDER ================= */
+  const fetchOrder = useCallback(async () => {
+    if (!orderId) return;
+
+    try {
+      const res = await API.get(`/orders/${orderId}`);
+      setOrderStatus(res.data.status);
+    } catch (err) {
+      console.error("Order fetch error:", err);
+    }
+  }, [orderId]);
+
+  /* ================= ARRIVAL CHECK ================= */
+  const checkArrival = useCallback((vendor, user) => {
     const distance = getDistanceFromLatLonInKm(
       vendor.lat,
       vendor.lng,
@@ -184,33 +71,67 @@ export default function OrderTracking({
     if (distance < 0.15) {
       setOrderStatus("Arriving");
     }
+  }, []);
+
+  /* ================= GET USER LOCATION ================= */
+  useEffect(() => {
+    if (!navigator.geolocation) return;
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setUserLocation({
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+        });
+      },
+      (err) => console.log("Location error:", err)
+    );
+  }, []);
+
+  /* ================= SOCKET TRACKING ================= */
+  useEffect(() => {
+    if (!orderId) return;
+
+    const token = localStorage.getItem("token");
+
+    socket.emit("joinOrderRoom", { orderId, token });
+
+    const handleTracking = (data) => {
+      const lat = Number(data.lat || data.latitude);
+      const lng = Number(data.lng || data.longitude);
+
+      const newVendorLoc = { lat, lng };
+
+      setVendorLocation(newVendorLoc);
+      setEta("10-15 mins");
+
+      if (userLocation) {
+        setRoutePath([newVendorLoc, userLocation]);
+        checkArrival(newVendorLoc, userLocation);
+      }
+    };
+
+    socket.on(`track_${orderId}`, handleTracking);
+    socket.on("locationUpdated", handleTracking);
+
+    const init = async () => {
+    await fetchOrder();
   };
+   init();
 
-  /* =========================
-     DISTANCE CALCULATION
-  ========================= */
-  function getDistanceFromLatLonInKm(lat1, lon1, lat2, lon2) {
-    const R = 6371;
-    const dLat = deg2rad(lat2 - lat1);
-    const dLon = deg2rad(lon2 - lon1);
+    const interval = setInterval(fetchOrder, 5000);
 
-    const a =
-      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-      Math.cos(deg2rad(lat1)) *
-        Math.cos(deg2rad(lat2)) *
-        Math.sin(dLon / 2) *
-        Math.sin(dLon / 2);
-
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    return R * c;
-  }
-
-  function deg2rad(deg) {
-    return deg * (Math.PI / 180);
-  }
+    return () => {
+      socket.off(`track_${orderId}`, handleTracking);
+      socket.off("locationUpdated", handleTracking);
+      clearInterval(interval);
+    };
+   
+  }, [orderId, userLocation, fetchOrder, checkArrival]);
 
   if (!isLoaded) return <div>Loading Map...</div>;
 
+  /* ================= UI ================= */
   return (
     <div style={{ padding: "20px" }}>
       <h2>🍱 Live Order Tracking</h2>
@@ -228,13 +149,9 @@ export default function OrderTracking({
             center={vendorLocation}
             mapContainerStyle={mapContainerStyle}
           >
-            {/* Vendor Marker */}
             <Marker position={vendorLocation} label="🍱 Vendor" />
-
-            {/* User Marker */}
             <Marker position={userLocation} label="🏠 You" />
 
-            {/* Route Line */}
             <Polyline
               path={routePath}
               options={{
@@ -258,9 +175,7 @@ export default function OrderTracking({
   );
 }
 
-/* =========================
-   🔹 TIMELINE (PRESERVED + ARRIVING)
-========================= */
+/* ================= TIMELINE ================= */
 function OrderTimeline({ currentStatus }) {
   const steps = [
     "Pending",

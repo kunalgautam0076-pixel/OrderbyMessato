@@ -3,9 +3,9 @@ import { useCart } from "../components/useCart";
 import Navbar from "../components/navbar";
 import ReviewModal from "../components/ReviewModal";
 import "./Payment.css";
-import { useEffect, useState } from "react";
+import {  useState } from "react";
 
-const API = "http://localhost:5000";
+const API = `${import.meta.env.VITE_API_URL}`;
 
 const PaymentPage = () => {
   const { state } = useLocation();
