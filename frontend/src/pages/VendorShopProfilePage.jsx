@@ -59,7 +59,7 @@ const UploadBox = ({
 
 
 const VendorProfilePage = () => {
-  const navigate = useNavigate();
+  // const navigate = useNavigate();
 
   const [step, setStep] = useState(0);
   const [uploadStatus, setUploadStatus] = useState({});

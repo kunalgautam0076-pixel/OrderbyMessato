@@ -1,29 +1,3 @@
-
-
-const isMealAllowed = (mealType) => {
-  const hour = new Date().getHours();
-
-  if (hour >= 5 && hour < 11 && mealType === "Breakfast") return false;
-  if (hour >= 11 && hour < 17 && mealType === "Lunch") return false;
-  if (hour >= 17 && mealType === "Dinner") return false;
-
-  return true;
-};
-
-const placeOrder = async (req, res) => {
-  const { mealType } = req.body;
-
-  if (!isMealAllowed(mealType)) {
-    return res.status(400).json({
-      message: "This meal is out of stock for current time"
-    });
-  }
-
-  res.json({ success: true, message: "Order placed" });
-};
-
-module.exports = { placeOrder };
-
 const db = require("../config/db");
 const earningService = require("../utils/earningService");
 const walletModel = require("../models/walletModel");
@@ -32,16 +6,26 @@ const withdrawalModel = require("../models/withdrawalModel");
 /* =====================================================
    📌 UPDATE ORDER STATUS
 ===================================================== */
-exports.updateOrderStatus = async (req, res) => {
+const updateOrderStatus = async (req, res) => {
   try {
-    const { orderId, status } = req.body;
-    await db.query("UPDATE orders SET status=? WHERE id=?", [status, orderId]);
-    if (status === "Delivered") {
-      await earningService.handleDeliveredOrder(orderId);
-    }
-    res.json({ message: "Order updated successfully" });
+    const orderId = req.params.id;
+    const { order_status, reason } = req.body;
+
+    await db.query(
+      "UPDATE orders SET status=?, cancel_reason=? WHERE id=?",
+      [order_status, reason || null, orderId]
+    );
+
+    // 🔥 SOCKET EMIT TO USER ROOM
+    req.io.to(`order_${orderId}`).emit("orderStatusUpdated", {
+      orderId,
+      status: order_status,
+    });
+
+    res.json({ success: true });
+
   } catch (err) {
-    console.error("UPDATE ORDER STATUS ERROR:", err);
+    console.error("STATUS UPDATE ERROR:", err);
     res.status(500).json({ message: "Failed to update order" });
   }
 };
@@ -50,7 +34,7 @@ exports.updateOrderStatus = async (req, res) => {
    📌 REQUEST WITHDRAWAL
    Rules: Min ₹100, Max ₹500 per request
 ===================================================== */
-exports.requestWithdrawal = async (req, res) => {
+const requestWithdrawal = async (req, res) => {
   try {
     const vendorId = req.auth.id;
     const amount = Number(req.body.amount);
@@ -86,7 +70,7 @@ exports.requestWithdrawal = async (req, res) => {
    📌 DEPOSIT COD CASH
    Moves amount from COD Holding → Available Balance
 ===================================================== */
-exports.depositCod = async (req, res) => {
+const depositCod = async (req, res) => {
   try {
     const vendorId = req.auth.id;
     const amount = Number(req.body.amount);
@@ -137,7 +121,7 @@ exports.depositCod = async (req, res) => {
 /* =====================================================
    📌 GET VENDOR PAYMENT METHODS (Bank from vendor_profiles)
 ===================================================== */
-exports.getPaymentMethods = async (req, res) => {
+const getPaymentMethods = async (req, res) => { 
   try {
     const vendorId = req.auth.id;
 
@@ -184,7 +168,7 @@ exports.getPaymentMethods = async (req, res) => {
 /* =====================================================
    📌 COMPLETE EARNING PANEL (ALL IN ONE)
 ===================================================== */
-exports.getVendorEarningPanel = async (req, res) => {
+const getVendorEarningPanel = async (req, res) => {
   try {
     const vendorId = req.auth.id;
 
@@ -318,4 +302,13 @@ WHERE vendor_id = ?`,
     console.error("EARNING PANEL ERROR:", err);
     res.status(500).json({ message: "Panel error" });
   }
+};
+
+
+module.exports = {
+  updateOrderStatus,
+  requestWithdrawal,
+  depositCod,
+  getPaymentMethods,
+  getVendorEarningPanel
 };
