@@ -26,4 +26,3 @@ dist-ssr
 # encrypyted data not going in the github
 .env
 backend/.env
-.package-lock.json
