@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 // import axios from "axios";
 // import { Outlet } from "react-router-dom";
 import API from "../utils/api";
+import "./VendorDashboardHome.css";
 
 
 import {
@@ -18,7 +19,7 @@ import {
   CartesianGrid,
   ResponsiveContainer,
 } from "recharts";
-import "./VendorDashboardHome.css";
+
 
 const COLORS = ["#22c55e", "#f97316", "#ef4444"];
 
