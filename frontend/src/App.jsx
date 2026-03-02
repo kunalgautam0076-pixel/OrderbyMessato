@@ -19,7 +19,7 @@ import SelectLocation from "./pages/location";
 
 /* ================= VENDOR PAGES ================= */
 import VendorDashboard from "./pages/vendorDashboard";
-import VendorDashboardHome from "./pages/VendorDahboardHome";
+import VendorDashboardHome from "./pages/VendorDashboardHome";
 import VendorOrdersPage from "./pages/VendorOrdersPage";
 import VendorSubscriptionsPage from "./pages/VendorSubscriptionsPage";
 import VendorMenuPage from "./pages/VendorMenupage";
