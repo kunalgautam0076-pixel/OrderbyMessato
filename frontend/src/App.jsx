@@ -10,7 +10,7 @@ import UserDashboard from "./pages/userDashboard";
 import Profile from "./pages/profile";
 import TiffinDashboard from "./pages/TiffinDashboard";
 import MyOrders from "./pages/MyOrder";
-import Logout from "./pages/Logouttemp";
+import Logout from "./pages/Logout";
 import CartPage from "./pages/CartPage";
 import CardDetails from "./pages/CardDetails";
 import Payment from "./pages/Payment";
