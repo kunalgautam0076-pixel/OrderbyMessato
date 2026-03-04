@@ -1,9 +1,7 @@
 import { useState } from "react";
-import API from "../services/api";
+import axios from "axios";
 import "./adminAuth.css";
 import { useNavigate, Link } from "react-router-dom";
-
-
 
 const AdminLogin = () => {
   const [email, setEmail] = useState("");
@@ -11,37 +9,58 @@ const AdminLogin = () => {
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
-  e.preventDefault();
-  console.log("Login clicked");
+    e.preventDefault();
+    console.log("Login clicked");
 
-  try {
-    const res = await API.post("/admin/auth/login", {
-      email,
-      password,
-    });
+    try {
+      const res = await axios.post(
+        "http://localhost:5000/api/admin/auth/login",
+        {
+          email: email.trim(),
+          password: password.trim(),
+        }
+      );
 
-    console.log("LOGIN RESPONSE 👉", res.data);
+      console.log("LOGIN RESPONSE 👉", res.data);
 
-    // localStorage.setItem("adminToken", res.data.token);
-    // sessionStorage.setItem("adminToken", res.data.token);
-    sessionStorage.setItem("adminToken", res.data.token);
-    navigate("/admin");
-  } catch (err) {
-    console.error("LOGIN ERROR 👉", err);
-    alert(err.response?.data?.message || "Login failed");
-  }
-};
+      const token = res?.data?.token;
 
+      if (!token) {
+        alert("Login failed. Token not received.");
+        return;
+      }
+
+      // Save token
+      sessionStorage.setItem("adminToken", token);
+
+      // Redirect to dashboard
+      navigate("/admin");
+
+    } catch (err) {
+      console.error("LOGIN ERROR 👉", err);
+
+      if (err.response) {
+        console.log("SERVER ERROR 👉", err.response.data);
+        alert(err.response.data?.message || "Server error");
+      } else if (err.request) {
+        alert("Backend server not responding");
+      } else {
+        alert("Login error occurred");
+      }
+    }
+  };
 
   return (
     <div className="auth-wrapper">
       <div className="auth-card">
+
         {/* LEFT */}
         <div className="auth-left">
           <h2>Admin Login</h2>
 
           <form onSubmit={handleSubmit}>
             <input
+              type="email"
               placeholder="Email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -59,25 +78,21 @@ const AdminLogin = () => {
             <button type="submit">Login</button>
           </form>
 
-          {/* 👇 REGISTER LINK */}
           <p className="auth-link">
             New Admin? <Link to="/admin-register">Create Account</Link>
           </p>
 
-           <p>
-  <a href="/admin-forgot-password">Forgot Password?</a>
-</p>
+          <p>
+            <Link to="/admin-forgot-password">Forgot Password?</Link>
+          </p>
         </div>
-
-
-       
-
 
         {/* RIGHT */}
         <div className="auth-right">
           <h1>Messato</h1>
           <p>Admin Control Panel</p>
         </div>
+
       </div>
     </div>
   );

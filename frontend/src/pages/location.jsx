@@ -2,7 +2,7 @@ import { useNavigate } from "react-router-dom";
 import { useState } from "react";
 import "./location.css";
 
-const API = `${import.meta.env.VITE_API_URL}`;
+const API = `http://localhost:5000`;
 
 const SelectLocation = () => {
   const navigate = useNavigate();

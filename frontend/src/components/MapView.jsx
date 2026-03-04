@@ -53,12 +53,12 @@ const MapView = () => {
     const fetchServices = async () => {
       try {
         let res = await axios.get(
-          `${import.meta.env.VITE_API_URL}api/tiffin/nearby?lat=${userLocation.lat}&lng=${userLocation.lng}&radius=1`
+          `http://localhost:5000/api/tiffin/nearby?lat=${userLocation.lat}&lng=${userLocation.lng}&radius=1`
         );
 
         if (!res.data.services || res.data.services.length === 0) {
           res = await axios.get(
-            `${import.meta.env.VITE_API_URL}api/tiffin/nearby?lat=${userLocation.lat}&lng=${userLocation.lng}&radius=2`
+            `http://localhost:5000/api/tiffin/nearby?lat=${userLocation.lat}&lng=${userLocation.lng}&radius=2`
           );
           setRadiusUsed(2);
         } else {

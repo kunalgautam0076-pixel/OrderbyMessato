@@ -73,7 +73,7 @@ const LunchTab = () => {
           weekly  → backend: menu_scope='Weekly'  (all days Mon–Sun)
           monthly → backend: menu_scope='Monthly' AND month_name = currentMonth
         */
-        const res = await axios.get(`${import.meta.env.VITE_API_URL}api/menu/nearby`, {
+        const res = await axios.get(`http://localhost:5000/api/menu/nearby`, {
           params: {
             mealType:  "Lunch",
             lat:       userLocation.lat,

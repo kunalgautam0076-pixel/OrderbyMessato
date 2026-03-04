@@ -450,7 +450,7 @@ const VendorOrdersPage = () => {
                           className="send-otp-btn"
                           onClick={async () => {
                             await axios.post(
-                              `${import.meta.env.VITE_API_URL}api/vendor/orders/${selectedOrder.id}/send-otp`,
+                              `http://localhost:5000/api/vendor/orders/${selectedOrder.id}/send-otp`,
                               {},
                               {
                                 headers: {

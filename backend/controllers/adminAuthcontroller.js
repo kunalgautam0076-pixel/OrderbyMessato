@@ -6,10 +6,10 @@
 //   {
 //     id: admin.id,
 //     email: admin.email,
-//     role: "admin",          // 🔥 THIS IS THE KEY
+//     role: "admin",
 //   },
-//   process.env.JWT_SECRET,   // 🔥 SAME SECRET AS verifyUser
-//   { expiresIn: process.env.JWT_EXPIRES }
+//   process.env.JWT_SECRET || "messato_secret_key",
+//   { expiresIn: process.env.JWT_EXPIRES || "1d" }
 // );
 
 // res.json({

@@ -1,6 +1,6 @@
 import { io } from "socket.io-client";
 
-const socket = io("https://messatoweb-production.up.railway.app", {
+const socket = io("https://localhost:5000", {
   withCredentials: true,
   transports: ["websocket", "polling"],
 });

@@ -9,13 +9,13 @@ import { useNavigate } from "react-router-dom";
 /* =========================
    FILE URL HELPER
 ========================= */
-const fileUrl = (path) => {
-  if (!path) return null;
-  if (path.startsWith("http://") || path.startsWith("https://")) {
-    return path;
-  }
-  return `${import.meta.env.VITE_API_URL}${path}`;
-};
+// const fileUrl = (path) => {
+//   if (!path) return null;
+//   if (path.startsWith("http://") || path.startsWith("https://")) {
+//     return path;
+//   }
+//   return `http://localhost:5000/${path}`;
+// };
 
 /* =========================
    DOWNLOAD VENDOR PDF
@@ -58,8 +58,8 @@ const downloadVendorPDF = async (vendor) => {
 const Vendors = () => {
   const [vendors, setVendors] = useState([]);
   const [search, setSearch] = useState("");
-  const [currentPage, setCurrentPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
+  // const [currentPage, setCurrentPage] = useState(1);
+  // const [totalPages, setTotalPages] = useState(1);
 
   const navigate = useNavigate();
 
@@ -83,9 +83,9 @@ const Vendors = () => {
       console.error("Vendor fetch failed", err);
     }
   };
-
+fetchVendors();
   useEffect(() => {
-    fetchVendors();
+    
   }, [search]);
 
   /* =========================

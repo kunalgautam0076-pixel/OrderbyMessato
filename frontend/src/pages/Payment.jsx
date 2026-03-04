@@ -5,7 +5,7 @@ import ReviewModal from "../components/ReviewModal";
 import "./Payment.css";
 import {  useState } from "react";
 
-const API = `${import.meta.env.VITE_API_URL}`;
+const API = `http://localhost:5000`;
 
 const PaymentPage = () => {
   const { state } = useLocation();

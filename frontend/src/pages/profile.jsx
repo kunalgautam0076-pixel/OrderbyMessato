@@ -19,7 +19,7 @@ const Profile = () => {
   const initial = user.name?.charAt(0).toUpperCase();
 const handleConfirmLogout = async () => {
   try {
-    await fetch(`${import.meta.env.VITE_API_URL}api/auth/logout`, {
+    await fetch(`http://localhost:5000/api/auth/logout`, {
       method: "POST",
       credentials: "include",
     });

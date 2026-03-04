@@ -37,7 +37,7 @@ useEffect(() => {
   }
 
  API
-    .get(`${import.meta.env.VITE_API_URL}api/vendor/dashboard`, {
+    .get(`http://localhost:5000/api/vendor/dashboard`, {
       headers: {
         Authorization: `Bearer ${token}`,
       },

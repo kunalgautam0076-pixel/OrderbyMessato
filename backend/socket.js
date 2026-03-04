@@ -8,17 +8,17 @@ module.exports = (io) => {
        🔹 JOIN ORDER ROOM
     ========================= */
     socket.on("joinOrderRoom", (data) => {
-      const orderId = typeof data === "object" ? data?.orderId : data;
+      // Support both formats:
+      // 1. joinOrderRoom(orderId)
+      // 2. joinOrderRoom({ orderId })
 
-      if (!orderId) {
-        console.log("⚠️ joinOrderRoom called without orderId");
-        return;
-      }
+      const orderId =
+        typeof data === "object" ? data.orderId : data;
 
-      const room = `order_${orderId}`;
-      socket.join(room);
+      if (!orderId) return;
 
-      console.log(`📦 Joined room: ${room}`);
+      socket.join(`order_${orderId}`);
+      console.log(`📦 Joined room: order_${orderId}`);
     });
 
     /* =========================
@@ -27,6 +27,7 @@ module.exports = (io) => {
     socket.on("vendorLocation", (data) => {
       if (!data?.orderId) return;
 
+      // Emit dynamic event name (old system)
       io.to(`order_${data.orderId}`).emit(
         `track_${data.orderId}`,
         data
@@ -38,37 +39,39 @@ module.exports = (io) => {
     ========================= */
     socket.on("updateLocation", async (data) => {
       try {
-        const { orderId, latitude, longitude } = data || {};
+        const { orderId, latitude, longitude } = data;
 
-        if (!orderId || !latitude || !longitude) {
-          console.log("⚠️ Invalid location data:", data);
-          return;
-        }
+        if (!orderId || !latitude || !longitude) return;
 
-        /* ===== Save location to DB ===== */
+        // Save to MySQL
         await db.query(
           "INSERT INTO order_tracking (order_id, latitude, longitude) VALUES (?, ?, ?)",
           [orderId, latitude, longitude]
         );
 
-        /* ===== Emit standard event ===== */
+        // Emit standard event
         io.to(`order_${orderId}`).emit("locationUpdated", {
           latitude,
           longitude,
         });
 
-        /* ===== Fetch delivery location (future use) ===== */
-        const [[order]] = await db.query(
-          "SELECT address_lat, address_lng FROM orders WHERE id=?",
-          [orderId]
-        );
+        // 🔥 OPTIONAL AUTO ARRIVING
+const [[order]] = await db.query(
+  "SELECT address_lat, address_lng FROM orders WHERE id=?",
+  [orderId]
+);
 
-        /* ===== Dynamic event for compatibility ===== */
-        io.to(`order_${orderId}`).emit(`track_${orderId}`, {
-          orderId,
-          latitude,
-          longitude,
-        });
+// Add real distance calc later
+
+        // ALSO emit dynamic event (for compatibility)
+        io.to(`order_${orderId}`).emit(
+          `track_${orderId}`,
+          {
+            orderId,
+            latitude,
+            longitude,
+          }
+        );
 
       } catch (error) {
         console.error("❌ Location update error:", error);

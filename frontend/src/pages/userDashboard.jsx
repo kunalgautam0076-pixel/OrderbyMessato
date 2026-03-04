@@ -53,7 +53,7 @@ const UserDashboard = () => {
     const fetchVendors = async () => {
       try {
         const res = await fetch(
-          `${import.meta.env.VITE_API_URL}api/map/nearby?lat=${location.lat}&lng=${location.lng}&radius=1`
+          `http://localhost:5000/api/map/nearby?lat=${location.lat}&lng=${location.lng}&radius=1`
         );
 
         if (!res.ok) throw new Error(`HTTP error ${res.status}`);

@@ -30,7 +30,7 @@ const UserSignup = () => {
     }
 
     const res = await fetch(
-      `${import.meta.env.VITE_API_URL}api/send-otp`,
+      `http://localhost:5000/api/send-otp`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -53,7 +53,7 @@ const UserSignup = () => {
   ========================= */
   const verifyOtp = async () => {
     const res = await fetch(
-      `${import.meta.env.VITE_API_URL}api/verify-otp`,
+      `http://localhost:5000/api/verify-otp`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -91,7 +91,7 @@ const UserSignup = () => {
         }
 
         const res = await fetch(
-          `${import.meta.env.VITE_API_URL}api/auth/signup`,
+          `http://localhost:5000/api/auth/signup`,
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -117,7 +117,7 @@ const UserSignup = () => {
       if (role === "vendor") {
 
         const res = await axios.post(
-          `${import.meta.env.VITE_API_URL}api/vendor/signup`,
+          `http://localhost:5000/api/vendor/signup`,
           {
             shopName,
             ownerName,

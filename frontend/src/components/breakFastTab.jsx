@@ -66,7 +66,7 @@ const BreakfastTab = () => {
     const fetch_ = async () => {
       setLoading(true);
       try {
-        const res = await axios.get(`${import.meta.env.VITE_API_URL}api/menu/nearby`, {
+        const res = await axios.get(`http://localhost:5000/api/menu/nearby`, {
           params: {
             mealType: "Breakfast",
             lat: userLocation.lat,

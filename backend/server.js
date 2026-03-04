@@ -1,7 +1,11 @@
 process.env.TZ = "Asia/Kolkata";
 
-require("dotenv").config();
+const dotenv = require("dotenv");
+dotenv.config();
 
+/* =========================
+   🔹 CORE MODULES
+========================= */
 const express = require("express");
 const http = require("http");
 const cors = require("cors");
@@ -17,37 +21,73 @@ const { Server } = require("socket.io");
 const db = require("./config/db");
 const MySQLStore = require("express-mysql-session")(session);
 
-/* ================= INIT ================= */
+/* =========================
+   🔹 CRON JOBS
+========================= */
+const runSettlement = require("./cron/settlementCron");
+require("./cron/subscriptionExpiryCron");
+
+cron.schedule("0 */1 * * *", () => {
+  runSettlement();
+});
+
+/* =========================
+   🔹 ERROR HANDLING
+========================= */
+process.on("uncaughtException", (err) => {
+  console.error("❌ UNCAUGHT EXCEPTION:", err);
+});
+
+process.on("unhandledRejection", (err) => {
+  console.error("❌ UNHANDLED PROMISE REJECTION:", err);
+});
+
+/* =========================
+   🔹 ENV CHECK
+========================= */
+if (!process.env.MYSQL_SERVICE_URL) {
+  throw new Error("❌ MYSQL_SERVICE_URL is not loaded");
+}
+
+/* =========================
+   🔹 INIT APP
+========================= */
 const app = express();
 const server = http.createServer(app);
 
-app.set("trust proxy", 1); // ✅ REQUIRED FOR RAILWAY
-
-/* ================= FOLDERS ================= */
+/* =========================
+   🔹 FILE FOLDERS
+========================= */
 if (!fs.existsSync("bills")) fs.mkdirSync("bills");
 if (!fs.existsSync("uploads")) fs.mkdirSync("uploads");
 
-/* ================= ALLOWED ORIGINS ================= */
+/* =========================
+   🔹 ALLOWED ORIGINS
+========================= */
 const allowedOrigins = [
   "http://localhost:5173",
   "http://localhost:5174",
-  "https://messatoweb-five.vercel.app",
-  "https://messatoweb.vercel.app"
 ];
 
-/* ================= CORS ================= */
+/* =========================
+   🔹 CORS
+========================= */
 app.use(
   cors({
-    origin: (origin, callback) => {
+    origin: function (origin, callback) {
       if (!origin) return callback(null, true);
       if (allowedOrigins.includes(origin)) return callback(null, true);
-      callback(new Error("Not allowed by CORS"));
+      return callback(new Error("Not allowed by CORS"));
     },
     credentials: true,
   })
 );
 
-/* ================= SECURITY ================= */
+
+
+/* =========================
+   🔹 SECURITY
+========================= */
 app.use(helmet());
 app.use(hpp());
 
@@ -56,12 +96,31 @@ app.use(rateLimit({
   max: 200,
 }));
 
-/* ================= BODY ================= */
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+});
+
+app.use("/api/auth/login", loginLimiter);
+app.use("/api/admin/auth/login", loginLimiter);
+app.use("/api/vendor/login", loginLimiter);
+
+
+app.use((req, res, next) => {
+  req.io = io;
+  next();
+});
+
+/* =========================
+   🔹 GLOBAL MIDDLEWARES
+========================= */
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
-/* ================= SESSION ================= */
+/* =========================
+   🔹 SESSION STORE (AIVEN MYSQL)
+========================= */
 const dbUrl = new URL(process.env.MYSQL_SERVICE_URL);
 
 const sessionStore = new MySQLStore({
@@ -71,6 +130,8 @@ const sessionStore = new MySQLStore({
   password: dbUrl.password,
   database: dbUrl.pathname.replace("/", ""),
   ssl: { rejectUnauthorized: false },
+  createDatabaseTable: true,
+  clearExpired: true,
 });
 
 app.use(
@@ -82,14 +143,18 @@ app.use(
     store: sessionStore,
     cookie: {
       httpOnly: true,
-      secure: true, // ✅ railway production
-      sameSite: "none",
-      maxAge: 86400000,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 24 * 60 * 60 * 1000,
     },
   })
 );
 
-/* ================= ROUTES ================= */
+/* =========================
+   🔹 ROUTES
+========================= */
+
+// Public
 app.use("/api/auth", require("./routes/authRoutes"));
 app.use("/api/vendor", require("./routes/vendorRoutes"));
 app.use("/api/orders", require("./routes/orderRoutes"));
@@ -104,42 +169,79 @@ app.use("/api", require("./routes/otpRoutes"));
 app.use("/api/notifications", require("./routes/notificationRoutes"));
 app.use("/api/map", require("./routes/mapRoutes"));
 
-/* ================= ROOT ================= */
+// Admin
+app.use("/api/admin/auth", require("./routes/adminAuth.routes"));
+app.use("/api/admin/dashboard", require("./routes/adminDashboard"));
+app.use("/api/admin/users", require("./routes/adminUsers"));
+app.use("/api/admin/vendors", require("./routes/adminVendors"));
+app.use("/api/admin/orders", require("./routes/adminOrders"));
+app.use("/api/admin/charts", require("./routes/adminCharts"));
+app.use("/api/admin/notifications", require("./routes/adminNotifications"));
+app.use("/api/admin/audit", require("./routes/adminAudit"));
+app.use("/api/admin/bills", require("./routes/billRoutes"));
+
+// Static
+app.use("/uploads", express.static("uploads"));
+app.use("/bills", express.static("bills"));
+
+/* =========================
+   🔹 ROOT
+========================= */
 app.get("/", (req, res) => {
   res.send("🚀 Messato Backend API is running");
 });
 
-/* ================= DB HEALTH ================= */
+/* =========================
+   🔹 DB HEALTH
+========================= */
 app.get("/api/health/db", async (req, res) => {
   try {
     await db.query("SELECT 1");
     res.json({ status: "OK", db: "CONNECTED" });
-  } catch {
+  } catch (err) {
     res.status(500).json({ status: "FAIL", db: "DOWN" });
   }
 });
 
-/* ================= SOCKET ================= */
+/* =========================
+   🔹 SOCKET.IO
+========================= */
 const io = new Server(server, {
-  transports: ["websocket", "polling"],
   cors: {
     origin: allowedOrigins,
-    methods: ["GET", "POST"],
     credentials: true,
   },
-  allowEIO3: true
-});
-
-app.use((req, res, next) => {
-  req.io = io;
-  next();
+  transports: ["websocket", "polling"],
 });
 
 require("./socket")(io);
 
-/* ================= START ================= */
+io.on("connection", (socket) => {
+  console.log("🟢 Socket connected:", socket.id);
+
+  socket.on("join", (userId) => {
+    socket.join(`user_${userId}`);
+  });
+
+  socket.on("disconnect", () => {
+    console.log("🔴 Socket disconnected:", socket.id);
+  });
+});
+
+module.exports.io = io;
+
+/* =========================
+   🔹 START SERVER
+========================= */
 const PORT = process.env.PORT || 5000;
 
-server.listen(PORT, () => {
-  console.log("🚀 Server running on", PORT);
+server.listen(PORT, async () => {
+  console.log(`🚀 Server + Socket.IO running on port ${PORT}`);
+
+  try {
+    const [rows] = await db.query("SELECT NOW()");
+    console.log("🕒 DB TIME:", rows[0]);
+  } catch (err) {
+    console.error("DB TIME ERROR:", err);
+  }
 });

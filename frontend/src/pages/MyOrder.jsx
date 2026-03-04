@@ -40,7 +40,7 @@ const MyOrders = () => {
       }
 
       const res = await fetch(
-        `${import.meta.env.VITE_API_URL}api/orders/my-orders`,
+        `http://localhost:5000/api/orders/my-orders`,
         {
           headers: { Authorization: `Bearer ${token}` },
         }
@@ -79,7 +79,7 @@ useEffect(() => {
       const token = localStorage.getItem("token");
 
       const res = await fetch(
-        `${import.meta.env.VITE_API_URL}api/orders/cancel/${orderId}`,
+        `http://localhost:5000/api/orders/cancel/${orderId}`,
         {
           method: "PUT",
           headers: {
