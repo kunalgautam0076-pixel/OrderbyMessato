@@ -27,9 +27,11 @@ const MySQLStore = require("express-mysql-session")(session);
 const runSettlement = require("./cron/settlementCron");
 require("./cron/subscriptionExpiryCron");
 
-cron.schedule("0 */1 * * *", () => {
-  runSettlement();
-});
+if (!process.env.VERCEL) {
+  cron.schedule("0 */1 * * *", () => {
+    runSettlement();
+  });
+}
 
 /* =========================
    🔹 ERROR HANDLING
@@ -102,28 +104,34 @@ const allowedOrigins = [
 
 /* =========================
    🔹 SOCKET.IO (declared early so req.io = io works)
+   Skipped on Vercel – serverless functions don't support persistent sockets
 ========================= */
-const io = new Server(server, {
-  cors: {
-    origin: allowedOrigins,
-    credentials: true,
-  },
-  transports: ["websocket", "polling"],
-});
+const IS_SERVERLESS = !!process.env.VERCEL;
 
-require("./socket")(io);
-
-io.on("connection", (socket) => {
-  console.log("🟢 Socket connected:", socket.id);
-
-  socket.on("join", (userId) => {
-    socket.join(`user_${userId}`);
+let io = null;
+if (!IS_SERVERLESS) {
+  io = new Server(server, {
+    cors: {
+      origin: allowedOrigins,
+      credentials: true,
+    },
+    transports: ["websocket", "polling"],
   });
 
-  socket.on("disconnect", () => {
-    console.log("🔴 Socket disconnected:", socket.id);
+  require("./socket")(io);
+
+  io.on("connection", (socket) => {
+    console.log("🟢 Socket connected:", socket.id);
+
+    socket.on("join", (userId) => {
+      socket.join(`user_${userId}`);
+    });
+
+    socket.on("disconnect", () => {
+      console.log("🔴 Socket disconnected:", socket.id);
+    });
   });
-});
+}
 
 /* =========================
    🔹 CORS
@@ -163,7 +171,7 @@ app.use("/api/vendor/login", loginLimiter);
 
 
 app.use((req, res, next) => {
-  req.io = io;
+  if (io) req.io = io;
   next();
 });
 
@@ -175,36 +183,40 @@ app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
 /* =========================
-   🔹 SESSION STORE (AIVEN MYSQL)
+   🔹 SESSION STORE
+   Use MySQLStore locally / in long-running servers.
+   On Vercel (serverless) skip the persistent store to avoid
+   cold-start hangs caused by the TCP connection attempt.
 ========================= */
-const dbUrl = new URL(process.env.MYSQL_SERVICE_URL);
+let sessionOptions = {
+  name: "messato.sid",
+  secret: process.env.SESSION_SECRET,
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    maxAge: 24 * 60 * 60 * 1000,
+  },
+};
 
-const sessionStore = new MySQLStore({
-  host: dbUrl.hostname,
-  port: dbUrl.port,
-  user: dbUrl.username,
-  password: dbUrl.password,
-  database: dbUrl.pathname.replace("/", ""),
-  ssl: { rejectUnauthorized: false },
-  createDatabaseTable: true,
-  clearExpired: true,
-});
+if (!IS_SERVERLESS) {
+  const dbUrl = new URL(process.env.MYSQL_SERVICE_URL);
+  const sessionStore = new MySQLStore({
+    host: dbUrl.hostname,
+    port: dbUrl.port,
+    user: dbUrl.username,
+    password: dbUrl.password,
+    database: dbUrl.pathname.replace("/", ""),
+    ssl: { rejectUnauthorized: false },
+    createDatabaseTable: true,
+    clearExpired: true,
+  });
+  sessionOptions.store = sessionStore;
+}
 
-app.use(
-  session({
-    name: "messato.sid",
-    secret: process.env.SESSION_SECRET,
-    resave: false,
-    saveUninitialized: false,
-    store: sessionStore,
-    cookie: {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: 24 * 60 * 60 * 1000,
-    },
-  })
-);
+app.use(session(sessionOptions));
 
 /* =========================
    🔹 ROUTES
@@ -260,23 +272,22 @@ app.get("/api/health/db", async (req, res) => {
   }
 });
 
-// export the server instance so Vercel (or other adapters) receive a
-// valid object (function or server). attach socket.io to it as a property
-server.io = io;
-module.exports = server;
+// Vercel serverless: export the Express app directly (it's a function).
+// Locally: start the http server normally.
+if (IS_SERVERLESS) {
+  module.exports = app;
+} else {
+  if (io) server.io = io;
+  module.exports = server;
 
-/* =========================
-   🔹 START SERVER
-========================= */
-const PORT = process.env.PORT || 5000;
-
-server.listen(PORT, async () => {
-  console.log(`🚀 Server + Socket.IO running on port ${PORT}`);
-
-  try {
-    const [rows] = await db.query("SELECT NOW()");
-    console.log("🕒 DB TIME:", rows[0]);
-  } catch (err) {
-    console.error("DB TIME ERROR:", err);
-  }
-});
+  const PORT = process.env.PORT || 5000;
+  server.listen(PORT, async () => {
+    console.log(`🚀 Server + Socket.IO running on port ${PORT}`);
+    try {
+      const [rows] = await db.query("SELECT NOW()");
+      console.log("🕒 DB TIME:", rows[0]);
+    } catch (err) {
+      console.error("DB TIME ERROR:", err);
+    }
+  });
+}
