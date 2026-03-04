@@ -101,6 +101,7 @@ const allowedOrigins = [
   "http://localhost:5174",
   "https://messatoweb-beryl.vercel.app",
   "https://messatoweb-drqj.vercel.app",
+  "https://messatoweb-cw8c.vercel.app",
 ];
 
 /* =========================
