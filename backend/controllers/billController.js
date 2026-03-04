@@ -44,9 +44,26 @@ exports.generateBillAuto = async (orderId) => {
     }
 
     /* 🔹 CREATE BILLS FOLDER */
-    const billsDir = path.join(__dirname, "../bills");
+    let billsDir = process.env.BILLS_DIR
+      ? path.resolve(process.env.BILLS_DIR)
+      : path.join(__dirname, "../bills");
+
+    function isWritable(dir) {
+      try {
+        fs.accessSync(dir, fs.constants.W_OK);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    if (!isWritable(billsDir)) {
+      const tmp = path.join(require("os").tmpdir(), "bills");
+      billsDir = tmp;
+    }
+
     if (!fs.existsSync(billsDir)) {
-      fs.mkdirSync(billsDir);
+      fs.mkdirSync(billsDir, { recursive: true });
     }
 
     const fileName = `bill_${orderId}.pdf`;

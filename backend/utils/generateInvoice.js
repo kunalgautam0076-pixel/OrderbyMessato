@@ -5,9 +5,26 @@ const PDFDocument = require("pdfkit");
 const generateInvoice = async (order) => {
   return new Promise((resolve, reject) => {
     try {
-      const billsDir = path.join(__dirname, "../bills");
+      // determine bills directory (mirrors server.js logic)
+      let billsDir = process.env.BILLS_DIR
+        ? path.resolve(process.env.BILLS_DIR)
+        : path.resolve(__dirname, "../bills");
 
-      // ✅ ensure bills folder exists
+      function isWritable(dir) {
+        try {
+          fs.accessSync(dir, fs.constants.W_OK);
+          return true;
+        } catch {
+          return false;
+        }
+      }
+
+      if (!isWritable(billsDir)) {
+        const tmp = path.join(require("os").tmpdir(), "bills");
+        billsDir = tmp;
+      }
+
+      // ensure folder exists
       if (!fs.existsSync(billsDir)) {
         fs.mkdirSync(billsDir, { recursive: true });
       }
@@ -92,9 +109,10 @@ const generateInvoice = async (order) => {
       doc.end();
 
       stream.on("finish", () => {
-        resolve(`http://localhost:5000/bills/${fileName}`);
+        // construct URL using environment variable or request hostname
+        const baseUrl = process.env.API_URL || "http://localhost:5000";
+        resolve(`${baseUrl}/bills/${fileName}`);
       });
-
       stream.on("error", (err) => {
         reject(err);
       });

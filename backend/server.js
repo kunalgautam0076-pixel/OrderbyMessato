@@ -57,9 +57,39 @@ const server = http.createServer(app);
 
 /* =========================
    🔹 FILE FOLDERS
+   create only when filesystem is writable (serverless platforms like
+   Vercel use a read‑only image) and allow overriding via BILLS_DIR
+   and UPLOADS_DIR environment variables. Fallback to `/tmp` if
+   needed.
 ========================= */
-if (!fs.existsSync("bills")) fs.mkdirSync("bills");
-if (!fs.existsSync("uploads")) fs.mkdirSync("uploads");
+// determine base paths (fall back to tmp on read-only filesystems)
+const defaultBillsDir = process.env.BILLS_DIR || "bills";
+const defaultUploadsDir = process.env.UPLOADS_DIR || "uploads";
+let billsDir = defaultBillsDir;
+let uploadsDir = defaultUploadsDir;
+
+// helper to test writability
+function isDirectoryWritable(dir) {
+  try {
+    fs.accessSync(dir, fs.constants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// ensure directory exists and is writable, otherwise use /tmp
+[billsDir, uploadsDir].forEach((dir, idx) => {
+  if (!isDirectoryWritable(dir)) {
+    const tmpDir = require("path").join(require("os").tmpdir(), dir);
+    console.warn(`⚠️  directory '${dir}' not writable, switching to '${tmpDir}'`);
+    if (!fs.existsSync(tmpDir)) fs.mkdirSync(tmpDir, { recursive: true });
+    if (idx === 0) billsDir = tmpDir;
+    else uploadsDir = tmpDir;
+  } else {
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  }
+});
 
 /* =========================
    🔹 ALLOWED ORIGINS
@@ -181,8 +211,9 @@ app.use("/api/admin/audit", require("./routes/adminAudit"));
 app.use("/api/admin/bills", require("./routes/billRoutes"));
 
 // Static
-app.use("/uploads", express.static("uploads"));
-app.use("/bills", express.static("bills"));
+// serve from whichever directory we ended up using (could be /tmp)
+app.use("/uploads", express.static(uploadsDir));
+app.use("/bills", express.static(billsDir));
 
 /* =========================
    🔹 ROOT
