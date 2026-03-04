@@ -31,7 +31,8 @@ if (!fs.existsSync("uploads")) fs.mkdirSync("uploads");
 const allowedOrigins = [
   "http://localhost:5173",
   "http://localhost:5174",
-  "https://messatoweb-five.vercel.app"
+  "https://messatoweb-five.vercel.app",
+  "https://messatoweb.vercel.app"
 ];
 
 /* ================= CORS ================= */
@@ -120,10 +121,13 @@ app.get("/api/health/db", async (req, res) => {
 
 /* ================= SOCKET ================= */
 const io = new Server(server, {
+  transports: ["websocket", "polling"],
   cors: {
     origin: allowedOrigins,
+    methods: ["GET", "POST"],
     credentials: true,
   },
+  allowEIO3: true
 });
 
 app.use((req, res, next) => {
