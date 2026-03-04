@@ -97,7 +97,33 @@ function isDirectoryWritable(dir) {
 const allowedOrigins = [
   "http://localhost:5173",
   "http://localhost:5174",
+  "https://messatoweb-beryl.vercel.app",
 ];
+
+/* =========================
+   🔹 SOCKET.IO (declared early so req.io = io works)
+========================= */
+const io = new Server(server, {
+  cors: {
+    origin: allowedOrigins,
+    credentials: true,
+  },
+  transports: ["websocket", "polling"],
+});
+
+require("./socket")(io);
+
+io.on("connection", (socket) => {
+  console.log("🟢 Socket connected:", socket.id);
+
+  socket.on("join", (userId) => {
+    socket.join(`user_${userId}`);
+  });
+
+  socket.on("disconnect", () => {
+    console.log("🔴 Socket disconnected:", socket.id);
+  });
+});
 
 /* =========================
    🔹 CORS
@@ -232,31 +258,6 @@ app.get("/api/health/db", async (req, res) => {
   } catch (err) {
     res.status(500).json({ status: "FAIL", db: "DOWN" });
   }
-});
-
-/* =========================
-   🔹 SOCKET.IO
-========================= */
-const io = new Server(server, {
-  cors: {
-    origin: allowedOrigins,
-    credentials: true,
-  },
-  transports: ["websocket", "polling"],
-});
-
-require("./socket")(io);
-
-io.on("connection", (socket) => {
-  console.log("🟢 Socket connected:", socket.id);
-
-  socket.on("join", (userId) => {
-    socket.join(`user_${userId}`);
-  });
-
-  socket.on("disconnect", () => {
-    console.log("🔴 Socket disconnected:", socket.id);
-  });
 });
 
 // export the server instance so Vercel (or other adapters) receive a
