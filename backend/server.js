@@ -259,7 +259,10 @@ io.on("connection", (socket) => {
   });
 });
 
-module.exports.io = io;
+// export the server instance so Vercel (or other adapters) receive a
+// valid object (function or server). attach socket.io to it as a property
+server.io = io;
+module.exports = server;
 
 /* =========================
    🔹 START SERVER
