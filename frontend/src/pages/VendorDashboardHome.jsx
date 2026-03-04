@@ -37,7 +37,7 @@ useEffect(() => {
   }
 
  API
-    .get(`http://localhost:5000/api/vendor/dashboard`, {
+    .get(`https://messatoweb-beryl.vercel.app/api/vendor/dashboard`, {
       headers: {
         Authorization: `Bearer ${token}`,
       },

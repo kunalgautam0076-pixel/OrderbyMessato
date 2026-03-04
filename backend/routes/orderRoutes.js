@@ -90,7 +90,7 @@ router.get("/my-orders", verifyToken, async (req, res) => {
             images = images.map(img =>
               img.startsWith("http")
                 ? img
-                : `http://localhost:5000/${img.replace(/^\/+/, "")}`
+                : `https://messatoweb-beryl.vercel.app/${img.replace(/^\/+/, "")}`
             );
 
             return {
@@ -545,7 +545,7 @@ router.get("/:id", verifyToken, async (req, res) => {
       images = images.map(img =>
         img.startsWith("http")
           ? img
-          : `http://localhost:5000/${img.replace(/^\/+/, "")}`
+          : `https://messatoweb-beryl.vercel.app/${img.replace(/^\/+/, "")}`
       );
 
       return {

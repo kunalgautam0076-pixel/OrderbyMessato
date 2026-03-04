@@ -20,7 +20,7 @@ import { PiHandWithdrawLight } from "react-icons/pi";
 import "./VendorEarning.css";
 
 /* ─── Config ─── */
-const API_BASE = `http://localhost:5000/api/orders`;
+const API_BASE = `https://messatoweb-beryl.vercel.app/api/orders`;
 const getToken = () => localStorage.getItem("token");
 const authH = () => ({
   "Content-Type": "application/json",

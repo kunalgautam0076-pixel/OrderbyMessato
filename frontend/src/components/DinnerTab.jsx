@@ -65,7 +65,7 @@ const DinnerTab = () => {
     const fetch_ = async () => {
       setLoading(true);
       try {
-        const res = await axios.get(`http://localhost:5000/api/menu/nearby`, {
+        const res = await axios.get(`https://messatoweb-beryl.vercel.app/api/menu/nearby`, {
           params: {
             mealType: "Dinner",
             lat: userLocation.lat,

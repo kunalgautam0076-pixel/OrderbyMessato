@@ -138,7 +138,7 @@ const VendorMenus = () => {
                 menu.image
                   ? menu.image.startsWith("http")
                     ? menu.image
-                    : `http://localhost:5000/${menu.image}`
+                    : `https://messatoweb-beryl.vercel.app/${menu.image}`
                   : "https://via.placeholder.com/300x200?text=No+Image"
               }
               alt={menu.name}
@@ -181,7 +181,7 @@ const VendorMenus = () => {
                   editingMenu.image
                     ? editingMenu.image.startsWith("http")
                       ? editingMenu.image
-                      : `http://localhost:5000/${editingMenu.image}`
+                      : `https://messatoweb-beryl.vercel.app/${editingMenu.image}`
                     : "https://via.placeholder.com/600x300?text=No+Image"
                 }
                 alt={editingMenu.name}

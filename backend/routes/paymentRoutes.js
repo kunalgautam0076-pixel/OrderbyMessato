@@ -338,14 +338,14 @@ if (!existingBill.length) {
     await generateBillAuto(order_id);
 
     // ✅ Set correct premium PDF URL
-    invoiceUrl = `http://localhost:5000/bills/bill_${order_id}.pdf`;
+    invoiceUrl = `https://messatoweb-beryl.vercel.app/bills/bill_${order_id}.pdf`;
 
   } catch (billErr) {
     console.error("⚠️ BILL GENERATION FAILED:", billErr.message);
   }
 } else {
   // ✅ If bill already exists, return existing one
-  invoiceUrl = `http://localhost:5000/bills/bill_${order_id}.pdf`;
+  invoiceUrl = `https://messatoweb-beryl.vercel.app/bills/bill_${order_id}.pdf`;
 }
 
     await connection.commit();

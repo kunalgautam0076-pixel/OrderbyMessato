@@ -40,7 +40,7 @@ const MyOrders = () => {
       }
 
       const res = await fetch(
-        `http://localhost:5000/api/orders/my-orders`,
+        `https://messatoweb-beryl.vercel.app/api/orders/my-orders`,
         {
           headers: { Authorization: `Bearer ${token}` },
         }
@@ -79,7 +79,7 @@ useEffect(() => {
       const token = localStorage.getItem("token");
 
       const res = await fetch(
-        `http://localhost:5000/api/orders/cancel/${orderId}`,
+        `https://messatoweb-beryl.vercel.app/api/orders/cancel/${orderId}`,
         {
           method: "PUT",
           headers: {

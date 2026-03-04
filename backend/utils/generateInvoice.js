@@ -110,7 +110,7 @@ const generateInvoice = async (order) => {
 
       stream.on("finish", () => {
         // construct URL using environment variable or request hostname
-        const baseUrl = process.env.API_URL || "http://localhost:5000";
+        const baseUrl = process.env.API_URL || "https://messatoweb-beryl.vercel.app";
         resolve(`${baseUrl}/bills/${fileName}`);
       });
       stream.on("error", (err) => {

@@ -2,7 +2,7 @@ import { useNavigate } from "react-router-dom";
 import { useState } from "react";
 import "./location.css";
 
-const API = `http://localhost:5000`;
+const API = `https://messatoweb-beryl.vercel.app`;
 
 const SelectLocation = () => {
   const navigate = useNavigate();

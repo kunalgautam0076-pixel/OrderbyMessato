@@ -5,7 +5,7 @@ import ReviewModal from "../components/ReviewModal";
 import "./Payment.css";
 import {  useState } from "react";
 
-const API = `http://localhost:5000`;
+const API = `https://messatoweb-beryl.vercel.app`;
 
 const PaymentPage = () => {
   const { state } = useLocation();

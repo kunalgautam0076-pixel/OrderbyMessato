@@ -84,7 +84,7 @@
   Amount: ₹${bill.total_amount}
 
   Download Bill:
-  http://localhost:5000${bill.bill_url}`;
+  https://messatoweb-beryl.vercel.app/${bill.bill_url}`;
 
     const whatsappURL = `https://wa.me/91${phone}?text=${encodeURIComponent(message)}`;
     window.open(whatsappURL, "_blank");
@@ -214,7 +214,7 @@
       href={
         b.bill_url?.startsWith("http")
           ? b.bill_url
-          : `http://localhost:5000${b.bill_url}`
+          : `https://messatoweb-beryl.vercel.app${b.bill_url}`
       }
       target="_blank"
       rel="noopener noreferrer"

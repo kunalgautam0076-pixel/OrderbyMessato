@@ -9,7 +9,7 @@ import { useCart } from "./useCart";
 import CartDrawer from "./CartDrawer";
 
 // import { io } from "socket.io-client";
-// const socket = io("http://localhost:5000/", { withCredentials: true });
+// const socket = io("https://messatoweb-beryl.vercel.app/", { withCredentials: true });
 
 /* ─────────────────────────────────────────────────────
    ROLE DETECTION
@@ -111,7 +111,7 @@ const UserNavbar = ({ user }) => {
     let alive = true;
     (async () => {
       try {
-        const res  = await fetch(`http://localhost:5000/api/notifications`, {
+        const res  = await fetch(`https://messatoweb-beryl.vercel.app/api/notifications`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         const data = await res.json();
@@ -137,7 +137,7 @@ const UserNavbar = ({ user }) => {
     await Promise.all(
       notifications
         .filter(n => !n.is_read)
-        .map(n => fetch(`http://localhost:5000/api/notifications/${n.id}/read`, {
+        .map(n => fetch(`https://messatoweb-beryl.vercel.app/api/notifications/${n.id}/read`, {
           method: "PUT",
           headers: { Authorization: `Bearer ${token}` },
         }))
@@ -164,7 +164,7 @@ const UserNavbar = ({ user }) => {
         const lat = coords.latitude;
         const lng = coords.longitude;
         try {
-          const res  = await fetch(`http://localhost:5000/api/location/reverse-geocode?lat=${lat}&lng=${lng}`);
+          const res  = await fetch(`https://messatoweb-beryl.vercel.app/api/location/reverse-geocode?lat=${lat}&lng=${lng}`);
           const data = await res.json();
           if (!data || !data.address) { alert("Unable to fetch address"); return; }
           const area = data.address.suburb || data.address.neighbourhood || data.address.village || data.address.town || "";
@@ -185,7 +185,7 @@ const UserNavbar = ({ user }) => {
   const searchAddress = async (query) => {
     if (!query.trim()) { setSuggestions([]); return; }
     try {
-      const res  = await fetch(`http://localhost:5000/api/location/search-location?q=${encodeURIComponent(query)}`);
+      const res  = await fetch(`https://messatoweb-beryl.vercel.app/api/location/search-location?q=${encodeURIComponent(query)}`);
       const data = await res.json();
       const formatted = data.map(item => ({ display_name: item.display_name, lat: item.lat, lng: item.lon }));
       setSuggestions(formatted);
@@ -397,7 +397,7 @@ const VendorNavbar = ({ vendor: initialVendor }) => {
     let alive = true;
     (async () => {
       try {
-        const res  = await fetch(`http://localhost:5000/api/vendor/notifications`, {
+        const res  = await fetch(`https://messatoweb-beryl.vercel.app/api/vendor/notifications`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         const data = await res.json();
@@ -421,7 +421,7 @@ const VendorNavbar = ({ vendor: initialVendor }) => {
     setToggling(true);
     const newVal = !isActive;
     try {
-      const res = await fetch(`http://localhost:5000/api/vendor/toggle-active`, {
+      const res = await fetch(`https://messatoweb-beryl.vercel.app/api/vendor/toggle-active`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ is_active: newVal ? 1 : 0 }),
@@ -438,7 +438,7 @@ const VendorNavbar = ({ vendor: initialVendor }) => {
   const toggleMeal = async (meal) => {
     const newVal = !mealStatus[meal];
     try {
-      const res = await fetch(`http://localhost:5000/api/vendor/toggle-meal`, {
+      const res = await fetch(`https://messatoweb-beryl.vercel.app/api/vendor/toggle-meal`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ meal, value: newVal ? 1 : 0 }),
@@ -455,7 +455,7 @@ const VendorNavbar = ({ vendor: initialVendor }) => {
   const saveSettings = async () => {
     setSavingSettings(true);
     try {
-      const res = await fetch(`http://localhost:5000/api/vendor/update-profile`, {
+      const res = await fetch(`https://messatoweb-beryl.vercel.app/api/vendor/update-profile`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify(settings),

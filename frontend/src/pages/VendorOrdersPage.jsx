@@ -69,7 +69,7 @@ const VendorOrdersPage = () => {
   // const fetchOrders = async () => {
   //   try {
   //     const res = await axios.get(
-  //       "http://localhost:5000/api/vendor/orders",
+  //       "https://messatoweb-beryl.vercel.app/api/vendor/orders",
   //       { withCredentials: true }
   //     );
   //     setOrders(res.data || []);
@@ -450,7 +450,7 @@ const VendorOrdersPage = () => {
                           className="send-otp-btn"
                           onClick={async () => {
                             await axios.post(
-                              `http://localhost:5000/api/vendor/orders/${selectedOrder.id}/send-otp`,
+                              `https://messatoweb-beryl.vercel.app/api/vendor/orders/${selectedOrder.id}/send-otp`,
                               {},
                               {
                                 headers: {

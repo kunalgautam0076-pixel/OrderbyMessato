@@ -21,7 +21,7 @@ const VendorReports = () => {
   useEffect(() => {
     const token = localStorage.getItem("token");
 
-    fetch(`http://localhost:5000/api/vendor/reports`, {
+    fetch(`https://messatoweb-beryl.vercel.app/api/vendor/reports`, {
       method: "GET",
       headers: {
         "Content-Type": "application/json",

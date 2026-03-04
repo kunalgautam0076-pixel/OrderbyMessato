@@ -14,7 +14,7 @@ import { useNavigate } from "react-router-dom";
 //   if (path.startsWith("http://") || path.startsWith("https://")) {
 //     return path;
 //   }
-//   return `http://localhost:5000/${path}`;
+//   return `https://messatoweb-beryl.vercel.app/${path}`;
 // };
 
 /* =========================

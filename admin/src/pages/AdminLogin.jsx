@@ -14,7 +14,7 @@ const AdminLogin = () => {
 
     try {
       const res = await axios.post(
-        "http://localhost:5000/api/admin/auth/login",
+        "https://messatoweb-beryl.vercel.app/api/admin/auth/login",
         {
           email: email.trim(),
           password: password.trim(),

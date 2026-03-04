@@ -54,7 +54,7 @@ router.post("/generate/:orderId", generateBill);
 
 //     await sendWhatsApp(
 //       bill.user_number,
-//       `Download Bill:/http://localhost:5000${bill.bill_url}`
+//       `Download Bill:/https://messatoweb-beryl.vercel.app${bill.bill_url}`
 //     );
 
 //     res.json({ success: true, message: "Bill sent on WhatsApp" });

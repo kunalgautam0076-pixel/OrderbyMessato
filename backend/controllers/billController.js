@@ -328,7 +328,7 @@ exports.generateBill = async (req, res) => {
 
 //     await sendWhatsApp(
 //       bill.phone,
-//       `🧾 *Your Messato Bill*\n\nOrder ID: ${orderId}\nAmount: ₹${bill.total_amount}\n\n📄 Download:\nhttp://localhost:5000${bill.bill_url}`
+//       `🧾 *Your Messato Bill*\n\nOrder ID: ${orderId}\nAmount: ₹${bill.total_amount}\n\n📄 Download:\nhttps://messatoweb-beryl.vercel.app${bill.bill_url}`
 //     );
 
 //     res.json({

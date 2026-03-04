@@ -3,7 +3,7 @@
 
 // import "./AdminSubscriptions.css";
 
-// const API = "http://localhost:5000";
+// const API = "https://messatoweb-beryl.vercel.app";
 
 // const AdminSubscriptions = () => {
 //   const [plans, setPlans] = useState([]);
@@ -226,7 +226,7 @@ import {
 
 
 
-const API = "http://localhost:5000";
+const API = "https://messatoweb-beryl.vercel.app";
 
 
 
