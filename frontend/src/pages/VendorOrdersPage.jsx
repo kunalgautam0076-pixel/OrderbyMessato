@@ -312,6 +312,18 @@ const isOnline =
                 </td>
 
                 <td className="action-cell">
+
+<button
+  className="view-btn"
+  onClick={() => {
+    setSelectedOrder(o);
+    setShowDeliveryModal(true);
+  }}
+>
+  View
+</button>
+
+
                   {o.order_status?.toLowerCase() === "pending" && (
                     <>
                       <button
@@ -377,144 +389,100 @@ const isOnline =
                     <div className="modal-overlay">
 
 
-                      <div className="delivery-modal">
-                        <h3>Confirm Delivery</h3>
+<div className="delivery-modal">
+
+<h2 className="modal-title">Order Details</h2>
+
+{/* Top Section */}
+<div className="top-grid">
+
+<div className="detail-card">
+<h4>Order Information</h4>
+
+<div className="detail-row">
+<span>Order ID</span>
+<b>#{selectedOrder.id}</b>
+</div>
+
+<div className="detail-row">
+<span>Status</span>
+<b className={`status ${selectedOrder.order_status}`}>
+{selectedOrder.order_status}
+</b>
+</div>
+
+<div className="detail-row">
+<span>Meal Type</span>
+<b>{selectedOrder.meal_type}</b>
+</div>
+
+<div className="detail-row">
+<span>Total Amount</span>
+<b>₹{selectedOrder.amount}</b>
+</div>
+
+</div>
 
 
+<div className="detail-card">
+<h4>Customer Information</h4>
 
-                        <div className="detail-row">
-                          <span>Order ID:</span>
-                          <b>#{selectedOrder.id}</b>
-                        </div>
+<div className="detail-row">
+<span>Name</span>
+<b>{selectedOrder.user_name}</b>
+</div>
 
-                        <div className="detail-row">
-                          <span>Customer:</span>
-                          <b>{selectedOrder.user_name}</b>
-                        </div>
+<div className="detail-row">
+<span>Phone</span>
+<b>{selectedOrder.phone || "-"}</b>
+</div>
 
-                        <div className="detail-row">
-                          <span>Phone:</span>
-                          <b>{selectedOrder.phone || "-"}</b>
-                        </div>
+<div className="detail-row">
+<span>Address</span>
+<b>{selectedOrder.address}</b>
+</div>
 
-                        <div className="detail-row">
-                          <span>Address:</span>
-                          <b>{selectedOrder.address}</b>
-                        </div>
+</div>
 
-                        <div className="detail-row">
-                          <span>Meal:</span>
-                          <b>{selectedOrder.meal_type}</b>
-                        </div>
-
-                        <div className="detail-row">
-                          <span>Total Amount:</span>
-                          <b>₹{selectedOrder.amount}</b>
-                        </div>
-
-                        <div className="detail-row">
-                          <span>Payment:</span>
-                          <b>{selectedOrder.payment_status}</b>
-                        </div>
-
-                        <div className="detail-row">
-                          <span>Status:</span>
-                          <b>{selectedOrder.order_status}</b>
-                        </div>
+</div>
 
 
-                        {/*  */}
-                        {/* 🔹 ONLINE PAYMENT */}
-                        {selectedOrder.payment_method !== "COD" && (
-                          <>
-                            <div className="qr-box">
-                              <p>Scan QR to Pay</p>
-                              <img
-                                src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=PAY ₹${selectedOrder.amount}`}
-                                alt="QR Code"
-                              />
-                            </div>
-                          </>
-                        )}
+{/* Payment Full Width */}
+<div className="detail-card payment-card">
+<h4>Payment Information</h4>
 
-                        {/* mdbnjbjbj */}
-                        <button
-                          className="send-otp-btn"
-                          onClick={async () => {
-                            await axios.post(
-                              `http://localhost:5000/api/vendor/orders/${selectedOrder.id}/send-otp`,
-                              {},
-                              {
-                                headers: {
-                                  Authorization: `Bearer ${localStorage.getItem("vendorToken")}`,
-                                },
-                              }
-                            );
+<div className="detail-row">
+<span>Payment Method</span>
+<b>{selectedOrder.payment_method || "Online"}</b>
+</div>
 
-                            alert("OTP sent to customer");
-                          }}
-                        >
-                          Send OTP
-                        </button>
-                        {/*  */}
+<div className="detail-row">
+<span>Payment Status</span>
+<b>{selectedOrder.payment_status}</b>
+</div>
 
-                      
+</div>
 
 
-                        {/*  */}
+<div className="modal-actions">
 
-                        {/* 🔹 CASH ON DELIVERY */}
-                        {selectedOrder.payment_method === "COD" && (
-                          <label className="cash-check">
-                            <input
-                              type="checkbox"
-                              checked={cashReceived}
-                              onChange={(e) => setCashReceived(e.target.checked)}
-                            />
-                            I have received cash payment
-                          </label>
-                        )}
+<button
+className="cancel-btn"
+onClick={() => setShowDeliveryModal(false)}
+>
+Close
+</button>
 
-                        {/* 🔹 OTP SECTION (FOR BOTH) */}
-                        <div className="otp-section">
-                          <label>Enter Delivery OTP</label>
-                          <input
-                            type="text"
-                            value={deliveryOtp}
-                            onChange={(e) => setDeliveryOtp(e.target.value)}
-                            placeholder="Enter OTP"
-                          />
-                        </div>
+<button
+className="confirm-btn"
+onClick={() => updateOrderStatus(selectedOrder.id,"delivered")}
+>
+Confirm Delivery
+</button>
 
-                        <div className="modal-actions">
-                          <button
-                            className="cancel-btn"
-                            onClick={() => {
-                              setShowDeliveryModal(false);
-                              setSelectedOrder(null);
-                              setDeliveryOtp("");
-                              setCashReceived(false);
-                            }}
-                          >
-                            Cancel
-                          </button>
+</div>
 
-                          <button
-                            className="confirm-btn"
-                            onClick={() => {
-                              updateOrderStatus(selectedOrder.id, "delivered");
-                              setShowDeliveryModal(false);
-                              setSelectedOrder(null);
-                              // 
-                              setShowSuccess(true);
-                              setDeliveryOtp("");
-                              setCashReceived(false);
-                            }}
-                          >
-                            Confirm Delivered
-                          </button>
-                        </div>
-                      </div>
+</div>
                     </div>
 
 
