@@ -26,7 +26,7 @@ const logout = () => {
       <aside className={`sidebar ${open ? "open" : ""}`}>
         {/* ================= HEADER ================= */}
         <div className="sidebar-header">
-          <h2 className="logo">Messato</h2>
+          <h2 className="logo">Mezato</h2>
 
           <button className="close-btn" onClick={() => setOpen(false)}>
             <FaTimes />
