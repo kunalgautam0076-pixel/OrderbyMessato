@@ -136,14 +136,21 @@ router.get(
 router.post(
   "/profile",
   verifyToken,
-  upload.fields([
-    { name: "profileImage", maxCount: 1 },
-    { name: "fssaiCert", maxCount: 1 },
-    { name: "gstCert", maxCount: 1 },
-     { name: "aadhaarDoc", maxCount: 1 },
-    { name: "panDoc", maxCount: 1 },
-    { name: "ownerId", maxCount: 1 }
-  ]),
+  (req, res, next) => {
+    upload.fields([
+      { name: "profileImage", maxCount: 1 },
+      { name: "fssaiCert", maxCount: 1 },
+      { name: "gstCert", maxCount: 1 },
+      { name: "aadhaarDoc", maxCount: 1 },
+      { name: "panDoc", maxCount: 1 },
+      { name: "ownerId", maxCount: 1 }
+    ])(req, res, (err) => {
+      if (err) {
+        return res.status(400).json({ message: err.message });
+      }
+      next();
+    });
+  },
   vendorController.saveVendorProfile
 );
 
