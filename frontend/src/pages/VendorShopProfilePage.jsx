@@ -59,14 +59,12 @@ const UploadBox = ({
 
 
 const VendorProfilePage = () => {
-  // const navigate = useNavigate();
+  const navigate = useNavigate();
 
   const [step, setStep] = useState(0);
   const [uploadStatus, setUploadStatus] = useState({});
   const [errors, setErrors] = useState({});
   const [loadingLocation, setLoadingLocation] = useState(false);
-    const navigate = useNavigate();
-
   const [isProfileLoaded, setIsProfileLoaded] = useState(false);
 
   
@@ -286,13 +284,6 @@ const next = () => {
 const submitProfile = async () => {
   try {
     const token = localStorage.getItem("token");
-
-
-    if (!token) {
-      alert("Please login again");
-      return;
-    }
-
 
     const formData = new FormData();
 

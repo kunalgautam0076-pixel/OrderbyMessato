@@ -224,7 +224,7 @@ const UserNavbar = ({ user }) => {
 
         {/* LEFT */}
         <div className="nav-left">
-          <div className="nav-logo" onClick={handleLogoClick}>Messato</div>
+          <div className="nav-logo" onClick={handleLogoClick}>Mezato</div>
           <div className="delivery-section" onClick={() => setShowLocationModal(true)}>
             <span className="delivery-label">Delivery to</span>
             <div className="delivery-address">
@@ -489,7 +489,7 @@ const VendorNavbar = ({ vendor: initialVendor }) => {
         {/* LEFT */}
         <div className="nav-left">
           <div className="nav-logo vnd-logo" onClick={() => navigate("/vendor-dashboard")}>
-            Messato
+            Mezato
             <span className="vnd-badge">Vendor</span>
           </div>
           <div className="vnd-shop-pill">

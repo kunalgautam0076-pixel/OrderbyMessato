@@ -1267,3 +1267,42 @@ module.exports = {
   getVendorEarningsDashboard,
 
 };
+
+
+
+// .fjnvkjdfnvkdnvdnknkvg
+
+/* =================================================
+   🔹 EXPORTS
+================================================= */
+// module.exports = {
+//   vendorSignup,
+//   vendorLogin,
+//   vendorDashboard,
+//   addMenu,
+//   getVendorMenu,
+//   deleteMenu,
+//   getVendorOrders,
+//   updateOrderStatus,
+//   deleteOrder,
+//   updateMenu,
+//   saveVendorProfile, 
+// };
+
+
+
+// module.exports = {
+//   vendorSignup,
+//   vendorLogin,
+//   vendorDashboard,
+//   addMenu,
+//   getVendorMenu,
+//   deleteMenu,
+//   getVendorOrders,
+//   updateOrderStatus,
+//   deleteOrder,
+//   updateMenu,
+
+//   // 🔥 ADD THIS LINE
+//   saveVendorProfile
+// };
