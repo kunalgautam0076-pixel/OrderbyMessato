@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-// import axios from "axios";
+import socket from "../socket";
+import axios from "axios";
 import API from "../utils/api";
 import {
   FiFilter,
@@ -9,8 +10,8 @@ import {
   FiTruck,
 } from "react-icons/fi";
 import "./VendorOrdersPage.css";
-const capitalize = (str) =>
-  str ? str.charAt(0).toUpperCase() + str.slice(1) : "";
+// const capitalize = (str) =>
+//   str ? str.charAt(0).toUpperCase() + str.slice(1) : "";
 
 const VendorOrdersPage = () => {
   const [orders, setOrders] = useState([]);
@@ -24,34 +25,34 @@ const VendorOrdersPage = () => {
   const [deliveryOtp, setDeliveryOtp] = useState("");
   const [cashReceived, setCashReceived] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
-     const isCOD =
-  selectedOrder?.payment_method?.toLowerCase() === "cod";
+//      const isCOD =
+//   selectedOrder?.payment_method?.toLowerCase() === "cod";
 
-const isOnline =
-  selectedOrder?.payment_method?.toLowerCase() !== "cod";
-0
+// const isOnline =
+//   selectedOrder?.payment_method?.toLowerCase() !== "cod";
+
 
 
   // 🔽 dropdown state
   const [open, setOpen] = useState(false);
 
-  {
-    ["all", "pending", "accepted", "preparing", "out_for_delivery", "delivered", "cancelled"].map(
-      (s) => (
-        <div
-          key={s}
-          className={`status-option ${statusFilter === s ? "active" : ""
-            }`}
-          onClick={() => {
-            setStatusFilter(s);
-            setOpen(false);
-          }}
-        >
-          {capitalize(s)}
-        </div>
-      )
-    )
-  }
+  // {
+  //   ["all", "pending", "accepted", "preparing", "out_for_delivery", "delivered", "cancelled"].map(
+  //     (s) => (
+  //       <div
+  //         key={s}
+  //         className={`status-option ${statusFilter === s ? "active" : ""
+  //           }`}
+  //         onClick={() => {
+  //           setStatusFilter(s);
+  //           setOpen(false);
+  //         }}
+  //       >
+  //         {capitalize(s)}
+  //       </div>
+  //     )
+  //   )
+  // }
 
 
 
@@ -68,7 +69,7 @@ const isOnline =
   // const fetchOrders = async () => {
   //   try {
   //     const res = await axios.get(
-  //       "http://localhost:5000/api/vendor/orders",
+  //       "https://messatoweb-beryl.vercel.app/api/vendor/orders",
   //       { withCredentials: true }
   //     );
   //     setOrders(res.data || []);
@@ -82,7 +83,7 @@ const isOnline =
 
 
       const res = await API.get(
-        "/vendor/orders",
+        `/vendor/orders`,
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -97,13 +98,25 @@ const isOnline =
     }
   };
  useEffect(() => {
-  // fetchOrders();
+  const loadOrders = async () => {
+    await fetchOrders();
+  };
 
-  const interval = setInterval(() => {
-    fetchOrders();
-  }, 5000); // har 5 sec me new orders
+  loadOrders();
 
-  return () => clearInterval(interval);
+  socket.on("orderStatusUpdated", (data) => {
+    setOrders((prev) =>
+      prev.map((order) =>
+        order.id === Number(data.orderId)
+          ? { ...order, order_status: data.status }
+          : order
+      )
+    );
+  });
+
+  return () => {
+    socket.off("orderStatusUpdated");
+  };
 }, []);
 
 
@@ -268,6 +281,13 @@ const isOnline =
       </div>
 
 
+      {showSuccess && (
+  <div className="success-toast">
+    ✅ Order delivered successfully
+  </div>
+)}
+
+
       {/* TABLE */}
       <div className="table-card">
         <table>
@@ -312,59 +332,47 @@ const isOnline =
                 </td>
 
                 <td className="action-cell">
-                  {o.order_status?.toLowerCase() === "pending" && (
-                    <>
-                      <button
-                        className="accept-btn"
-                        onClick={() => updateOrderStatus(o.id, "accepted")}
-                      >
-                        Accept
-                      </button>
 
-                      <button
-                        className="reject-btn"
-                        onClick={() => updateOrderStatus(o.id, "cancelled")}
-                      >
-                        Reject
-                      </button>
-                    </>
-                  )}
+  {/* Pending → Preparing */}
+  {o.order_status === "Pending" && (
+    <button
+      className="prepare-btn"
+      onClick={() => updateOrderStatus(o.id, "Preparing")}
+    >
+      Start Preparing
+    </button>
+  )}
 
-                  {o.order_status?.toLowerCase() === "accepted" && (
-                    <button
-                      className="prepare-btn"
-                      onClick={() => updateOrderStatus(o.id, "preparing")}
-                    >
-                      Mark Preparing
-                    </button>
-                  )}
+  {/* Preparing → Out for Delivery */}
+  {o.order_status === "Preparing" && (
+    <button
+      className="out-btn"
+      onClick={() =>
+        updateOrderStatus(o.id, "Out for Delivery")
+      }
+    >
+      Out for Delivery
+    </button>
+  )}
 
+  {/* Out for Delivery → Delivered */}
+  {o.order_status === "Out for Delivery" && (
+    <button
+      className="deliver-btn"
+      onClick={() => {
+        setSelectedOrder(o);
+        setShowDeliveryModal(true);
+      }}
+    >
+      Mark Delivered
+    </button>
+  )}
 
-                  {/* Preparing → Out for Delivery */}
-                  {o.order_status?.toLowerCase() === "preparing" && (
-                    <button
-                      className="out-btn"
-                      onClick={() =>
-                        updateOrderStatus(o.id, "out_for_delivery")
-                      }
-                    >
-                      Out for Delivery
-                    </button>
-                  )}
-
-
-                  {o.order_status?.toLowerCase() === "out for delivery" && (
-                    <button
-                      className="deliver-btn"
-                      onClick={() => {
-                        setSelectedOrder(o);
-                        setShowDeliveryModal(true);
-                      }}
-                    >
-                      Mark Delivered
-                    </button>
-                  )}
-
+  {/* Delivered or Cancelled → No Action */}
+  {(o.order_status === "Delivered" ||
+    o.order_status === "Cancelled") && (
+    <span className="no-action">—</span>
+  )}
 
 
 
@@ -442,7 +450,7 @@ const isOnline =
                           className="send-otp-btn"
                           onClick={async () => {
                             await axios.post(
-                              `http://localhost:5000/api/vendor/orders/${selectedOrder.id}/send-otp`,
+                              `https://messatoweb-beryl.vercel.app/api/vendor/orders/${selectedOrder.id}/send-otp`,
                               {},
                               {
                                 headers: {
@@ -502,7 +510,7 @@ const isOnline =
                           <button
                             className="confirm-btn"
                             onClick={() => {
-                              updateOrderStatus(selectedOrder.id, "delivered");
+                             updateOrderStatus(selectedOrder.id, "delivered");
                               setShowDeliveryModal(false);
                               setSelectedOrder(null);
                               // 
@@ -529,8 +537,8 @@ const isOnline =
 
 
 
-                  {o.order_status?.toLowerCase() === "delivered" ||
-o.order_status?.toLowerCase() === "cancelled" ? (
+                  {o.order_status === "Delivered" ||
+o.order_status === "Cancelled" ? (
   <span className="no-action">–</span>
 ) : (
   <>

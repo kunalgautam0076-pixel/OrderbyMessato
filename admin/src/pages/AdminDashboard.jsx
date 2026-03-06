@@ -187,21 +187,11 @@ const AdminDashboard = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetchDashboard();
-  }, []);
-
   const fetchDashboard = async () => {
     try {
-      /* =====================================================
-         🔥 ADMIN TOKEN (SAFE FALLBACK – ADD ONLY)
-      ===================================================== */
-      const adminToken =
-        localStorage.getItem("adminToken") ||
-        localStorage.getItem("admin_token") ||
-        localStorage.getItem("authToken") ||
-        localStorage.getItem("token");
+      const adminToken = sessionStorage.getItem("adminToken");
 
-      console.log("🔑 Admin token used:", adminToken);
+      if (!adminToken) return;
 
       const res = await API.get("/admin/dashboard/stats", {
         headers: {
@@ -215,19 +205,16 @@ const AdminDashboard = () => {
         orders: res?.data?.orders || 0,
         revenue: res?.data?.revenue || 0,
       });
-    } catch (err) {
-      console.warn("❌ Dashboard API not reachable / Unauthorized", err);
 
-      setStats({
-        users: 0,
-        vendors: 0,
-        orders: 0,
-        revenue: 0,
-      });
+    } catch (err) {
+      console.warn("Dashboard error", err);
     } finally {
       setLoading(false);
     }
   };
+
+  fetchDashboard();
+}, []);
 
   if (loading) {
     return <p className="dashboard-loading">Loading dashboard…</p>;

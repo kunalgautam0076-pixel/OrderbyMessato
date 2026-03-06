@@ -8,26 +8,38 @@ const { verifyUser } = require("../middleware/authMiddleware");
 const auditLog = require("../middleware/auditLogger");
 
 
-router.get(
-  "/vendors/:vendorId/menus",
-  verifyUser("admin"),
-  async (req, res) => {
-    try {
-      const { vendorId } = req.params;
+router.get("/:vendorId/menus", verifyUser("admin"), async (req, res) => {
+  try {
+    const { vendorId } = req.params;
 
-      const [menus] = await db
-        .query(
-          "SELECT * FROM menu WHERE vendor_id = ?",
-          [vendorId]
-        );
+    const [rows] = await db.query(
+      `
+      SELECT
+        id,
+        vendor_id,
+        name,
+        description,
+        price,
+        image,
+        cuisine,
+        meal_type,
+        food_type,
+        category,
+        is_available
+      FROM menu
+      WHERE vendor_id = ?
+      ORDER BY id DESC
+      `,
+      [vendorId]
+    );
 
-      res.json(menus);
-    } catch (err) {
-      console.error("ADMIN FETCH MENUS ERROR:", err);
-      res.status(500).json({ message: "Failed to fetch vendor menus" });
-    }
+    res.json(rows);
+
+  } catch (err) {
+    console.error("❌ ADMIN FETCH MENUS ERROR:", err);
+    res.status(500).json({ message: "Failed to fetch vendor menus" });
   }
-);
+});
 
 
 
@@ -364,41 +376,7 @@ router.get("/:id", verifyUser("admin"), async (req, res) => {
   }
 });
 
-router.get(
-  "/vendors/:vendorId/menus",
-  verifyUser("admin"), // 🔥 THIS WAS MISSING / WRONG
-  async (req, res) => {
-    try {
-      const { vendorId } = req.params;
 
-      const [rows] = await db.query(
-        `
-        SELECT
-          id,
-          vendor_id,
-          name,
-          description,
-          price,
-          image,
-          cuisine,
-          meal_type,
-          food_type,
-          category,
-          is_available
-        FROM menu
-        WHERE vendor_id = ?
-        ORDER BY created_at DESC
-        `,
-        [vendorId]
-      );
-
-      res.json(rows);
-    } catch (err) {
-      console.error("❌ ADMIN VENDOR MENUS ERROR:", err);
-      res.status(500).json({ message: "Failed to fetch menus" });
-    }
-  }
-);
 
 
 /* =========================

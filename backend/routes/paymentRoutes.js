@@ -2,8 +2,9 @@ const express = require("express");
 const Razorpay = require("razorpay");
 const crypto = require("crypto");
 const mysql = require("mysql2/promise");
-const generateInvoice = require("../utils/generateInvoice");
+
 const router = express.Router();
+const { generateBillAuto } = require("../controllers/billController");
 
 require("dotenv").config();
 
@@ -321,45 +322,31 @@ router.post("/verify", async (req, res) => {
 
     /* ================= CHECK EXISTING BILL ================= */
 
-    const [existingBill] = await connection.query(
-      `SELECT id FROM bills WHERE order_id = ?`,
-      [order_id]
-    );
+   const [existingBill] = await connection.query(
+  `SELECT bill_url FROM bills WHERE order_id = ?`,
+  [order_id]
+);
 
     let invoiceUrl = null;
 
     /* ================= GENERATE BILL ================= */
+/* ================= GENERATE BILL ================= */
 
-    if (!existingBill.length) {
-      try {
-        invoiceUrl = await generateInvoice({
-          id: order_id,
-          ...orderData,
-          items, // ⭐ ONLY NEW THING PASSED
-          payment_id: razorpay_payment_id,
-        });
+if (!existingBill.length) {
+  try {
+    // ✅ Use premium generator instead of generateInvoice
+    await generateBillAuto(order_id);
 
-        await connection.query(
-          `INSERT INTO bills
-          (order_id, user_id, customer_name, vendor_name, address,
-           total_amount, payment_method, payment_id, bill_url)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [
-            order_id,
-            orderData.user_id,
-            orderData.customer_name,
-            orderData.vendor_name,
-            orderData.address,
-            orderData.total_amount,
-            orderData.payment_method,
-            razorpay_payment_id,
-            invoiceUrl,
-          ]
-        );
-      } catch (billErr) {
-        console.error("⚠️ BILL GENERATION FAILED:", billErr.message);
-      }
-    }
+    // ✅ Set correct premium PDF URL
+    invoiceUrl = `https://messatoweb-beryl.vercel.app/bills/bill_${order_id}.pdf`;
+
+  } catch (billErr) {
+    console.error("⚠️ BILL GENERATION FAILED:", billErr.message);
+  }
+} else {
+  // ✅ If bill already exists, return existing one
+  invoiceUrl = `https://messatoweb-beryl.vercel.app/bills/bill_${order_id}.pdf`;
+}
 
     await connection.commit();
 

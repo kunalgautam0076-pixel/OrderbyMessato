@@ -10,7 +10,7 @@ const ImageUpload = () => {
     formData.append("image", image);
 
     const res = await axios.post(
-      "http://localhost:5000/api/upload",
+      `https://messatoweb-beryl.vercel.app/api/upload`,
       formData
     );
 

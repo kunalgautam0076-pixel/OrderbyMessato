@@ -12,16 +12,21 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "@react-google-maps/api": "^2.20.8",
     "axios": "^1.13.5",
     "bcrypt": "^6.0.0",
     "bcryptjs": "^3.0.3",
     "cloudinary": "^1.41.3",
     "cookie-parser": "^1.4.7",
-    "cors": "^2.8.5",
+    "cors": "^2.8.6",
     "crypto": "^1.0.1",
     "express": "^5.2.1",
     "express-mysql-session": "^3.0.3",
+    "express-rate-limit": "^8.2.1",
     "express-session": "^1.19.0",
+    "express-validator": "^7.3.1",
+    "helmet": "^8.1.0",
+    "hpp": "^0.2.3",
     "icons": "^1.0.0",
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.0.2",
@@ -36,7 +41,8 @@
     "react-hot-toast": "^2.6.0",
     "socket.io": "^4.8.3",
     "sqlite3": "^5.1.7",
-    "twilio": "^5.12.1"
+    "twilio": "^5.12.1",
+    "xss-clean": "^0.1.4"
   },
   "devDependencies": {
     "dotenv": "^17.2.3",

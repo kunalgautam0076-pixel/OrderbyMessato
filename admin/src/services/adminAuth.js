@@ -1,4 +1,4 @@
-const API = "http://localhost:5000";
+const API = "https://messatoweb-beryl.vercel.app";
 
 export const adminLogin = async (email, password) => {
   const res = await fetch(`${API}/api/admin/auth/login`, {
@@ -11,9 +11,9 @@ export const adminLogin = async (email, password) => {
 };
 
 export const getAdminToken = () => {
-  return localStorage.getItem("adminToken");
+  return sessionStorage.getItem("adminToken");
 };
 
 export const adminLogout = () => {
-  localStorage.removeItem("adminToken");
+  sessionStorage.removeItem("adminToken");
 };

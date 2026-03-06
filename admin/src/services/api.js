@@ -6,7 +6,7 @@ import axios from "axios";
    AXIOS INSTANCE
 ========================= */
 const API = axios.create({
-  baseURL: "http://localhost:5000/api",
+  baseURL: "https://messatoweb-beryl.vercel.app/api",
   headers: {
     "Content-Type": "application/json",
   },
@@ -25,9 +25,10 @@ API.defaults.withCredentials = false;
 API.interceptors.request.use(
   (config) => {
     // ✅ SAFE TOKEN RESOLUTION (ADMIN FIRST)
-    const adminToken =
-      localStorage.getItem("adminToken") ||
-      localStorage.getItem("admin_token");
+    // const adminToken =
+    //   localStorage.getItem("adminToken") ||
+    //   localStorage.getItem("admin_token");
+    const adminToken = sessionStorage.getItem("adminToken");
 
     const userToken =
       localStorage.getItem("token") ||
@@ -81,7 +82,8 @@ export const adminLogin = async (email, password) => {
 
   if (res.data?.token) {
     // ✅ SINGLE SOURCE OF TRUTH
-    localStorage.setItem("adminToken", res.data.token);
+    // localStorage.setItem("adminToken", res.data.token);
+    sessionStorage.setItem("adminToken", res.data.token);
   }
 
   return res.data;

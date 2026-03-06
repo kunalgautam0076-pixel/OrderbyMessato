@@ -30,7 +30,7 @@ const UserSignup = () => {
     }
 
     const res = await fetch(
-      "http://localhost:5000/api/send-otp",
+      `https://messatoweb-beryl.vercel.app/api/send-otp`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -53,7 +53,7 @@ const UserSignup = () => {
   ========================= */
   const verifyOtp = async () => {
     const res = await fetch(
-      "http://localhost:5000/api/verify-otp",
+      `https://messatoweb-beryl.vercel.app/api/verify-otp`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -91,7 +91,7 @@ const UserSignup = () => {
         }
 
         const res = await fetch(
-          "http://localhost:5000/api/auth/signup",
+          `https://messatoweb-beryl.vercel.app/api/auth/signup`,
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -117,7 +117,7 @@ const UserSignup = () => {
       if (role === "vendor") {
 
         const res = await axios.post(
-          "http://localhost:5000/api/vendor/signup",
+          `https://messatoweb-beryl.vercel.app/api/vendor/signup`,
           {
             shopName,
             ownerName,

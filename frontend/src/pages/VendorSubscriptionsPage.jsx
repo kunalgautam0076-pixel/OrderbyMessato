@@ -1,6 +1,6 @@
 
 
-import "./VendorSubscriptionspage.css";
+import "./VendorSubscriptionsPage.css";
 
 const VendorSubscriptionsPage = () => {
   return (
