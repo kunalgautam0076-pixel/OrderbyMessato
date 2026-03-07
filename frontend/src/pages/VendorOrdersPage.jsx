@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-// import axios from "axios";
+import socket from "../socket";
+import axios from "axios";
 import API from "../utils/api";
 import {
   FiFilter,
@@ -9,8 +10,8 @@ import {
   FiTruck,
 } from "react-icons/fi";
 import "./VendorOrdersPage.css";
-const capitalize = (str) =>
-  str ? str.charAt(0).toUpperCase() + str.slice(1) : "";
+// const capitalize = (str) =>
+//   str ? str.charAt(0).toUpperCase() + str.slice(1) : "";
 
 const VendorOrdersPage = () => {
   const [orders, setOrders] = useState([]);
@@ -24,34 +25,34 @@ const VendorOrdersPage = () => {
   const [deliveryOtp, setDeliveryOtp] = useState("");
   const [cashReceived, setCashReceived] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
-     const isCOD =
-  selectedOrder?.payment_method?.toLowerCase() === "cod";
+  //      const isCOD =
+  //   selectedOrder?.payment_method?.toLowerCase() === "cod";
 
-const isOnline =
-  selectedOrder?.payment_method?.toLowerCase() !== "cod";
-0
+  // const isOnline =
+  //   selectedOrder?.payment_method?.toLowerCase() !== "cod";
+
 
 
   // 🔽 dropdown state
   const [open, setOpen] = useState(false);
 
-  {
-    ["all", "pending", "accepted", "preparing", "out_for_delivery", "delivered", "cancelled"].map(
-      (s) => (
-        <div
-          key={s}
-          className={`status-option ${statusFilter === s ? "active" : ""
-            }`}
-          onClick={() => {
-            setStatusFilter(s);
-            setOpen(false);
-          }}
-        >
-          {capitalize(s)}
-        </div>
-      )
-    )
-  }
+  // {
+  //   ["all", "pending", "accepted", "preparing", "out_for_delivery", "delivered", "cancelled"].map(
+  //     (s) => (
+  //       <div
+  //         key={s}
+  //         className={`status-option ${statusFilter === s ? "active" : ""
+  //           }`}
+  //         onClick={() => {
+  //           setStatusFilter(s);
+  //           setOpen(false);
+  //         }}
+  //       >
+  //         {capitalize(s)}
+  //       </div>
+  //     )
+  //   )
+  // }
 
 
 
@@ -68,7 +69,7 @@ const isOnline =
   // const fetchOrders = async () => {
   //   try {
   //     const res = await axios.get(
-  //       "http://localhost:5000/api/vendor/orders",
+  //       "https://messatoweb-beryl.vercel.app/api/vendor/orders",
   //       { withCredentials: true }
   //     );
   //     setOrders(res.data || []);
@@ -82,7 +83,7 @@ const isOnline =
 
 
       const res = await API.get(
-        "/vendor/orders",
+        `/vendor/orders`,
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -96,15 +97,27 @@ const isOnline =
       console.error("FETCH ORDERS ERROR:", err.response?.data || err);
     }
   };
- useEffect(() => {
-  // fetchOrders();
+  useEffect(() => {
+    const loadOrders = async () => {
+      await fetchOrders();
+    };
 
-  const interval = setInterval(() => {
-    fetchOrders();
-  }, 5000); // har 5 sec me new orders
+    loadOrders();
 
-  return () => clearInterval(interval);
-}, []);
+    socket.on("orderStatusUpdated", (data) => {
+      setOrders((prev) =>
+        prev.map((order) =>
+          order.id === Number(data.orderId)
+            ? { ...order, order_status: data.status }
+            : order
+        )
+      );
+    });
+
+    return () => {
+      socket.off("orderStatusUpdated");
+    };
+  }, []);
 
 
   // 🔹 UPDATE ORDER STATUS
@@ -268,6 +281,13 @@ const isOnline =
       </div>
 
 
+      {showSuccess && (
+        <div className="success-toast">
+          ✅ Order delivered successfully
+        </div>
+      )}
+
+
       {/* TABLE */}
       <div className="table-card">
         <table>
@@ -302,7 +322,17 @@ const isOnline =
                   </div>
                 </td>
 
-                <td>{o.meal_type}</td>
+                {/* <td>{o.meal_type}</td> */}
+{/* uhjhkj */}
+                <td>
+                  {o.items?.map((item, i) => (
+                    <div key={i}>
+                      {item.item_name} ({item.meal_type})
+                    </div>
+                  ))}
+                </td>
+                {/* hghghg */}
+                
                 <td>₹ {o.amount}</td>
 
                 <td>
@@ -313,59 +343,40 @@ const isOnline =
 
                 <td className="action-cell">
 
-<button
-  className="view-btn"
-  onClick={() => {
-    setSelectedOrder(o);
-    setShowDeliveryModal(true);
-  }}
->
-  View
-</button>
+                  <button
+                    className="view-btn"
+                    onClick={() => {
+                      setSelectedOrder(o);
+                      setShowDeliveryModal(true);
+                    }}
+                  >
+                    View
+                  </button>
 
-
-                  {o.order_status?.toLowerCase() === "pending" && (
-                    <>
-                      <button
-                        className="accept-btn"
-                        onClick={() => updateOrderStatus(o.id, "accepted")}
-                      >
-                        Accept
-                      </button>
-
-                      <button
-                        className="reject-btn"
-                        onClick={() => updateOrderStatus(o.id, "cancelled")}
-                      >
-                        Reject
-                      </button>
-                    </>
-                  )}
-
-                  {o.order_status?.toLowerCase() === "accepted" && (
+                  {/* Pending → Preparing */}
+                  {o.order_status === "Pending" && (
                     <button
                       className="prepare-btn"
-                      onClick={() => updateOrderStatus(o.id, "preparing")}
+                      onClick={() => updateOrderStatus(o.id, "Preparing")}
                     >
-                      Mark Preparing
+                      Start Preparing
                     </button>
                   )}
 
-
                   {/* Preparing → Out for Delivery */}
-                  {o.order_status?.toLowerCase() === "preparing" && (
+                  {o.order_status === "Preparing" && (
                     <button
                       className="out-btn"
                       onClick={() =>
-                        updateOrderStatus(o.id, "out_for_delivery")
+                        updateOrderStatus(o.id, "Out for Delivery")
                       }
                     >
                       Out for Delivery
                     </button>
                   )}
 
-
-                  {o.order_status?.toLowerCase() === "out for delivery" && (
+                  {/* Out for Delivery → Delivered */}
+                  {o.order_status === "Out for Delivery" && (
                     <button
                       className="deliver-btn"
                       onClick={() => {
@@ -377,6 +388,11 @@ const isOnline =
                     </button>
                   )}
 
+                  {/* Delivered or Cancelled → No Action */}
+                  {(o.order_status === "Delivered" ||
+                    o.order_status === "Cancelled") && (
+                      <span className="no-action">—</span>
+                    )}
 
 
 
@@ -389,100 +405,215 @@ const isOnline =
                     <div className="modal-overlay">
 
 
-<div className="delivery-modal">
+                      <div className="delivery-modal">
 
-<h2 className="modal-title">Order Details</h2>
+                        <h2 className="modal-title">Order Details</h2>
 
-{/* Top Section */}
-<div className="top-grid">
+                        {/* Top Section */}
+                        <div className="top-grid">
 
-<div className="detail-card">
-<h4>Order Information</h4>
+                          <div className="detail-card">
+                            <h4>Order Information</h4>
 
-<div className="detail-row">
-<span>Order ID</span>
-<b>#{selectedOrder.id}</b>
-</div>
+                            <div className="detail-row">
+                              <span>Order ID</span>
+                              <b>#{selectedOrder.id}</b>
+                            </div>
 
-<div className="detail-row">
-<span>Status</span>
-<b className={`status ${selectedOrder.order_status}`}>
-{selectedOrder.order_status}
-</b>
-</div>
+                            <div className="detail-row">
+                              <span>Status</span>
+                              <b className={`status ${selectedOrder.order_status}`}>
+                                {selectedOrder.order_status}
+                              </b>
+                            </div>
 
-<div className="detail-row">
-<span>Meal Type</span>
-<b>{selectedOrder.meal_type}</b>
-</div>
+                            {/* <div className="detail-row">
+                              <span>Meal Type</span>
+                              <b>{selectedOrder.meal_type}</b>
+                            </div> */}
 
-<div className="detail-row">
-<span>Total Amount</span>
-<b>₹{selectedOrder.amount}</b>
-</div>
+                            <div className="detail-card items-card">
+                              <h4>Ordered Items</h4>
 
-</div>
+                              {selectedOrder.items && selectedOrder.items.length > 0 ? (
+                                <>
+                                  <table className="items-table">
+                                    <thead>
+                                      <tr>
+                                        <th>Item Name</th>
+                                        <th>Meal</th>
+                                        <th>Qty</th>
+                                        <th>Price</th>
+                                        <th>Total</th>
+                                      </tr>
+                                    </thead>
+                                    <tbody>
+                                      {selectedOrder.items.map((item, index) => (
+                                        <tr key={index}>
+                                          <td>{item.item_name}</td>
+                                          <td>{item.meal_type}</td>
+                                          <td>{item.quantity}</td>
+                                          <td>₹{item.price}</td>
+                                          <td>₹{item.price * item.quantity}</td>
+                                        </tr>
+                                      ))}
+                                    </tbody>
+                                  </table>
 
-
-<div className="detail-card">
-<h4>Customer Information</h4>
-
-<div className="detail-row">
-<span>Name</span>
-<b>{selectedOrder.user_name}</b>
-</div>
-
-<div className="detail-row">
-<span>Phone</span>
-<b>{selectedOrder.phone || "-"}</b>
-</div>
-
-<div className="detail-row">
-<span>Address</span>
-<b>{selectedOrder.address}</b>
-</div>
-
-</div>
-
-</div>
-
-
-{/* Payment Full Width */}
-<div className="detail-card payment-card">
-<h4>Payment Information</h4>
-
-<div className="detail-row">
-<span>Payment Method</span>
-<b>{selectedOrder.payment_method || "Online"}</b>
-</div>
-
-<div className="detail-row">
-<span>Payment Status</span>
-<b>{selectedOrder.payment_status}</b>
-</div>
-
-</div>
+                                  <div className="grand-total">
+                                    Grand Total: ₹
+                                    {selectedOrder.items.reduce(
+                                      (sum, i) => sum + i.price * i.quantity,
+                                      0
+                                    )}
+                                  </div>
+                                </>
+                              ) : (
+                                <p>No items found</p>
+                              )}
+                            </div>
 
 
-<div className="modal-actions">
+                            <div className="detail-row">
+                              <span>Total Amount</span>
+                              <b>₹{selectedOrder.amount}</b>
+                            </div>
 
-<button
-className="cancel-btn"
-onClick={() => setShowDeliveryModal(false)}
->
-Close
-</button>
+                          </div>
 
-<button
-className="confirm-btn"
-onClick={() => updateOrderStatus(selectedOrder.id,"delivered")}
->
-Confirm Delivery
-</button>
 
-</div>
+                          <div className="detail-card">
+                            <h4>Customer Information</h4>
 
-</div>
+                            <div className="detail-row">
+                              <span>Name</span>
+                              <b>{selectedOrder.user_name}</b>
+                            </div>
+
+                            <div className="detail-row">
+                              <span>Phone</span>
+                              <b>{selectedOrder.phone || "-"}</b>
+                            </div>
+
+                            <div className="detail-row">
+                              <span>Address</span>
+                              <b>{selectedOrder.address}</b>
+                            </div>
+
+                          </div>
+
+                        </div>
+
+
+                        {/* Payment Full Width */}
+                        <div className="detail-card payment-card">
+                          <h4>Payment Information</h4>
+
+                          <div className="detail-row">
+                            <span>Payment Method</span>
+                            <b>{selectedOrder.payment_method || "Online"}</b>
+                          </div>
+
+                          <div className="detail-row">
+                            <span>Payment Status</span>
+                            <b>{selectedOrder.payment_status}</b>
+                          </div>
+
+                        </div>
+
+
+                        {/*  */}
+                        {/* 🔹 ONLINE PAYMENT */}
+                        {/* {selectedOrder.payment_method !== "COD" && (
+                          <>
+                            <div className="qr-box">
+                              <p>Scan QR to Pay</p>
+                              <img
+                                src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=PAY ₹${selectedOrder.amount}`}
+                                alt="QR Code"
+                              />
+                            </div>
+                          </>
+                        )} */}
+
+                        {/* mdbnjbjbj */}
+                        {/* <button
+                          className="send-otp-btn"
+                          onClick={async () => {
+                            await axios.post(
+                              `https://messatoweb-beryl.vercel.app/api/vendor/orders/${selectedOrder.id}/send-otp`,
+                              {},
+                              {
+                                headers: {
+                                  Authorization: `Bearer ${localStorage.getItem("vendorToken")}`,
+                                },
+                              }
+                            );
+
+                            alert("OTP sent to customer");
+                          }}
+                        >
+                          Send OTP
+                        </button> */}
+                        {/*  */}
+
+
+
+
+                        {/*  */}
+
+                        {/* 🔹 CASH ON DELIVERY */}
+                        {/* {selectedOrder.payment_method === "COD" && (
+                          <label className="cash-check">
+                            <input
+                              type="checkbox"
+                              checked={cashReceived}
+                              onChange={(e) => setCashReceived(e.target.checked)}
+                            />
+                            I have received cash payment
+                          </label>
+                        )} */}
+
+                        {/* 🔹 OTP SECTION (FOR BOTH) */}
+                        {/* <div className="otp-section">
+                          <label>Enter Delivery OTP</label>
+                          <input
+                            type="text"
+                            value={deliveryOtp}
+                            onChange={(e) => setDeliveryOtp(e.target.value)}
+                            placeholder="Enter OTP"
+                          />
+                        </div> */}
+
+                        <div className="modal-actions">
+                          <button
+                            className="cancel-btn"
+                            onClick={() => {
+                              setShowDeliveryModal(false);
+                              setSelectedOrder(null);
+                              setDeliveryOtp("");
+                              setCashReceived(false);
+                            }}
+                          >
+                            Cancel
+                          </button>
+
+                          <button
+                            className="confirm-btn"
+                            onClick={() => {
+                              updateOrderStatus(selectedOrder.id, "delivered");
+                              setShowDeliveryModal(false);
+                              setSelectedOrder(null);
+                              // 
+                              setShowSuccess(true);
+                              setDeliveryOtp("");
+                              setCashReceived(false);
+                            }}
+                          >
+                            Confirm Delivered
+                          </button>
+                        </div>
+                      </div>
                     </div>
 
 
@@ -497,14 +628,14 @@ Confirm Delivery
 
 
 
-                  {o.order_status?.toLowerCase() === "delivered" ||
-o.order_status?.toLowerCase() === "cancelled" ? (
-  <span className="no-action">–</span>
-) : (
-  <>
-    {/* existing buttons logic here */}
-  </>
-)}
+                  {o.order_status === "Delivered" ||
+                    o.order_status === "Cancelled" ? (
+                    <span className="no-action">–</span>
+                  ) : (
+                    <>
+                      {/* existing buttons logic here */}
+                    </>
+                  )}
 
                 </td>
               </tr>

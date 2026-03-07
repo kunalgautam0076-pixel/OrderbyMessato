@@ -53,7 +53,7 @@ const UserDashboard = () => {
     const fetchVendors = async () => {
       try {
         const res = await fetch(
-          `http://localhost:5000/api/map/nearby?lat=${location.lat}&lng=${location.lng}&radius=1`
+          `https://messatoweb-beryl.vercel.app/api/map/nearby?lat=${location.lat}&lng=${location.lng}&radius=1`
         );
 
         if (!res.ok) throw new Error(`HTTP error ${res.status}`);

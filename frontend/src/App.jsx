@@ -1,7 +1,5 @@
 import { Routes, Route } from "react-router-dom";
-// import { useLoadScript } from "@react-google-maps/api";
 import "leaflet/dist/leaflet.css";
-
 
 /* ================= USER PAGES ================= */
 import Landing from "./pages/landing";
@@ -20,9 +18,8 @@ import OrderDetails from "./pages/orderDetails";
 import SelectLocation from "./pages/location";
 
 /* ================= VENDOR PAGES ================= */
-// import VendorAuth from "./pages/VendorAuth";
 import VendorDashboard from "./pages/vendorDashboard";
-import VendorDashboardHome from "./pages/VendorDahboardHome";
+import VendorDashboardHome from "./pages/VendorDashboardHome";
 import VendorOrdersPage from "./pages/VendorOrdersPage";
 import VendorSubscriptionsPage from "./pages/VendorSubscriptionsPage";
 import VendorMenuPage from "./pages/VendorMenupage";
@@ -31,46 +28,45 @@ import VendorPaymentsPage from "./pages/VendorPaymentsPage";
 import VendorShopProfilePage from "./pages/VendorShopProfilePage";
 import VendorOtpDeliveryPage from "./pages/VendorOtpDeliveryPage";
 import VendorReports from "./pages/VendorReports";
-import CartProvider from "./components/cartProviser";
-import VendorEarnings from "./pages/VendorEarnings";  
+import VendorEarnings from "./pages/VendorEarnings";
 
+/* ================= COMPONENTS ================= */
+import CartProvider from "./components/cartProviser";
 
 /* ================= ROUTES ================= */
 import PublicRoute from "./routes/PublicRoute";
 import ProtectedRoute from "./routes/ProtectedRoute";
 
 function App() {
- 
-
   return (
     <CartProvider>
       <Routes>
 
-      {/* USER ROUTES */}
-      <Route path="/" element={<Landing />} />
-      <Route path="/landing" element={<Landing />} />
-      <Route path="/select-location" element={<SelectLocation />} />
-      <Route path="/user-auth" element={<UserAuth />} />
+        {/* USER ROUTES */}
+        <Route path="/" element={<Landing />} />
+        <Route path="/landing" element={<Landing />} />
+        <Route path="/select-location" element={<SelectLocation />} />
+        <Route path="/user-auth" element={<UserAuth />} />
 
-      <Route
-        path="/user-login"
-        element={
-          <PublicRoute>
-            <UserLogin />
-          </PublicRoute>
-        }
-      />
+        <Route
+          path="/user-login"
+          element={
+            <PublicRoute>
+              <UserLogin />
+            </PublicRoute>
+          }
+        />
 
-      <Route path="/user-signup" element={<UserSignup />} />
+        <Route path="/user-signup" element={<UserSignup />} />
 
-      <Route
-        path="/user-dashboard"
-        element={
-          <ProtectedRoute>
-            <UserDashboard />
-          </ProtectedRoute>
-        }
-      />
+        <Route
+          path="/user-dashboard"
+          element={
+            <ProtectedRoute>
+              <UserDashboard />
+            </ProtectedRoute>
+          }
+        />
 
         <Route path="/profile" element={<Profile />} />
         <Route path="/find-tiffin" element={<TiffinDashboard />} />
@@ -82,17 +78,9 @@ function App() {
         <Route path="/orders/:orderId" element={<OrderDetails />} />
         <Route path="/logout" element={<Logout />} />
 
-
-      {/* VENDOR ROUTES */}
-      {/* <Route path="/vendor-auth" element={<VendorAuth />} /> */}
-
-        <Route
-          path="/vendor-dashboard"
-          element={<VendorDashboard />}
-        >
-          {/* 🔥 DEFAULT DASHBOARD ROUTE */}
+        {/* VENDOR ROUTES */}
+        <Route path="/vendor-dashboard" element={<VendorDashboard />}>
           <Route index element={<VendorDashboardHome />} />
-
           <Route path="home" element={<VendorDashboardHome />} />
           <Route path="menu" element={<VendorMenuPage />} />
           <Route path="orders" element={<VendorOrdersPage />} />

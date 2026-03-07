@@ -1,5 +1,5 @@
 // import { useNavigate } from "react-router-dom";
-import "./Landing.css";
+import "./landing.css";
 import Navbar from "../components/navbar"
 import foodVideo from "../assets/3578-172488167_small.mp4"
 // import SearchBar from "../components/searchBar"

@@ -9,7 +9,7 @@ const VendorOtpDeliveryPage = () => {
 
   // 🔹 FETCH ALL ORDERS WAITING FOR OTP
   useEffect(() => {
-    fetch("http://localhost:5000/api/orders/pending-otp")
+    fetch(`https://messatoweb-beryl.vercel.app/api/orders/pending-otp`)
       .then((res) => res.json())
       .then((data) => setOrders(data));
   }, []);
@@ -23,7 +23,7 @@ const VendorOtpDeliveryPage = () => {
       return;
     }
 
-    const res = await fetch("http://localhost:5000/api/orders/verify-otp", {
+    const res = await fetch(`https://messatoweb-beryl.vercel.app/api/orders/verify-otp`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ orderId, otp })

@@ -19,7 +19,7 @@ const Profile = () => {
   const initial = user.name?.charAt(0).toUpperCase();
 const handleConfirmLogout = async () => {
   try {
-    await fetch("http://localhost:5000/api/auth/logout", {
+    await fetch(`https://messatoweb-beryl.vercel.app/api/auth/logout`, {
       method: "POST",
       credentials: "include",
     });
@@ -40,7 +40,7 @@ const handleConfirmLogout = async () => {
 //   // };
 //   const handleConfirmLogout = async () => {
 //   try {
-//     await fetch("http://localhost:5000/api/auth/logout", {
+//     await fetch("https://messatoweb-beryl.vercel.app/api/auth/logout", {
 //       method: "POST",
 //       credentials: "include",
 //     });

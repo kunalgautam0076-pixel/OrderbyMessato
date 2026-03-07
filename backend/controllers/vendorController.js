@@ -63,7 +63,7 @@ const vendorLogin = async (req, res) => {
     const token = jwt.sign(
       { id: vendor.vendor_id, role: "vendor" },
       process.env.JWT_SECRET,
-      { expiresIn: "1d" }
+      { expiresIn: process.env.JWT_EXPIRES }
     );
 
     res.json({
@@ -715,54 +715,97 @@ const getVendorMenu = async (req, res) => {
 
 
 // 987868756656545434
-
 const getVendorOrders = async (req, res) => {
   try {
+    if (!req.auth || !req.auth.id) {
+      return res.status(401).json({ message: "Vendor not logged in" });
+    }
+
     const vendorId = req.auth.id;
 
-if (!vendorId) {
-  return res.status(401).json({ message: "Vendor not logged in" });
-}
-
-
-    const [orders] = await db.query(
+    const [rows] = await db.query(
       `
       SELECT
         o.id,
         o.user_id,
         o.vendor_id,
-        LOWER(o.meal_time) AS meal_type,
-        o.status AS order_status,      -- ✅ ALIAS FIX
+        o.status AS order_status,
         o.payment_status,
+        o.payment_method,
         o.total_amount AS amount,
         o.address,
+        o.latitude,
+        o.longitude,
         o.reject_reason,
         o.created_at,
-        u.name AS user_name
+        u.name AS user_name,
+
+        oi.order_item_id,
+        oi.quantity,
+        oi.price,
+
+        m.name AS item_name,
+        m.meal_time
+
       FROM orders o
       LEFT JOIN users u ON u.id = o.user_id
+      LEFT JOIN order_items oi ON oi.order_id = o.id
+      LEFT JOIN menu m ON m.id = oi.menu_id
+
       WHERE o.vendor_id = ?
       ORDER BY o.created_at DESC
       `,
       [vendorId]
     );
 
-    return res.json(orders);
+    const ordersMap = {};
+
+    rows.forEach((row) => {
+      if (!ordersMap[row.id]) {
+        ordersMap[row.id] = {
+          id: row.id,
+          user_id: row.user_id,
+          vendor_id: row.vendor_id,
+          user_name: row.user_name,
+          order_status: row.order_status,
+          payment_status: row.payment_status,
+          payment_method: row.payment_method,
+          amount: row.amount,
+          address: row.address,
+          latitude: row.latitude,
+          longitude: row.longitude,
+          reject_reason: row.reject_reason,
+          created_at: row.created_at,
+          items: []
+        };
+      }
+
+      if (row.order_item_id) {
+        ordersMap[row.id].items.push({
+          item_name: row.item_name,
+          meal_type: row.meal_time,
+          price: row.price,
+          quantity: row.quantity,
+          total: row.price * row.quantity
+        });
+      }
+    });
+
+    return res.json(Object.values(ordersMap));
+
   } catch (err) {
     console.error("❌ GET VENDOR ORDERS ERROR:", err);
-    return res.status(500).json({ message: "Failed to fetch orders" });
+    return res.status(500).json({
+      message: "Failed to fetch orders",
+      error: err.message
+    });
   }
 };
-
-
-
-const generateOtp = () => {
-  return Math.floor(1000 + Math.random() * 9000).toString();
-};
-
-
    /* ===============================
    UPDATE ORDER STATUS (FIXED)
+================================ */
+/* ===============================
+   UPDATE ORDER STATUS (FIXED + ARRIVING ADDED + OTP DISABLED)
 ================================ */
 const updateOrderStatus = async (req, res) => {
   try {
@@ -770,13 +813,21 @@ const updateOrderStatus = async (req, res) => {
 
     const vendorId = req.auth.id;
     const orderId = req.params.id;
-    const { order_status, reason } = req.body;
+    let { order_status, reason } = req.body;
+
+// 🔥 Normalize status format
+if (order_status) {
+  order_status = order_status
+    .toLowerCase()
+    .replace(/\b\w/g, l => l.toUpperCase()); 
+}
 
     const STATUS_MAP = {
       pending: "Pending",
       accepted: "Accepted",
       preparing: "Preparing",
       out_for_delivery: "Out for Delivery",
+      arriving: "Arriving",          // ✅ ADDED
       delivered: "Delivered",
       cancelled: "Cancelled",
     };
@@ -785,10 +836,15 @@ const updateOrderStatus = async (req, res) => {
       pending: ["accepted", "cancelled"],
       accepted: ["preparing", "cancelled"],
       preparing: ["out_for_delivery"],
-      out_for_delivery: ["delivered"],
+      out_for_delivery: ["arriving", "delivered"], // ✅ UPDATED
+      arriving: ["delivered"],                     // ✅ ADDED
     };
 
-    const nextStatus = STATUS_MAP[order_status];
+ const formattedStatus = order_status
+  ?.toLowerCase()
+  .replaceAll(" ", "_");
+
+const nextStatus = STATUS_MAP[formattedStatus];
 
     if (!nextStatus) {
       return res.status(400).json({ message: "Invalid status" });
@@ -808,9 +864,9 @@ const updateOrderStatus = async (req, res) => {
       .replaceAll(" ", "_");
 
     if (
-      STATUS_FLOW[currentStatus] &&
-      !STATUS_FLOW[currentStatus].includes(order_status)
-    ) {
+  STATUS_FLOW[currentStatus] &&
+  !STATUS_FLOW[currentStatus].includes(formattedStatus)
+) {
       return res.status(400).json({ message: "Invalid status flow" });
     }
 
@@ -820,174 +876,43 @@ const updateOrderStatus = async (req, res) => {
         .json({ message: "Cancellation reason required" });
     }
 
-    /* ================= OTP ================= */
-
+    /* ================= OTP DISABLED ================= */
     let otp = null;
 
-    if (order_status === "out_for_delivery") {
-      otp = generateOtp();
-      console.log("🔐 DELIVERY OTP:", otp);
-    }
-
-    /* ================= UPDATE STATUS ================= */
+    // ❌ Removed OTP generation
+    // if (order_status === "out_for_delivery") {
+    //   otp = generateOtp();
+    // }
 
     await db.query(
-      `UPDATE orders
-       SET status = ?,
-           delivery_otp = COALESCE(?, delivery_otp),
-           otp_verified = 0
-       WHERE id = ? AND vendor_id = ?`,
-      [nextStatus, otp, orderId, vendorId]
+      `
+      UPDATE orders 
+      SET status = ?, 
+          reject_reason = ?, 
+          updated_at = NOW()
+      WHERE id = ? AND vendor_id = ?
+      `,
+      [nextStatus, reason || null, orderId, vendorId]
     );
 
-    /* ================= EARNING LOGIC ================= */
+    // 🔥 Realtime emit
+    req.io.to(`order_${orderId}`).emit("orderStatusUpdated", {
+  orderId,
+  status: nextStatus,
+});
 
-    if (nextStatus === "Delivered") {
-      const [[orderData]] = await db.query(
-        `SELECT item_total, delivery_charge,
-                commission_percentage, vendor_earning
-         FROM orders
-         WHERE id = ?`,
-        [orderId]
-      );
-
-      if (!orderData) {
-        return res.status(404).json({ message: "Order not found" });
-      }
-
-      // 🛑 prevent duplicate earning
-      if (Number(orderData.vendor_earning) > 0) {
-        return res.json({ message: "Status updated" });
-      }
-
-      const itemTotal = Number(orderData.item_total || 0);
-      const deliveryCharge = Number(orderData.delivery_charge || 0);
-      const commissionPercent = Number(
-        orderData.commission_percentage || 10
-      );
-
-      const adminCommission =
-        (itemTotal * commissionPercent) / 100;
-
-      const vendorEarning =
-        itemTotal - adminCommission + deliveryCharge;
-
-      await db.query(
-        `UPDATE orders
-         SET admin_commission = ?, vendor_earning = ?
-         WHERE id = ?`,
-        [adminCommission, vendorEarning, orderId]
-      );
-await db.query(
-  `UPDATE orders
-   SET settlement_date = DATE_ADD(NOW(), INTERVAL 2 DAY),
-       settlement_status = 'Pending'
-   WHERE id = ?`,
-  [orderId]
-);
-
-      await db.query(
-        `INSERT INTO vendor_wallet_transactions
-         (vendor_id, order_id, type, amount, status,
-          settlement_date, source, notes)
-         SELECT ?, ?, 'ONLINE_EARNING', ?, 'Processing',
-                DATE_ADD(NOW(), INTERVAL 2 DAY),
-                'SYSTEM',
-                CONCAT('Earning for order #', ?)
-         FROM DUAL
-         WHERE NOT EXISTS (
-           SELECT 1 FROM vendor_wallet_transactions
-           WHERE order_id = ?
-           AND type = 'ONLINE_EARNING'
-         )`,
-        [vendorId, orderId, vendorEarning, orderId, orderId]
-      );
-
-      console.log("💰 EARNING CREATED");
-    }
-
-    /* ================= RESPONSE ================= */
-
-    res.json({
-      message: "Status updated",
-      otp,
+    return res.json({
+      success: true,
+      message: "Order status updated",
+      newStatus: nextStatus,
     });
-  } catch (err) {
-    console.error("UPDATE STATUS ERROR:", err);
-    res.status(500).json({ message: "Server error" });
-  }
-};
-
-
-// 🔹 VERIFY DELIVERY OTP  👈 YAHAN PASTE KARO
-const verifyDeliveryOtp = async (req, res) => {
-  try {
-    const vendorId = req.auth.id;
-    const orderId = req.params.id;
-    const { otp } = req.body;
-
-    const [[order]] = await db.query(
-      `SELECT delivery_otp FROM orders
-       WHERE id = ? AND vendor_id = ?`,
-      [orderId, vendorId]
-    );
-
-    if (!order) {
-      return res.status(404).json({ message: "Order not found" });
-    }
-
-    if (order.delivery_otp !== otp) {
-      return res.status(400).json({ message: "Invalid OTP" });
-    }
-
-    // ✅ mark delivered
-    await db.query(
-      `UPDATE orders
-       SET status = 'Delivered',
-           otp_verified = 1
-       WHERE id = ? AND vendor_id = ?`,
-      [orderId, vendorId]
-    );
-
-    // ✅ ADD THIS LINE (THIS IS THE MAIN THING)
-    await earningService.handleDeliveredOrder(orderId);
-
-    res.json({ message: "Order delivered successfully" });
 
   } catch (err) {
-    console.error("VERIFY OTP ERROR:", err);
-    res.status(500).json({ message: "Server error" });
-  }
-};
-
-
-// nbnb
-
-const sendDeliveryOtp = async (req, res) => {
-  try {
-
-    console.log("🚀 SEND OTP API HIT");
-    
-    const vendorId = req.auth.id;
-
-    const orderId = req.params.id;
-
-    const otp = generateOtp();
-
-    await db.query(
-      `UPDATE orders
-       SET delivery_otp = ?, otp_verified = 0
-       WHERE id = ? AND vendor_id = ?`,
-      [otp, orderId, vendorId]
-    );
-
-    // 🔥 PRINT OTP IN TERMINAL (FOR TESTING)
-    console.log("📲 DELIVERY OTP for order", orderId, "=>", otp);
-
-    res.json({ message: "OTP sent successfully" });
-  } catch (err) {
-    console.error("SEND OTP ERROR:", err);
-    res.status(500).json({ message: "Failed to send OTP" });
+    console.error("❌ UPDATE ORDER STATUS ERROR:", err);
+    return res.status(500).json({
+      message: "Failed to update order status",
+      error: err.message,
+    });
   }
 };
 
@@ -1190,10 +1115,6 @@ const saveVendorProfile = async (req, res) => {
 };
 
 
-
-
-
-
 /* =================================================
    📊 GET VENDOR REPORTS
 ================================================= */
@@ -1373,8 +1294,6 @@ module.exports = {
   updateMenu,
   saveVendorProfile,
   getVendorReports,
-  verifyDeliveryOtp,
-  sendDeliveryOtp,
   getVendorPayments,
   getVendorEarningsDashboard,
 
@@ -1382,39 +1301,3 @@ module.exports = {
 
 
 
-// .fjnvkjdfnvkdnvdnknkvg
-
-/* =================================================
-   🔹 EXPORTS
-================================================= */
-// module.exports = {
-//   vendorSignup,
-//   vendorLogin,
-//   vendorDashboard,
-//   addMenu,
-//   getVendorMenu,
-//   deleteMenu,
-//   getVendorOrders,
-//   updateOrderStatus,
-//   deleteOrder,
-//   updateMenu,
-//   saveVendorProfile, 
-// };
-
-
-
-// module.exports = {
-//   vendorSignup,
-//   vendorLogin,
-//   vendorDashboard,
-//   addMenu,
-//   getVendorMenu,
-//   deleteMenu,
-//   getVendorOrders,
-//   updateOrderStatus,
-//   deleteOrder,
-//   updateMenu,
-
-//   // 🔥 ADD THIS LINE
-//   saveVendorProfile
-// };

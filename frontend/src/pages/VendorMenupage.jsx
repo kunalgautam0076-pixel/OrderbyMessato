@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import API from "../utils/api";
-import "./VendorMenuPage.css";
+import "./VendorMenupage.css";
 
 /* ══════════════════════════════════════════════
    HELPERS

@@ -2,7 +2,7 @@ import { useNavigate } from "react-router-dom";
 import { useState } from "react";
 import "./location.css";
 
-const API = "http://localhost:5000";
+const API = `https://messatoweb-beryl.vercel.app`;
 
 const SelectLocation = () => {
   const navigate = useNavigate();
@@ -52,16 +52,16 @@ const SelectLocation = () => {
           console.warn("Reverse geocode failed → using GPS only", e);
         }
 
-        const locationData = {
-          lat: latitude,
-          lng: longitude,
-          address,
-          isDetected: true,
-          timestamp: Date.now(),
-        };
+       const locationData = {
+  lat: latitude,
+  lng: longitude,
+  address,
+  isDetected: true,
+  timestamp: Date.now(),
+};
 
-        // ✅ SINGLE SOURCE OF TRUTH
-        localStorage.setItem("USER_LOCATION", JSON.stringify(locationData));
+localStorage.setItem("USER_LOCATION", JSON.stringify(locationData));
+navigate("/user-dashboard", { replace: true });
 
         // ✅ UPDATE DB (non-blocking)
         const token = localStorage.getItem("token");
@@ -91,7 +91,10 @@ if (!token) {
           new CustomEvent("locationChanged", { detail: locationData })
         );
 
-        navigate("/user-dashboard", { replace: true });
+        // navigate("/user-dashboard", { replace: true });
+        // ✅ Instead of navigate, reload dashboard cleanly
+// window.location.href = "/user-dashboard";
+navigate("/user-dashboard", { replace: true });
       },
       (error) => {
         console.error("GPS error", error);

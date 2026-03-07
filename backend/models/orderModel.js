@@ -1,5 +1,6 @@
 const db = require("../config/db");
 
+
 exports.getOrderById = async (orderId) => {
   const [rows] = await db.query("SELECT * FROM orders WHERE id=?", [orderId]);
   return rows[0];

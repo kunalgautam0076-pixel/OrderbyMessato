@@ -6,7 +6,32 @@ const generateBillPDF = (order) => {
   return new Promise((resolve, reject) => {
 
     const fileName = `bill_${order.id}.pdf`;
-    const filePath = path.join(__dirname, "../bills", fileName);
+
+    // determine directory for bills; allow override via env
+    let billsDirectory = process.env.BILLS_DIR
+      ? path.resolve(process.env.BILLS_DIR)
+      : path.resolve(__dirname, "../bills");
+
+    // fallback to tmp if not writable
+    function isWritable(dir) {
+      try {
+        fs.accessSync(dir, fs.constants.W_OK);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    if (!isWritable(billsDirectory)) {
+      const tmp = path.join(require("os").tmpdir(), "bills");
+      billsDirectory = tmp;
+    }
+
+    if (!fs.existsSync(billsDirectory)) {
+      fs.mkdirSync(billsDirectory, { recursive: true });
+    }
+
+    const filePath = path.join(billsDirectory, fileName);
 
     const doc = new PDFDocument({
       margin: 40,

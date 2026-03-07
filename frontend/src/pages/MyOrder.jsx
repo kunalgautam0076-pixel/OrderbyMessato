@@ -40,7 +40,7 @@ const MyOrders = () => {
       }
 
       const res = await fetch(
-        "http://localhost:5000/api/orders/my-orders",
+        `https://messatoweb-beryl.vercel.app/api/orders/my-orders`,
         {
           headers: { Authorization: `Bearer ${token}` },
         }
@@ -59,17 +59,17 @@ const MyOrders = () => {
 useEffect(() => {
   fetchOrders();
 }, [location]);
-   useEffect(() => {
-    window.history.pushState(null, "", window.location.href);
+//    useEffect(() => {
+//     window.history.pushState(null, "", window.location.href);
 
-    const handleBack = () => {
-      navigate("/user-dashboard", { replace: true });
-    };
+//     const handleBack = () => {
+//       navigate("/user-dashboard", { replace: true });
+//     };
 
-    window.addEventListener("popstate", handleBack);
+//     window.addEventListener("popstate", handleBack);
 
-    return () => window.removeEventListener("popstate", handleBack);
-  }, [navigate]);
+//     return () => window.removeEventListener("popstate", handleBack);
+//   }, [navigate]);
 
   // ❌ Cancel Order
   const cancelOrder = async (orderId) => {
@@ -79,7 +79,7 @@ useEffect(() => {
       const token = localStorage.getItem("token");
 
       const res = await fetch(
-        `http://localhost:5000/api/orders/cancel/${orderId}`,
+        `https://messatoweb-beryl.vercel.app/api/orders/cancel/${orderId}`,
         {
           method: "PUT",
           headers: {

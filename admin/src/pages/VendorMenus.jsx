@@ -3,67 +3,84 @@ import { useParams } from "react-router-dom";
 import API from "../services/api";
 import "./VendorMenus.css";
 
-
-
-
 const VendorMenus = () => {
   const { vendorId } = useParams();
+
   const [menus, setMenus] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editingMenu, setEditingMenu] = useState(null);
   const [saving, setSaving] = useState(false);
 
+  /* =====================
+     FETCH MENUS
+  ===================== */
   useEffect(() => {
     fetchMenus();
-  }, []);
-
-
-  useEffect(() => {
-  if (editingMenu) {
-    document.body.classList.add("modal-open");
-  } else {
-    document.body.classList.remove("modal-open");
-  }
-
-  return () => {
-    document.body.classList.remove("modal-open");
-  };
-}, [editingMenu]);
-
+  }, [vendorId]);
 
   const fetchMenus = async () => {
     try {
       const res = await API.get(`/admin/vendors/${vendorId}/menus`);
-      setMenus(res.data || []);
+
+      const formatted = (res.data || []).map((menu) => {
+        let firstImage = null;
+
+        try {
+          const parsed = menu.image ? JSON.parse(menu.image) : [];
+          firstImage = parsed[0] || null;
+        } catch {
+          firstImage = menu.image;
+        }
+
+        return {
+          ...menu,
+          image: firstImage,
+        };
+      });
+
+      setMenus(formatted);
     } catch (err) {
-      console.error(err);
+      console.error("Menu fetch error:", err);
     } finally {
       setLoading(false);
     }
   };
 
+  /* =====================
+     MODAL BODY LOCK
+  ===================== */
   useEffect(() => {
-  if (editingMenu) {
-    document.body.classList.add("modal-open");
-  } else {
-    document.body.classList.remove("modal-open");
-  }
+    if (editingMenu) {
+      document.body.classList.add("modal-open");
+    } else {
+      document.body.classList.remove("modal-open");
+    }
 
-  return () => {
-    document.body.classList.remove("modal-open");
+    return () => {
+      document.body.classList.remove("modal-open");
+    };
+  }, [editingMenu]);
+
+  /* =====================
+     UPDATE FIELD
+  ===================== */
+  const updateEdit = (field, value) => {
+    setEditingMenu((prev) => ({
+      ...prev,
+      [field]: value,
+    }));
   };
-}, [editingMenu]);
 
-
-
-
+  /* =====================
+     SAVE EDIT
+  ===================== */
   const saveEditedMenu = async () => {
-  if (!editingMenu) return;
+    if (!editingMenu) return;
 
-  try {
-    await API.put(
-      `/admin/menus/${editingMenu.id}`,
-      {
+    try {
+      setSaving(true);
+
+      await API.put(`/menu/menus/${editingMenu.id}`, {
         name: editingMenu.name,
         description: editingMenu.description,
         price: Number(editingMenu.price),
@@ -72,36 +89,24 @@ const VendorMenus = () => {
         food_type: editingMenu.food_type,
         category: editingMenu.category,
         is_available: editingMenu.is_available,
-      }
-    );
+      });
 
-    // ✅ UI update without refetch
-    setMenus(prev =>
-      prev.map(m =>
-        m.id === editingMenu.id ? editingMenu : m
-      )
-    );
+      setMenus((prev) =>
+        prev.map((m) =>
+          m.id === editingMenu.id ? editingMenu : m
+        )
+      );
 
-    setEditingMenu(null);
-    alert("Menu updated successfully ✅");
+      setEditingMenu(null);
+      alert("Menu updated successfully ✅");
 
-  } catch (err) {
-    console.error("Menu update failed", err);
-    alert("Menu update failed ❌");
-  }
-};
-
-
-/* =====================
-   UPDATE EDITING FIELD
-===================== */
-const updateEdit = (field, value) => {
-  setEditingMenu(prev => ({
-    ...prev,
-    [field]: value
-  }));
-};
-
+    } catch (err) {
+      console.error("Menu update failed:", err);
+      alert("Menu update failed ❌");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   /* =====================
      DELETE MENU
@@ -110,27 +115,12 @@ const updateEdit = (field, value) => {
     if (!window.confirm("Delete this menu permanently?")) return;
 
     try {
-      await API.delete(`/admin/menus/${id}`);
-      setMenus(prev => prev.filter(m => m.id !== id));
-    } catch (err) {
-      alert("Delete failed");
-    }
-  };
+      await API.delete(`/menu/menus/${id}`);
 
-  /* =====================
-     SAVE MENU
-  ===================== */
-  const saveMenu = async () => {
-    try {
-      setSaving(true);
-      await API.put(`/admin/menus/${editingMenu.id}`, editingMenu);
-      alert("Menu updated");
-      setEditingMenu(null);
-      fetchMenus();
+      setMenus((prev) => prev.filter((m) => m.id !== id));
     } catch (err) {
-      alert("Update failed");
-    } finally {
-      setSaving(false);
+      console.error(err);
+      alert("Delete failed ❌");
     }
   };
 
@@ -141,14 +131,14 @@ const updateEdit = (field, value) => {
       <h2>Vendor Menus</h2>
 
       <div className="menu-grid">
-        {menus.map(menu => (
+        {menus.map((menu) => (
           <div className="menu-small-card" key={menu.id}>
             <img
               src={
                 menu.image
                   ? menu.image.startsWith("http")
                     ? menu.image
-                    : `http://localhost:5000/${menu.image}`
+                    : `https://messatoweb-beryl.vercel.app/${menu.image}`
                   : "https://via.placeholder.com/300x200?text=No+Image"
               }
               alt={menu.name}
@@ -181,152 +171,150 @@ const updateEdit = (field, value) => {
       </div>
 
       {/* ================= EDIT MODAL ================= */}
-      {/* ================= EDIT MODAL ================= */}
-{/* ===== EDIT MENU MODAL ===== */}
-{editingMenu && (
-  <div className="edit-overlay">
-    <div className="edit-modal">
+      {editingMenu && (
+        <div className="edit-overlay">
+          <div className="edit-modal">
 
-      {/* IMAGE */}
-      <div className="edit-image">
-        <img
-          src={
-            editingMenu.image
-              ? editingMenu.image.startsWith("http")
-                ? editingMenu.image
-                : `http://localhost:5000/${editingMenu.image}`
-              : "https://via.placeholder.com/600x300?text=No+Image"
-          }
-          alt={editingMenu.name}
-        />
-      </div>
+            <div className="edit-image">
+              <img
+                src={
+                  editingMenu.image
+                    ? editingMenu.image.startsWith("http")
+                      ? editingMenu.image
+                      : `https://messatoweb-beryl.vercel.app/${editingMenu.image}`
+                    : "https://via.placeholder.com/600x300?text=No+Image"
+                }
+                alt={editingMenu.name}
+              />
+            </div>
 
-      {/* FORM */}
-      <div className="edit-body">
-        <h3>Edit Menu</h3>
+            <div className="edit-body">
+              <h3>Edit Menu</h3>
 
-        <div className="form-group">
-          <label>Menu Name</label>
-          <input
-            value={editingMenu.name}
-            onChange={(e) => updateEdit("name", e.target.value)}
-          />
-        </div>
+              <div className="form-group">
+                <label>Menu Name</label>
+                <input
+                  value={editingMenu.name}
+                  onChange={(e) =>
+                    updateEdit("name", e.target.value)
+                  }
+                />
+              </div>
 
-        <div className="form-group">
-          <label>Description</label>
-          <textarea
-            rows="3"
-            value={editingMenu.description}
-            onChange={(e) =>
-              updateEdit("description", e.target.value)
-            }
-          />
-        </div>
+              <div className="form-group">
+                <label>Description</label>
+                <textarea
+                  rows="3"
+                  value={editingMenu.description}
+                  onChange={(e) =>
+                    updateEdit("description", e.target.value)
+                  }
+                />
+              </div>
 
-        <div className="form-row">
-          <div>
-            <label>Price (₹)</label>
-            <input
-              type="number"
-              value={editingMenu.price}
-              onChange={(e) =>
-                updateEdit("price", e.target.value)
-              }
-            />
+              <div className="form-row">
+                <div>
+                  <label>Price (₹)</label>
+                  <input
+                    type="number"
+                    value={editingMenu.price}
+                    onChange={(e) =>
+                      updateEdit("price", e.target.value)
+                    }
+                  />
+                </div>
+
+                <div>
+                  <label>Food Type</label>
+                  <select
+                    value={editingMenu.food_type}
+                    onChange={(e) =>
+                      updateEdit("food_type", e.target.value)
+                    }
+                  >
+                    <option>Veg</option>
+                    <option>Non-Veg</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="form-row">
+                <div>
+                  <label>Meal Type</label>
+                  <select
+                    value={editingMenu.meal_type}
+                    onChange={(e) =>
+                      updateEdit("meal_type", e.target.value)
+                    }
+                  >
+                    <option>Breakfast</option>
+                    <option>Lunch</option>
+                    <option>Dinner</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label>Cuisine</label>
+                  <select
+                    value={editingMenu.cuisine}
+                    onChange={(e) =>
+                      updateEdit("cuisine", e.target.value)
+                    }
+                  >
+                    <option>Indian</option>
+                    <option>South Indian</option>
+                    <option>Punjabi</option>
+                    <option>Maharashtrian</option>
+                    <option>Other</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label>Category</label>
+                <input
+                  value={editingMenu.category}
+                  onChange={(e) =>
+                    updateEdit("category", e.target.value)
+                  }
+                />
+              </div>
+
+              <label className="available-check">
+                <input
+                  type="checkbox"
+                  checked={editingMenu.is_available === 1}
+                  onChange={(e) =>
+                    updateEdit(
+                      "is_available",
+                      e.target.checked ? 1 : 0
+                    )
+                  }
+                />
+                Available
+              </label>
+
+              <div className="edit-actions">
+                <button
+                  className="btn-cancel"
+                  onClick={() => setEditingMenu(null)}
+                >
+                  Cancel
+                </button>
+
+                <button
+                  className="btn-save"
+                  onClick={saveEditedMenu}
+                  disabled={saving}
+                >
+                  {saving ? "Saving..." : "Save Changes"}
+                </button>
+              </div>
+            </div>
+
           </div>
-
-          <div>
-            <label>Food Type</label>
-            <select
-              value={editingMenu.food_type}
-              onChange={(e) =>
-                updateEdit("food_type", e.target.value)
-              }
-            >
-              <option>Veg</option>
-              <option>Non-Veg</option>
-            </select>
-          </div>
         </div>
-
-        <div className="form-row">
-          <div>
-            <label>Meal Type</label>
-            <select
-              value={editingMenu.meal_type}
-              onChange={(e) =>
-                updateEdit("meal_type", e.target.value)
-              }
-            >
-              <option>Breakfast</option>
-              <option>Lunch</option>
-              <option>Dinner</option>
-            </select>
-          </div>
-
-          <div>
-            <label>Cuisine</label>
-            <select
-              value={editingMenu.cuisine}
-              onChange={(e) =>
-                updateEdit("cuisine", e.target.value)
-              }
-            >
-              <option>Indian</option>
-              <option>South Indian</option>
-              <option>Punjabi</option>
-              <option>Maharashtrian</option>
-              <option>Other</option>
-            </select>
-          </div>
-        </div>
-
-        <div className="form-group">
-          <label>Category</label>
-          <input
-            value={editingMenu.category}
-            onChange={(e) =>
-              updateEdit("category", e.target.value)
-            }
-          />
-        </div>
-
-        <label className="available-check">
-          <input
-            type="checkbox"
-            checked={editingMenu.is_available === 1}
-            onChange={(e) =>
-              updateEdit(
-                "is_available",
-                e.target.checked ? 1 : 0
-              )
-            }
-          />
-          Available
-        </label>
-
-        <div className="edit-actions">
-          <button
-            className="btn-cancel"
-            onClick={() => setEditingMenu(null)}
-          >
-            Cancel
-          </button>
-
-          <button
-            className="btn-save"
-            onClick={saveEditedMenu}
-          >
-            Save Changes
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-)}
-
-
+      )}
     </div>
   );
 };

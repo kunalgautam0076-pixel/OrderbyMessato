@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import {  useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import API from "../services/api";
 import jsPDF from "jspdf";
@@ -19,7 +19,7 @@ import {
 const fileUrl = (path) => {
   if (!path) return null;
   if (path.startsWith("http")) return path;
-  return `http://localhost:5000/${path}`;
+  return `https://messatoweb-beryl.vercel.app/${path}`;
 };
 
 
@@ -32,28 +32,28 @@ export default function VendorProfile() {
   const [showReject, setShowReject] = useState(false);
   const [previewDoc, setPreviewDoc] = useState(null);
   const [zoom, setZoom] = useState(1);
-  const [documents, setDocuments] = useState([]);
+  // const [ setDocuments] = useState([]);
 
 
 
-  const fetchDocuments = async () => {
-  try {
-    const res = await API.get(`/admin/vendors/${id}/documents`);
-    setDocuments(res.data);
-  } catch (err) {
-    console.error(err);
-  }
-};
+//   const fetchDocuments = async () => {
+//   try {
+//     const res = await API.get(`/admin/vendors/${id}/documents`);
+//     setDocuments(res.data);
+//   } catch (err) {
+//     console.error(err);
+//   }
+// };
 
 
 
   // ✅ NEW STATE FOR STATS
   const [stats, setStats] = useState(null);
 
-  useEffect(() => {
-    fetchVendor();
-    fetchStats(); // ✅ added
-  }, []);
+  // useEffect(() => {
+  //   fetchVendor();
+  //   fetchStats(); // ✅ added
+  // }, []);
 
   const fetchVendor = async () => {
     try {

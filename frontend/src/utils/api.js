@@ -1,26 +1,25 @@
 import axios from "axios";
 
 const API = axios.create({
-  baseURL: "http://localhost:5000/api",
+  baseURL: "https://messatoweb-beryl.vercel.app/api",
   withCredentials: true,
 });
 
 // 🔐 Attach token automatically
 API.interceptors.request.use(
   (config) => {
-    const adminToken = localStorage.getItem("adminToken");
-    const token = localStorage.getItem("token");
+    const adminToken = sessionStorage.getItem("adminToken"); // ✅ FIXED
+    const userToken = localStorage.getItem("token");
 
-    // Ensure headers object exists
     config.headers = config.headers || {};
 
     // Priority: Admin → User/Vendor
     if (adminToken) {
       config.headers.Authorization = `Bearer ${adminToken}`;
-    } else if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
+    } else if (userToken) {
+      config.headers.Authorization = `Bearer ${userToken}`;
     } else {
-      delete config.headers.Authorization; // clean if no token
+      delete config.headers.Authorization;
     }
 
     return config;
