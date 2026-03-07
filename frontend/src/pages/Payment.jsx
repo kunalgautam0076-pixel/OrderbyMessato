@@ -191,12 +191,28 @@ console.log("USER LOCATION:", userLocation);
 
   /* ================= COD ================= */
 
-  const handleCOD = async () => {
-    const id = await createOrder();
-    if (!id) return;
+const handleCOD = async () => {
+  const id = await createOrder();
+  if (!id) return;
 
-    onPaymentSuccess(id);
-  };
+  try {
+    // 🔹 force status update to Preparing
+    await fetch(`${API}/api/orders/status/${id}`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        order_status: "preparing",
+      }),
+    });
+  } catch (err) {
+    console.error("Status update failed:", err);
+  }
+
+  onPaymentSuccess(id);
+};
 
   /* ================= BACK BUTTON PROTECTION ================= */
 

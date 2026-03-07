@@ -78,7 +78,7 @@ const CartPage = () => {
         }
       );
       
-console.log("BILL DATA =", data);
+// console.log("BILL DATA =", data);
 
       if (data) setBill(data);
     };
@@ -124,7 +124,7 @@ console.log("BILL DATA =", data);
           <div className="section-card address-card">
             <div className="address-top">
               <h3>Deliver to</h3>
-              <button onClick={() => navigate("/select-location")}>
+              <button onClick={() => navigate("/")}>
                 Change
               </button>
             </div>

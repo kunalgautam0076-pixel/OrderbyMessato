@@ -133,6 +133,216 @@ router.get("/my-orders", verifyToken, async (req, res) => {
 /* =========================
    PLACE ORDER
 ========================= */
+// router.post("/place", verifyToken, async (req, res) => {
+//   const connection = await db.getConnection();
+
+//   try {
+//     await connection.beginTransaction();
+
+//     const userId = req.auth.id;
+
+//     if (!userId) {
+//       return res.status(401).json({ message: "Unauthorized user" });
+//     }
+
+//  let {
+//   cart,
+//   total_amount,
+//   meal_time,
+//   address,
+//   order_date,
+//   payment_method,
+//   order_type,
+//   totalAmount,
+//   latitude,      // ✅ ADD THIS
+//   longitude      // ✅ ADD THIS
+// } = req.body;
+
+// // 🔥 SAFETY FIX
+// latitude = latitude ?? null;
+// longitude = longitude ?? null;
+//     /* ================= FALLBACKS ================= */
+
+//     total_amount = Number(total_amount ?? totalAmount ?? 0);
+//     payment_method = payment_method ?? "COD";
+//     order_type = order_type ?? "One-Time";
+
+//     if (payment_method === "ONLINE") {
+//       payment_method = "RAZORPAY";
+//     }
+
+//     const allowedOrderTypes = ["One-Time", "Subscription"];
+//     if (!allowedOrderTypes.includes(order_type)) {
+//       order_type = "One-Time";
+//     }
+
+//     /* ================= VALIDATION ================= */
+
+//     if (!Array.isArray(cart) || cart.length === 0) {
+//       return res.status(400).json({ message: "Cart is empty" });
+//     }
+
+//     const vendor_id = cart[0].vendor_id;
+
+//     if (!vendor_id) {
+//       return res.status(400).json({ message: "Vendor not found" });
+//     }
+
+//     /* ================= ADDRESS ================= */
+
+//     if (!address) {
+//       const [[user]] = await connection.query(
+//         "SELECT location FROM users WHERE id = ?",
+//         [userId]
+//       );
+
+//       // 🔥 If lat/lng missing → try USER_LOCATION from frontend
+// if (latitude == null || longitude == null) {
+//   console.log("LAT LNG MISSING:", latitude, longitude);
+//   return res.status(400).json({
+//     message: "User location coordinates missing"
+//   });
+// }
+
+//       if (!user?.location) {
+//         return res.status(400).json({
+//           message: "User address not found"
+//         });
+//       }
+
+//       address = user.location;
+//     }
+
+//     /* ================= MEAL TIME ================= */
+
+//     if (!meal_time) {
+//       return res.status(400).json({ message: "Meal time missing" });
+//     }
+
+//     /* ================= TIME CHECK ================= */
+
+// if (!isMealAllowed(meal_time)) {
+//   await connection.rollback();   // 🔥 VERY IMPORTANT
+//   connection.release();          // 🔥 VERY IMPORTANT
+
+//   return res.status(400).json({
+//     message: "This meal is out of stock for current time"
+//   });
+// }
+
+//     /* ================= ORDER DATE ================= */
+
+//     if (!order_date) {
+//       order_date = new Date().toISOString().slice(0, 10);
+//     }
+
+//     /* =====================================================
+//        🧾 BILL CALCULATION (THIS WAS MISSING ❗)
+//     ===================================================== */
+
+//     const [configRows] = await connection.query(`SELECT * FROM app_config`);
+
+//     const config = {};
+//     configRows.forEach(c => config[c.key] = Number(c.value));
+
+//     let itemTotal = 0;
+
+//     cart.forEach(item => {
+//       itemTotal += Number(item.price) * Number(item.quantity);
+//     });
+
+//     const deliveryCharge = config.delivery_charge || 0;
+//     const handlingCharge = config.handling_charge || 0;
+//     const gst = (itemTotal * (config.gst_percent || 0)) / 100;
+
+//     total_amount = itemTotal + deliveryCharge + handlingCharge + gst;
+
+// let payment_status = "Pending"; 
+// let order_status = "Pending";
+
+// // if (payment_method === "COD") { order_status = "Preparing"; }
+
+    
+
+//     /* ================= INSERT ORDER ================= */
+
+//     const [orderResult] = await connection.query(
+//   `INSERT INTO orders (
+//     user_id,
+//     vendor_id,
+//     total_amount,
+//     item_total,
+//     delivery_charge,
+//     handling_charge,
+//     gst_amount,
+//     meal_time,
+//     address,
+//     latitude,
+//     longitude,
+//     order_date,
+//     payment_status,
+//     payment_method,
+//     order_type,
+//     status
+//   )
+//   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+//   [
+//     userId,
+//     vendor_id,
+//     total_amount,
+//     itemTotal,
+//     deliveryCharge,
+//     handlingCharge,
+//     gst,
+//     meal_time,
+//     address,
+//     latitude,
+//     longitude,
+//     order_date,
+//     payment_status,
+//     payment_method,
+//     order_type,
+//     order_status
+//   ]
+// );
+
+//     const orderId = orderResult.insertId;
+
+//     /* ================= ORDER ITEMS ================= */
+
+//     const orderItems = cart.map(item => [
+//       orderId,
+//       item.id,
+//       item.quantity,
+//       item.price
+//     ]);
+
+//     await connection.query(
+//       `INSERT INTO order_items (order_id, menu_id, quantity, price)
+//        VALUES ?`,
+//       [orderItems]
+//     );
+
+//     await connection.commit();
+
+//     res.status(201).json({
+//       success: true,
+//       message: "Order placed successfully",
+//       order_id: orderId
+//     });
+
+//   } catch (err) {
+//     await connection.rollback();
+//     console.error("Place order error:", err);
+
+//     res.status(500).json({
+//       message: "Unable to place order",
+//       error: err.message
+//     });
+//   } finally {
+//     connection.release();
+//   }
+// });
 router.post("/place", verifyToken, async (req, res) => {
   const connection = await db.getConnection();
 
@@ -145,22 +355,22 @@ router.post("/place", verifyToken, async (req, res) => {
       return res.status(401).json({ message: "Unauthorized user" });
     }
 
- let {
-  cart,
-  total_amount,
-  meal_time,
-  address,
-  order_date,
-  payment_method,
-  order_type,
-  totalAmount,
-  latitude,      // ✅ ADD THIS
-  longitude      // ✅ ADD THIS
-} = req.body;
+    let {
+      cart,
+      total_amount,
+      meal_time,
+      address,
+      order_date,
+      payment_method,
+      order_type,
+      totalAmount,
+      latitude,
+      longitude
+    } = req.body;
 
-// 🔥 SAFETY FIX
-latitude = latitude ?? null;
-longitude = longitude ?? null;
+    latitude = latitude ?? null;
+    longitude = longitude ?? null;
+
     /* ================= FALLBACKS ================= */
 
     total_amount = Number(total_amount ?? totalAmount ?? 0);
@@ -168,7 +378,7 @@ longitude = longitude ?? null;
     order_type = order_type ?? "One-Time";
 
     if (payment_method === "ONLINE") {
-      payment_method = "RAZORPAY";
+      payment_method = "Razorpay";
     }
 
     const allowedOrderTypes = ["One-Time", "Subscription"];
@@ -196,13 +406,11 @@ longitude = longitude ?? null;
         [userId]
       );
 
-      // 🔥 If lat/lng missing → try USER_LOCATION from frontend
-if (latitude == null || longitude == null) {
-  console.log("LAT LNG MISSING:", latitude, longitude);
-  return res.status(400).json({
-    message: "User location coordinates missing"
-  });
-}
+      if (latitude == null || longitude == null) {
+        return res.status(400).json({
+          message: "User location coordinates missing"
+        });
+      }
 
       if (!user?.location) {
         return res.status(400).json({
@@ -219,20 +427,16 @@ if (latitude == null || longitude == null) {
       return res.status(400).json({ message: "Meal time missing" });
     }
 
-
-
-    // nbvbvhbvvghv
-
     /* ================= TIME CHECK ================= */
 
-if (!isMealAllowed(meal_time)) {
-  await connection.rollback();   // 🔥 VERY IMPORTANT
-  connection.release();          // 🔥 VERY IMPORTANT
+    if (!isMealAllowed(meal_time)) {
+      await connection.rollback();
+      connection.release();
 
-  return res.status(400).json({
-    message: "This meal is out of stock for current time"
-  });
-}
+      return res.status(400).json({
+        message: "This meal is out of stock for current time"
+      });
+    }
 
     /* ================= ORDER DATE ================= */
 
@@ -240,81 +444,75 @@ if (!isMealAllowed(meal_time)) {
       order_date = new Date().toISOString().slice(0, 10);
     }
 
-    /* =====================================================
-       🧾 BILL CALCULATION (THIS WAS MISSING ❗)
-    ===================================================== */
+    /* ================= BILL CALCULATION ================= */
 
     const [configRows] = await connection.query(`SELECT * FROM app_config`);
 
     const config = {};
-    configRows.forEach(c => config[c.key] = Number(c.value));
+    configRows.forEach(c => {
+      config[c.key] = Number(c.value) || 0;
+    });
 
     let itemTotal = 0;
 
     cart.forEach(item => {
-      itemTotal += Number(item.price) * Number(item.quantity);
+      itemTotal += Number(item.price || 0) * Number(item.quantity || 0);
     });
 
-    const deliveryCharge = config.delivery_charge || 0;
-    const handlingCharge = config.handling_charge || 0;
-    const gst = (itemTotal * (config.gst_percent || 0)) / 100;
+    const deliveryCharge = Number(config.delivery_charge || 0);
+    const handlingCharge = Number(config.handling_charge || 0);
+    const gstPercent = Number(config.gst_percent || 0);
+
+    const gst = (itemTotal * gstPercent) / 100;
 
     total_amount = itemTotal + deliveryCharge + handlingCharge + gst;
 
     /* ================= STATUS LOGIC ================= */
 
-   /* ================= STATUS LOGIC ================= */
-
-/* ================= STATUS LOGIC ================= */
-
-let payment_status = "Pending"; 
-let order_status = "Pending";
-
-// if (payment_method === "COD") { order_status = "Preparing"; }
-
-    
+    let payment_status = "Pending";
+    let order_status = "Preparing";   // FIXED FOR COD
 
     /* ================= INSERT ORDER ================= */
 
     const [orderResult] = await connection.query(
-  `INSERT INTO orders (
-    user_id,
-    vendor_id,
-    total_amount,
-    item_total,
-    delivery_charge,
-    handling_charge,
-    gst_amount,
-    meal_time,
-    address,
-    latitude,
-    longitude,
-    order_date,
-    payment_status,
-    payment_method,
-    order_type,
-    status
-  )
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  [
-    userId,
-    vendor_id,
-    total_amount,
-    itemTotal,
-    deliveryCharge,
-    handlingCharge,
-    gst,
-    meal_time,
-    address,
-    latitude,
-    longitude,
-    order_date,
-    payment_status,
-    payment_method,
-    order_type,
-    order_status
-  ]
-);
+      `INSERT INTO orders (
+        user_id,
+        vendor_id,
+        total_amount,
+        item_total,
+        delivery_charge,
+        handling_charge,
+        gst_amount,
+        meal_time,
+        address,
+        latitude,
+        longitude,
+        order_date,
+        payment_status,
+        payment_method,
+        order_type,
+        status
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        userId,
+        vendor_id,
+        total_amount,
+        itemTotal,
+        deliveryCharge,
+        handlingCharge,
+        gst,
+        meal_time,
+        address,
+        latitude,
+        longitude,
+        order_date,
+        payment_status,
+        payment_method,
+        order_type,
+        order_status
+      ]
+    );
 
     const orderId = orderResult.insertId;
 
@@ -353,7 +551,6 @@ let order_status = "Pending";
     connection.release();
   }
 });
-
 
 /* =========================
    PAYMENT SUCCESS
@@ -567,37 +764,56 @@ router.post("/bill-preview", verifyToken, async (req, res) => {
   try {
     const { cart } = req.body;
 
-    if (!cart?.length) {
+    if (!Array.isArray(cart) || cart.length === 0) {
       return res.status(400).json({ message: "Cart empty" });
     }
 
     /* GET MENU DATA */
-    const ids = cart.map(i =>  i.id);
+    const ids = cart.map(i => Number(i.id)).filter(Boolean);
+
+    if (ids.length === 0) {
+      return res.status(400).json({ message: "Invalid cart items" });
+    }
 
     const [items] = await db.query(
       `SELECT id, price, name FROM menu WHERE id IN (?)`,
       [ids]
     );
 
-    /* CONFIG */
-    const [configRows] = await db.query(
-      `SELECT * FROM app_config`
-    );
+    if (!items.length) {
+      return res.status(404).json({ message: "Menu items not found" });
+    }
 
-    const config = {};
-    configRows.forEach(c => config[c.key] = Number(c.value));
+    /* CONFIG */
+    const [configRows] = await db.query(`SELECT * FROM app_config`);
+
+    const config = {
+      delivery_charge: 0,
+      handling_charge: 0,
+      gst_percent: 0,
+    };
+
+    configRows.forEach(c => {
+      config[c.key] = Number(c.value) || 0;
+    });
 
     let itemTotal = 0;
 
     const detailedItems = items.map(dbItem => {
-      const cartItem = cart.find(c => c.id === dbItem.id);
-      const total = dbItem.price * cartItem.quantity;
+      const cartItem = cart.find(c => Number(c.id) === Number(dbItem.id));
+
+      const quantity = Number(cartItem?.quantity || 1);
+      const price = Number(dbItem.price || 0);
+
+      const total = price * quantity;
 
       itemTotal += total;
 
       return {
-        ...dbItem,
-        quantity: cartItem.quantity,
+        id: dbItem.id,
+        name: dbItem.name,
+        price,
+        quantity,
         total
       };
     });
@@ -606,20 +822,21 @@ router.post("/bill-preview", verifyToken, async (req, res) => {
 
     const grandTotal =
       itemTotal +
-      config.delivery_charge +
-      config.handling_charge +
+      Number(config.delivery_charge) +
+      Number(config.handling_charge) +
       gst;
 
     res.json({
       items: detailedItems,
       itemTotal,
-      deliveryCharge: config.delivery_charge,
-      handlingCharge: config.handling_charge,
+      deliveryCharge: Number(config.delivery_charge),
+      handlingCharge: Number(config.handling_charge),
       gst,
       grandTotal
     });
 
   } catch (err) {
+    console.error("Bill preview error:", err);
     res.status(500).json({ message: "Bill preview failed" });
   }
 });

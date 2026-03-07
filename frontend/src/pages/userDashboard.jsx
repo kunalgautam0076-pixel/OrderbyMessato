@@ -15,49 +15,48 @@ import "./userDashboard.css";
 const MEAL_TABS = ["breakfast", "lunch", "dinner"];
 
 const UserDashboard = () => {
-  const [activeTab, setActiveTab] = useState("breakfast");
-  const [vendors, setVendors] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab]   = useState("breakfast");
+  const [vendors, setVendors]       = useState([]);
+  const [loading, setLoading]       = useState(true);
+  const [noLocation, setNoLocation] = useState(false);
 
   const navigate = useNavigate();
 
   const breakfastRef = useRef(null);
-  const lunchRef = useRef(null);
-  const dinnerRef = useRef(null);
+  const lunchRef     = useRef(null);
+  const dinnerRef    = useRef(null);
 
-  /* ================= ADD BODY CLASS ================= */
+  /* ── Add body class ── */
   useEffect(() => {
     document.body.classList.add("user-dashboard-body");
-
-    return () => {
-      document.body.classList.remove("user-dashboard-body");
-    };
+    return () => document.body.classList.remove("user-dashboard-body");
   }, []);
 
-  /* ================= AUTH CHECK ================= */
+  /* ── Auth guard ── */
   useEffect(() => {
     const token = localStorage.getItem("token");
     if (!token) navigate("/", { replace: true });
   }, [navigate]);
 
-  /* ================= FETCH NEARBY VENDORS ================= */
+  /* ── Fetch nearby vendors ── */
   useEffect(() => {
     const storedLocation = localStorage.getItem("USER_LOCATION");
     const location = storedLocation ? JSON.parse(storedLocation) : null;
 
     if (!location?.lat || !location?.lng) {
-      navigate("/select-location", { replace: true });
+      setNoLocation(true);
+      setLoading(false);
       return;
     }
+
+    setNoLocation(false);
 
     const fetchVendors = async () => {
       try {
         const res = await fetch(
           `https://messatoweb-beryl.vercel.app/api/map/nearby?lat=${location.lat}&lng=${location.lng}&radius=1`
         );
-
         if (!res.ok) throw new Error(`HTTP error ${res.status}`);
-
         const data = await res.json();
         setVendors(data.services || []);
       } catch (err) {
@@ -70,46 +69,59 @@ const UserDashboard = () => {
     fetchVendors();
   }, [navigate]);
 
-  /* ================= SCROLL WITH NAVBAR OFFSET ================= */
+  /* ── Re-fetch when user sets location ── */
   useEffect(() => {
-    const refMap = {
-      breakfast: breakfastRef,
-      lunch: lunchRef,
-      dinner: dinnerRef,
+    const onLocationChange = () => {
+      setLoading(true);
+      const storedLocation = localStorage.getItem("USER_LOCATION");
+      const location = storedLocation ? JSON.parse(storedLocation) : null;
+      if (!location?.lat || !location?.lng) { setLoading(false); return; }
+      setNoLocation(false);
+
+      fetch(
+        `https://messatoweb-beryl.vercel.app/api/map/nearby?lat=${location.lat}&lng=${location.lng}&radius=1`
+      )
+        .then(r => r.json())
+        .then(data => setVendors(data.services || []))
+        .catch(() => {})
+        .finally(() => setLoading(false));
     };
 
+    window.addEventListener("locationChanged", onLocationChange);
+    return () => window.removeEventListener("locationChanged", onLocationChange);
+  }, []);
+
+  /* ── Scroll to section on tab change ── */
+  useEffect(() => {
+    const refMap = { breakfast: breakfastRef, lunch: lunchRef, dinner: dinnerRef };
     if (!MEAL_TABS.includes(activeTab)) return;
-
     const element = refMap[activeTab]?.current;
-    const navbar = document.querySelector(".navbar");
-    const navbarHeight = navbar?.offsetHeight || 93;
-
+    const navbar  = document.querySelector(".navbar");
+    const tabBar  = document.querySelector(".meal-tab");
+    const offset  = (navbar?.offsetHeight || 68) + (tabBar?.offsetHeight || 56) + 12;
     if (element) {
       requestAnimationFrame(() => {
-        window.scrollTo({
-          top: element.offsetTop - navbarHeight - 10,
-          behavior: "smooth",
-        });
+        window.scrollTo({ top: element.offsetTop - offset, behavior: "smooth" });
       });
     }
   }, [activeTab]);
 
-  /* ================= FILTER VENDORS ================= */
-  const breakfastVendors = vendors.filter(
-    (v) => v.meal_type?.toLowerCase() === "breakfast"
-  );
+  /* ── Filter vendors by meal ── */
+  const breakfastVendors = vendors.filter(v => v.meal_type?.toLowerCase() === "breakfast");
+  const lunchVendors     = vendors.filter(v => v.meal_type?.toLowerCase() === "lunch");
+  const dinnerVendors    = vendors.filter(v => v.meal_type?.toLowerCase() === "dinner");
 
-  const lunchVendors = vendors.filter(
-    (v) => v.meal_type?.toLowerCase() === "lunch"
-  );
-
-  const dinnerVendors = vendors.filter(
-    (v) => v.meal_type?.toLowerCase() === "dinner"
-  );
-
-  /* ================= LOADING ================= */
+  /* ── Loading state ── */
   if (loading) {
-    return <p style={{ textAlign: "center" }}>Loading nearby vendors…</p>;
+    return (
+      <>
+        <Navbar />
+        <div className="dashboard-loading">
+          <div className="dashboard-loading-spinner" />
+          <p>Finding tiffins near you…</p>
+        </div>
+      </>
+    );
   }
 
   return (
@@ -119,7 +131,22 @@ const UserDashboard = () => {
 
       <MealTab activeTab={activeTab} setActiveTab={setActiveTab} />
 
-      {MEAL_TABS.includes(activeTab) &&<div className="container"><InspirationCarousel /></div>}
+      {MEAL_TABS.includes(activeTab) && (
+        <div className="container">
+          {/* Location not set banner */}
+          {noLocation && (
+            <div className="ud-location-banner">
+              <span className="ud-location-banner-icon">📍</span>
+              <p>Set your delivery location to see tiffin services near you.</p>
+              <button onClick={() => window.dispatchEvent(new CustomEvent("openLocationModal"))}>
+                Set Location
+              </button>
+            </div>
+          )}
+
+          <InspirationCarousel />
+        </div>
+      )}
 
       <div className="container userdashboard-content">
         {activeTab === "breakfast" && (
