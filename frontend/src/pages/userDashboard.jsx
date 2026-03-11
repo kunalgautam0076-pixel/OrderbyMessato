@@ -124,59 +124,76 @@ const UserDashboard = () => {
     );
   }
 
-  return (
-    <>
-      <Navbar />
-      <GlobalCartPopup />
+ return (
+  <>
+    <Navbar />
 
-      <MealTab activeTab={activeTab} setActiveTab={setActiveTab} />
+    {/* Meal category tabs */}
+    <MealTab activeTab={activeTab} setActiveTab={setActiveTab} />
 
-      {MEAL_TABS.includes(activeTab) && (
-        <div className="container">
-          {/* Location not set banner */}
-          {noLocation && (
-            <div className="ud-location-banner">
-              <span className="ud-location-banner-icon">📍</span>
-              <p>Set your delivery location to see tiffin services near you.</p>
-              <button onClick={() => window.dispatchEvent(new CustomEvent("openLocationModal"))}>
-                Set Location
-              </button>
-            </div>
-          )}
+    {/* Hero / inspiration */}
+    {MEAL_TABS.includes(activeTab) && (
+      <div className="container dashboard-hero">
 
-          <InspirationCarousel />
-        </div>
+        {noLocation && (
+          <div className="ud-location-banner">
+            <span>📍</span>
+            <p>Set your delivery location to see tiffin services near you</p>
+            <button
+              onClick={() =>
+                window.dispatchEvent(new CustomEvent("openLocationModal"))
+              }
+            >
+              Set Location
+            </button>
+          </div>
+        )}
+
+        <InspirationCarousel />
+      </div>
+    )}
+
+    {/* Vendor sections */}
+    <div className="container dashboard-content">
+
+      {activeTab === "breakfast" && (
+        <section ref={breakfastRef}>
+          <h2 className="dashboard-section-title">
+            Breakfast near you
+          </h2>
+
+          <BreakfastTab vendors={breakfastVendors} />
+        </section>
       )}
 
-      <div className="container userdashboard-content">
-        {activeTab === "breakfast" && (
-          <section ref={breakfastRef}>
-            <div className="user-fade-in">
-              <BreakfastTab vendors={breakfastVendors} />
-            </div>
-          </section>
-        )}
+      {activeTab === "lunch" && (
+        <section ref={lunchRef}>
+          <h2 className="dashboard-section-title">
+            Lunch near you
+          </h2>
 
-        {activeTab === "lunch" && (
-          <section ref={lunchRef}>
-            <div className="user-fade-in">
-              <LunchTab vendors={lunchVendors} />
-            </div>
-          </section>
-        )}
+          <LunchTab vendors={lunchVendors} />
+        </section>
+      )}
 
-        {activeTab === "dinner" && (
-          <section ref={dinnerRef}>
-            <div className="user-fade-in">
-              <DinnerTab vendors={dinnerVendors} />
-            </div>
-          </section>
-        )}
-      </div>
+      {activeTab === "dinner" && (
+        <section ref={dinnerRef}>
+          <h2 className="dashboard-section-title">
+            Dinner near you
+          </h2>
 
-      <Footer />
-    </>
-  );
+          <DinnerTab vendors={dinnerVendors} />
+        </section>
+      )}
+
+    </div>
+
+    {/* Floating Cart Bar (Swiggy style) */}
+    <GlobalCartPopup />
+
+    <Footer />
+  </>
+);
 };
 
 export default UserDashboard;

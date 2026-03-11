@@ -1,19 +1,26 @@
-
-
 const jwt = require("jsonwebtoken");
 
 const verifyToken = (req, res, next) => {
   try {
-    const authHeader = req.headers.authorization;
 
-    if (!authHeader)
+    /* get header safely */
+    const authHeader = req.headers.authorization || req.headers.Authorization;
+
+    if (!authHeader) {
       return res.status(401).json({ message: "No token provided" });
+    }
 
-    if (!authHeader.startsWith("Bearer "))
+    if (!authHeader.startsWith("Bearer ")) {
       return res.status(401).json({ message: "Invalid token format" });
+    }
 
     const token = authHeader.split(" ")[1];
 
+    if (!token || token === "null" || token === "undefined") {
+      return res.status(401).json({ message: "Invalid token" });
+    }
+
+    /* verify JWT */
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
     /* ✅ UNIVERSAL OBJECT (new system) */
@@ -22,21 +29,28 @@ const verifyToken = (req, res, next) => {
       role: decoded.role,
     };
 
-    /* ✅ OLD SYSTEM SUPPORT (so req.user.id works everywhere) */
+    /* ✅ OLD SYSTEM SUPPORT */
     req.user = {
       id: decoded.id,
       role: decoded.role,
     };
 
-    /* ✅ vendor compatibility (your existing code uses this) */
+    /* ✅ vendor compatibility */
     req.vendor = {
       id: decoded.id,
       role: decoded.role,
     };
 
     next();
+
   } catch (err) {
+
     console.error("JWT ERROR 👉", err.message);
+
+    if (err.name === "TokenExpiredError") {
+      return res.status(401).json({ message: "Token expired" });
+    }
+
     return res.status(401).json({ message: "Invalid or expired token" });
   }
 };
