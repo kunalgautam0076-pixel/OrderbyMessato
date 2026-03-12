@@ -5,7 +5,7 @@ import {
   FiMap, FiCreditCard, FiUser, FiLogOut,
   FiDollarSign, FiMenu, FiX, FiChevronRight,
 } from "react-icons/fi";
-import "./vendorDashboard.css";
+import "./VendorDashboard.css";
 
 const NAV = [
   { group: "MENU", items: [
