@@ -1,64 +1,106 @@
 import { useCart } from "../components/useCart";
 import { useLocation, useNavigate } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import "./Globalcartpopup.css";
 
 const Globalcartpopup = () => {
-  const { cart, setCartOpen } = useCart();
+  const { cart } = useCart();
   const location = useLocation();
   const navigate = useNavigate();
 
-  const [visible, setVisible] = useState(true);
-
   const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
-
   const totalPrice = cart.reduce(
     (sum, item) => sum + item.quantity * item.price,
     0
   );
 
-  /* ✅ HIDE ON CART + PAYMENT PAGES */
-  const hideOnRoutes = ["/cart", "/payment"];
+  const prevCountRef = useRef(totalItems);
+  const [bump, setBump] = useState(false);
 
-  const shouldHide =
-    totalItems === 0 ||
-    hideOnRoutes.some((route) =>
-      location.pathname.startsWith(route)
-    ) ||
-    !visible;
+  /* ROUTE AUTO HIDE */
+  const hideOnRoutes = [
+    "/cart",
+    "/checkout",
+    "/payment",
+    "/order-success",
+    "/landing",
+  ];
 
-  /* ✅ AUTO HIDE AFTER 5 SECONDS */
+  const isHiddenRoute = hideOnRoutes.some((route) =>
+    location.pathname.startsWith(route)
+  );
+
+  /* BUMP ANIMATION */
   useEffect(() => {
-    if (totalItems > 0) {
-      setVisible(true);
+    if (totalItems > prevCountRef.current) {
 
-      const timer = setTimeout(() => {
-        setVisible(false);
-      }, 5000);
+      requestAnimationFrame(() => {
+        setBump(true);
+      });
 
-      return () => clearTimeout(timer);
+      const t = setTimeout(() => {
+        setBump(false);
+      }, 500);
+
+      prevCountRef.current = totalItems;
+
+      return () => clearTimeout(t);
     }
+
+    prevCountRef.current = totalItems;
+
   }, [totalItems]);
 
-  if (shouldHide) return null;
+  /* HIDE IF EMPTY OR ROUTE */
+  if (totalItems === 0 || isHiddenRoute) return null;
 
   return (
     <div
-      className="global-cart-popup"
-      onClick={() => {
-        setCartOpen(true);
-        navigate("/cart");
-      }}
+      className={[
+        "gcp-bar",
+        "gcp-bar--in",
+        bump ? "gcp-bar--bump" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      aria-live="polite"
+      aria-label={`Cart: ${totalItems} items, ₹${totalPrice}`}
     >
-      <div className="cart-popup-left">
-        <h4>
-          {totalItems} item{totalItems > 1 && "s"} added
-        </h4>
-        <p>₹{totalPrice}</p>
+      {/* LEFT */}
+      <div className="gcp-left">
+        <span className="gcp-badge">{totalItems}</span>
+
+        <div className="gcp-text">
+          <span className="gcp-label">
+            {totalItems} item{totalItems !== 1 && "s"} in cart
+          </span>
+
+          <span className="gcp-price">
+            ₹{totalPrice.toFixed(2)}
+          </span>
+        </div>
       </div>
 
-      <button className="view-cart-btn">
-        View Cart 🛒
+      {/* RIGHT */}
+      <button
+        className="gcp-btn"
+        onClick={() => navigate("/cart")}
+      >
+        View Cart
+
+        <svg
+          className="gcp-arrow"
+          viewBox="0 0 20 20"
+          fill="none"
+        >
+          <path
+            d="M4 10h12M11 5l5 5-5 5"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
       </button>
     </div>
   );

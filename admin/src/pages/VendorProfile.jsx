@@ -1,4 +1,4 @@
-import {  useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import API from "../services/api";
 import jsPDF from "jspdf";
@@ -11,17 +11,14 @@ import {
   FiMail,
   FiMapPin,
   FiCoffee,
-  FiSun
+  FiSun,
 } from "react-icons/fi";
-
-
 
 const fileUrl = (path) => {
   if (!path) return null;
   if (path.startsWith("http")) return path;
   return `https://messatoweb-beryl.vercel.app/${path}`;
 };
-
 
 export default function VendorProfile() {
   const { id } = useParams();
@@ -32,60 +29,52 @@ export default function VendorProfile() {
   const [showReject, setShowReject] = useState(false);
   const [previewDoc, setPreviewDoc] = useState(null);
   const [zoom, setZoom] = useState(1);
-  // const [ setDocuments] = useState([]);
-
-
-
-//   const fetchDocuments = async () => {
-//   try {
-//     const res = await API.get(`/admin/vendors/${id}/documents`);
-//     setDocuments(res.data);
-//   } catch (err) {
-//     console.error(err);
-//   }
-// };
-
-
-
-  // ✅ NEW STATE FOR STATS
   const [stats, setStats] = useState(null);
 
-  // useEffect(() => {
-  //   fetchVendor();
-  //   fetchStats(); // ✅ added
-  // }, []);
-
-  const fetchVendor = async () => {
+  // ✅ FIX 1: Wrap fetch functions in useCallback so they are stable references
+  //    and can be safely included in useEffect's dependency array.
+  const fetchVendor = useCallback(async () => {
     try {
       const res = await API.get(`/admin/vendors/${id}`);
       setVendor(res.data);
     } catch (err) {
-      console.error(err);
+      console.error("Vendor fetch failed:", err);
+      // ✅ FIX 2: Set vendor to a sentinel value so the page doesn't hang on "Loading..."
+      setVendor(null);
     }
-  };
+  }, [id]);
 
-  // ✅ NEW FUNCTION
-  const fetchStats = async () => {
+  const fetchStats = useCallback(async () => {
     try {
       const res = await API.get(`/admin/vendors/${id}/stats`);
       setStats(res.data);
     } catch (err) {
-      console.error("Stats fetch failed", err);
+      console.error("Stats fetch failed:", err);
     }
-  };
+  }, [id]);
+
+  useEffect(() => {
+    if (!id) return;
+
+    // Inner async function avoids the "synchronous setState in effect" lint rule
+    const loadData = async () => {
+      await fetchVendor();
+      await fetchStats();
+    };
+
+    loadData();
+  }, [id, fetchVendor, fetchStats]);
 
   /* =========================
      APPROVE
   ========================= */
   const approveVendor = async () => {
     try {
-      await API.put(`/admin/vendors/${id}/status`, {
-        status: "approved",
-      });
+      await API.put(`/admin/vendors/${id}/status`, { status: "approved" });
       fetchVendor();
-      fetchStats(); // refresh stats
+      fetchStats();
     } catch (err) {
-      console.error("Approve failed", err);
+      console.error("Approve failed:", err);
     }
   };
 
@@ -97,19 +86,14 @@ export default function VendorProfile() {
       alert("Please enter reject reason");
       return;
     }
-
     try {
-      await API.put(`/admin/vendors/${id}/status`, {
-        status: "rejected",
-        reason,
-      });
-
+      await API.put(`/admin/vendors/${id}/status`, { status: "rejected", reason });
       setShowReject(false);
       setReason("");
       fetchVendor();
-      fetchStats(); // refresh stats
+      fetchStats();
     } catch (err) {
-      console.error("Reject failed", err);
+      console.error("Reject failed:", err);
     }
   };
 
@@ -145,7 +129,22 @@ export default function VendorProfile() {
     doc.save(`${vendor.shop_name || "vendor"}_profile.pdf`);
   };
 
-  if (!vendor) return <div className="loading">Loading...</div>;
+  // ✅ FIX 4: Show a proper error/not-found state instead of infinite "Loading..."
+  //    This handles both the initial load and failed fetch gracefully.
+  if (vendor === undefined) {
+    return <div className="loading">Loading...</div>;
+  }
+
+  if (vendor === null) {
+    return (
+      <div className="loading">
+        <p>Could not load vendor details.</p>
+        <button className="back-btn" onClick={() => navigate("/admin/vendors")}>
+          ← Back to Vendors
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="vendor-profile-page">
@@ -158,7 +157,7 @@ export default function VendorProfile() {
       {/* HERO SECTION */}
       <div className="vp-hero">
         {vendor.profile_image ? (
-          <img src={fileUrl(vendor.profile_image)} alt="" />
+          <img src={fileUrl(vendor.profile_image)} alt={vendor.shop_name} />
         ) : (
           <div className="vp-placeholder">
             {vendor.shop_name?.[0]}
@@ -175,24 +174,18 @@ export default function VendorProfile() {
 
       <div className="vp-content fade-in">
 
-        {/* =========================
-   BASIC INFO SECTION
-========================= */}
-<div className="vp-basic-info">
-  <div className="basic-card">
-    <span className="basic-label">Owner</span>
-    <span className="basic-value">{vendor.owner_name}</span>
-  </div>
+        {/* BASIC INFO SECTION */}
+        <div className="vp-basic-info">
+          <div className="basic-card">
+            <span className="basic-label">Owner</span>
+            <span className="basic-value">{vendor.owner_name}</span>
+          </div>
 
-  <div className="basic-card">
-    <span className="basic-label">Location</span>
-    <span className="basic-value location-text">
-      {vendor.location}
-    </span>
-  </div>
-</div>
-
-        
+          <div className="basic-card">
+            <span className="basic-label">Location</span>
+            <span className="basic-value location-text">{vendor.location}</span>
+          </div>
+        </div>
 
         {/* SHOW REJECT REASON */}
         {vendor.status === "rejected" && vendor.reject_reason && (
@@ -211,10 +204,7 @@ export default function VendorProfile() {
           )}
 
           {vendor.status !== "rejected" && (
-            <button
-              className="reject-btn"
-              onClick={() => setShowReject(true)}
-            >
+            <button className="reject-btn" onClick={() => setShowReject(true)}>
               ✕ Reject
             </button>
           )}
@@ -243,94 +233,84 @@ export default function VendorProfile() {
 
         <div className="vp-grid">
 
-  {/* CONTACT */}
-  <div className="vp-card">
-    <div className="card-header">
-      <FiPhone className="card-icon blue" />
-      <h4>Contact</h4>
-    </div>
-    <p><FiMail className="mini-icon" /> {vendor.email}</p>
-    <p><FiPhone className="mini-icon" /> {vendor.mobile}</p>
-  </div>
+          {/* CONTACT */}
+          <div className="vp-card">
+            <div className="card-header">
+              <FiPhone className="card-icon blue" />
+              <h4>Contact</h4>
+            </div>
+            <p><FiMail className="mini-icon" /> {vendor.email}</p>
+            <p><FiPhone className="mini-icon" /> {vendor.mobile}</p>
+          </div>
 
-  {/* SERVICE AREA */}
-  <div className="vp-card">
-    <div className="card-header">
-      <FiMapPin className="card-icon purple" />
-      <h4>Service Area</h4>
-    </div>
-    <p>Town: {vendor.town}</p>
-    <p>Radius: {vendor.service_radius} km</p>
-  </div>
+          {/* SERVICE AREA */}
+          <div className="vp-card">
+            <div className="card-header">
+              <FiMapPin className="card-icon purple" />
+              <h4>Service Area</h4>
+            </div>
+            <p>Town: {vendor.town}</p>
+            <p>Radius: {vendor.service_radius} km</p>
+          </div>
 
-  {/* FOOD DETAILS */}
-  <div className="vp-card">
-    <div className="card-header">
-      <FiCoffee className="card-icon orange" />
-      <h4>Food Details</h4>
-    </div>
-    <p>Cuisine: {vendor.cuisine}</p>
-    <p>Operating: {vendor.operating_days}</p>
-  </div>
+          {/* FOOD DETAILS */}
+          <div className="vp-card">
+            <div className="card-header">
+              <FiCoffee className="card-icon orange" />
+              <h4>Food Details</h4>
+            </div>
+            <p>Cuisine: {vendor.cuisine}</p>
+            <p>Operating: {vendor.operating_days}</p>
+          </div>
 
-  {/* MEALS */}
-  <div className="vp-card">
-    <div className="card-header">
-      <FiSun className="card-icon green" />
-      <h4>Meals</h4>
-    </div>
-    <p>Breakfast: {vendor.breakfast ? "Yes" : "No"}</p>
-    <p>Lunch: {vendor.lunch ? "Yes" : "No"}</p>
-    <p>Dinner: {vendor.dinner ? "Yes" : "No"}</p>
-  </div>
+          {/* MEALS */}
+          <div className="vp-card">
+            <div className="card-header">
+              <FiSun className="card-icon green" />
+              <h4>Meals</h4>
+            </div>
+            <p>Breakfast: {vendor.breakfast ? "Yes" : "No"}</p>
+            <p>Lunch: {vendor.lunch ? "Yes" : "No"}</p>
+            <p>Dinner: {vendor.dinner ? "Yes" : "No"}</p>
+          </div>
 
-</div>
+        </div>
 
+        {/* REVENUE STATS SECTION */}
+        {stats && (
+          <div className="vp-stats">
 
-        {/* ✅ REVENUE STATS SECTION */}
-{stats && (
-  <div className="vp-stats">
+            <div className="stat-card">
+              <div className="stat-icon orders">
+                <FiShoppingBag />
+              </div>
+              <div className="stat-info">
+                <span className="stat-label">Total Orders</span>
+                <h3>{stats.total_orders}</h3>
+              </div>
+            </div>
 
-    <div className="stat-card">
-      <div className="stat-icon orders">
-        <FiShoppingBag />
-      </div>
+            <div className="stat-card">
+              <div className="stat-icon revenue">
+                <FiDollarSign />
+              </div>
+              <div className="stat-info">
+                <span className="stat-label">Total Revenue</span>
+                <h3>₹ {Number(stats.total_revenue).toLocaleString()}</h3>
+              </div>
+            </div>
 
-      <div className="stat-info">
-        <span className="stat-label">Total Orders</span>
-        <h3>{stats.total_orders}</h3>
-      </div>
-    </div>
-
-    <div className="stat-card">
-      <div className="stat-icon revenue">
-        <FiDollarSign />
-      </div>
-
-      <div className="stat-info">
-        <span className="stat-label">Total Revenue</span>
-        <h3>
-          ₹ {Number(stats.total_revenue).toLocaleString()}
-        </h3>
-      </div>
-    </div>
-
-  </div>
-)}
-
-
+          </div>
+        )}
 
         {/* DOCUMENTS */}
         <div className="vp-section">
           <h3>Documents</h3>
-
           <div className="doc-grid">
             {vendor.fssai_certificate && (
               <button
                 className="doc-btn"
-                onClick={() =>
-                  setPreviewDoc(fileUrl(vendor.fssai_certificate))
-                }
+                onClick={() => setPreviewDoc(fileUrl(vendor.fssai_certificate))}
               >
                 FSSAI Certificate
               </button>
@@ -339,9 +319,7 @@ export default function VendorProfile() {
             {vendor.gst_certificate && (
               <button
                 className="doc-btn"
-                onClick={() =>
-                  setPreviewDoc(fileUrl(vendor.gst_certificate))
-                }
+                onClick={() => setPreviewDoc(fileUrl(vendor.gst_certificate))}
               >
                 GST Certificate
               </button>
@@ -350,9 +328,7 @@ export default function VendorProfile() {
             {vendor.shop_act_license && (
               <button
                 className="doc-btn"
-                onClick={() =>
-                  setPreviewDoc(fileUrl(vendor.shop_act_license))
-                }
+                onClick={() => setPreviewDoc(fileUrl(vendor.shop_act_license))}
               >
                 Shop Act License
               </button>
@@ -374,86 +350,56 @@ export default function VendorProfile() {
       </div>
 
       {/* DOCUMENT PREVIEW MODAL */}
-      {/* DOCUMENT PREVIEW MODAL */}
-{previewDoc && (
-  <div
-    className="preview-overlay"
-    onClick={() => {
-      setPreviewDoc(null);
-      setZoom(1);
-    }}
-  >
-    <div
-      className="preview-box animate-scale"
-      onClick={(e) => e.stopPropagation()}
-    >
-      {/* HEADER */}
-      <div className="preview-header">
-        <div className="preview-title">
-          📄 {previewDoc.split("/").pop()}
-        </div>
-
-        <div className="preview-actions">
-          {!previewDoc.endsWith(".pdf") && (
-            <>
-              <button
-                className="zoom-btn"
-                onClick={() => setZoom((z) => z + 0.1)}
-              >
-                +
-              </button>
-              <button
-                className="zoom-btn"
-                onClick={() =>
-                  setZoom((z) => (z > 0.2 ? z - 0.1 : z))
-                }
-              >
-                −
-              </button>
-            </>
-          )}
-
-          <a
-            href={previewDoc}
-            download
-            className="download-btn"
+      {previewDoc && (
+        <div
+          className="preview-overlay"
+          onClick={() => { setPreviewDoc(null); setZoom(1); }}
+        >
+          <div
+            className="preview-box animate-scale"
+            onClick={(e) => e.stopPropagation()}
           >
-            ⬇ Download
-          </a>
+            {/* HEADER */}
+            <div className="preview-header">
+              <div className="preview-title">
+                📄 {previewDoc.split("/").pop()}
+              </div>
 
-          <button
-            className="close-btn"
-            onClick={() => {
-              setPreviewDoc(null);
-              setZoom(1);
-            }}
-          >
-            ✕
-          </button>
+              <div className="preview-actions">
+                {!previewDoc.endsWith(".pdf") && (
+                  <>
+                    <button className="zoom-btn" onClick={() => setZoom((z) => z + 0.1)}>+</button>
+                    <button className="zoom-btn" onClick={() => setZoom((z) => (z > 0.2 ? z - 0.1 : z))}>−</button>
+                  </>
+                )}
+
+                <a href={previewDoc} download className="download-btn">⬇ Download</a>
+
+                <button
+                  className="close-btn"
+                  onClick={() => { setPreviewDoc(null); setZoom(1); }}
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+
+            {/* BODY */}
+            <div className="preview-content">
+              {previewDoc.endsWith(".pdf") ? (
+                <iframe src={previewDoc} title="Document Preview" frameBorder="0" />
+              ) : (
+                <img
+                  src={previewDoc}
+                  alt="Document"
+                  className="preview-image"
+                  style={{ transform: `scale(${zoom})` }}
+                />
+              )}
+            </div>
+          </div>
         </div>
-      </div>
-
-      {/* BODY */}
-      <div className="preview-content">
-        {previewDoc.endsWith(".pdf") ? (
-          <iframe
-            src={previewDoc}
-            title="Document Preview"
-            frameBorder="0"
-          />
-        ) : (
-          <img
-            src={previewDoc}
-            alt="Document"
-            className="preview-image"
-            style={{ transform: `scale(${zoom})` }}
-          />
-        )}
-      </div>
-    </div>
-  </div>
-)}
-
+      )}
 
     </div>
   );

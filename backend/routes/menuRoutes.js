@@ -402,7 +402,26 @@ router.get("/suggestions/:id", async (req, res) => {
       [id, id]
     );
 
-    res.json(rows);
+    /* SAME IMAGE LOGIC USED IN OTHER ROUTES */
+    const formattedRows = rows.map(item => {
+      let images = [];
+
+      try {
+        images = item.image ? JSON.parse(item.image) : [];
+        if (!Array.isArray(images)) images = [images];
+      } catch {
+        images = item.image ? [item.image] : [];
+      }
+
+      return {
+        ...item,
+        image: images[0] || null, // first image for cards
+        images                     // full gallery if needed
+      };
+    });
+
+    res.json(formattedRows);
+
   } catch (err) {
     console.error("Suggestion fetch error:", err);
     res.status(500).json({ message: "Server error" });

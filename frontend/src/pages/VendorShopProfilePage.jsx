@@ -2,6 +2,7 @@ import { useNavigate } from "react-router-dom";
 import { useState,useEffect } from "react";
 import "./VendorShopProfilePage.css";
 import API from "../utils/api";
+import VendorShopProfile from "./VendorShopProfile.jsx";
 
 const steps = [
   "Basic Info",
@@ -66,11 +67,13 @@ const VendorProfilePage = () => {
   const [errors, setErrors] = useState({});
   const [loadingLocation, setLoadingLocation] = useState(false);
   const [isProfileLoaded, setIsProfileLoaded] = useState(false);
+  const [showProfile, setShowProfile] = useState(true);
 
   
   const [form, setForm] = useState({
     shopName: "",
     ownerName: "",
+    email: "",
     mobile: "",
     alternateMobile: "",
     description: "",
@@ -87,7 +90,12 @@ const VendorProfilePage = () => {
     nonVeg: false,
     jainFood: false,
     satvik: false,
-    mealType: "",
+    
+   mealType: {
+  breakfast:false,
+  lunch:false,
+  dinner:false
+},
     dailyCapacity: "",
 
     accountHolder: "",
@@ -349,10 +357,15 @@ useEffect(() => {
   fetchProfile();
 }, [isProfileLoaded]);
 
+if (showProfile && isProfileLoaded) {
+  return <VendorShopProfile setShowProfile={setShowProfile} />;
+}
+
+return (
 
 
-  return (
-    <div className="vendor-profile-layout">
+
+  <div className="vendor-profile-layout">
         <div className="vendor-profile-right">
     <div className="intro-overlay">
       <h1>Messato Partner</h1>
@@ -633,7 +646,10 @@ useEffect(() => {
         </div>
       </div>
     </div>
+  
   );
+
 };
+
 
 export default VendorProfilePage;

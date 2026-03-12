@@ -42,7 +42,7 @@ const handleLogin = async (e) => {
     if (res.data.role === "vendor") {
       navigate("/vendor-dashboard/home", { replace: true });
     } else {
-      navigate("/select-location", { replace: true });
+      navigate("/user-dashboard", { replace: true });
     }
 
   } catch (err) {

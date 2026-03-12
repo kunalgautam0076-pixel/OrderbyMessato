@@ -1,0 +1,127 @@
+[33m3c3d464[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32muser[m[33m, [m[1;31morigin/user[m[33m)[m Merge branch 'vendor' of https://github.com/nehagaidhane/messatoweb into user
+[33meb8bcb8[m[33m ([m[1;31morigin/vendor[m[33m)[m update order page
+[33m2dae962[m user status updated
+[33mddd6f40[m new upated dashbaord
+[33mdc7697e[m added changes based on cod
+[33m19c67a4[m Sync user branch with main
+[33mc7c7f4d[m pull from main in user
+[33m0283908[m Vendor Menu Jsx and css
+[33m4221cb3[m[33m ([m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m Update .gitignore
+[33md249a0c[m Add new allowed origin for Vercel deployment
+[33m95687d5[m Update allowed origins and socket configuration for Vercel deployment
+[33m0fae1bb[m Add vercel.json configuration files for admin, frontend, and superadmin with rewrite rules
+[33m40bd6b4[m Add .env.local to the .gitignore file
+[33m5b5ac52[m update API base URL to Vercel deployment for consistency
+[33md2c8294[m Merge branch 'main' of https://github.com/nehagaidhane/messatoweb
+[33mc42f300[m update API endpoints to use Vercel deployment URL
+[33mf9b8f0a[m Add .env.local to .gitignore
+[33m6ef2689[m Merge branch 'main' of https://github.com/kshitij2201/messatoweb
+[33m7562799[m adjust server and socket.io setup for Vercel compatibility
+[33m7841cc3[m Add .env.local to .gitignore
+[33maaeb23e[m implement socket.io integration and update API base URL for Vercel deployment
+[33m8a84d9d[m export server instance with attached socket.io for Vercel compatibility
+[33m0b6c39f[m enhance directory handling for bills and uploads with environment variable support and writable checks
+[33me1eda73[m add vercel configuration for server deployment
+[33m07f5686[m added
+[33mfab4191[m fix changes
+[33ma721269[m fix api url
+[33m9b8d180[m deploybackend
+[33m576b109[m added
+[33m1922a9c[m added
+[33m2f5434b[m done
+[33md5a5844[m delete node modules
+[33mca9b8d4[m comit
+[33m2c71758[m Rename VendorDashboardhome.css to VendorDashboardHome.css
+[33mcc9cf28[m fix import for VendorDashboardHome and restore component
+[33ma44d81c[m fix import for VendorMenupage.css
+[33m2126082[m fix casing for VendorSubscriptionsPage.css import
+[33me1da40b[m fix import for VendorDashboardHome.css
+[33m0a259c1[m fix typo in comment for data transforms section
+[33m49f5084[m fix casing for landing.css import
+[33md700c22[m refactor vercel.json rewrites for improved routing
+[33m327cc3e[m fix logout
+[33mda18b27[m temp rename logout
+[33mcaca215[m fix case for Logout
+[33mcd320b8[m git commit
+[33mdc91c4e[m add
+[33ma6a9862[m logout file name added
+[33mbfb13ca[m update cahanges
+[33m582eb5b[m solve vercel error
+[33mfcfe397[m Merge pull request #41 from nehagaidhane/kunal2
+[33mee7da72[m[33m ([m[1;31morigin/kunal2[m[33m)[m Refactor code structure for improved readability and maintainability
+[33m6dc6e0f[m refactor: update module exports in orderController for better structure
+[33md12b385[m Merge branch 'vendor' of https://github.com/nehagaidhane/messatoweb into kunal2
+[33mde7b8fd[m fix: resolve merge conflict in package.json by removing duplicate dependencies
+[33m51ec09c[m refactor: Change exports to module.exports for order-related functions in orderController
+[33m5d216b3[m Merge branch 'main' of https://github.com/nehagaidhane/messatoweb into kunal2
+[33m7d4a189[m refactor: Migrate admin authentication from localStorage to sessionStorage for improved security
+[33mbdc6bbd[m Refactor authentication token expiration and improve bill generation logic
+[33m496744d[m feat: update JWT expiration to use environment variable
+[33mbf32d0f[m refactor: Migrate admin authentication from localStorage to sessionStorage for improved security
+[33mcba7ee8[m fix: Update bill URL handling in AdminBills component for improved link functionality
+[33m99967e0[m Merge pull request #40 from nehagaidhane/kunal2
+[33md7aaee0[m Merge branch 'vendor' of https://github.com/nehagaidhane/messatoweb into user
+[33m4fe7a99[m First
+[33m91030ea[m Merge branch 'main' of https://github.com/nehagaidhane/messatoweb into user
+[33m96929f4[m frontend
+[33m2dd0fcd[m backend data
+[33me6559c1[m vendor side
+[33m693fedd[m Merge branch 'user' of https://github.com/nehagaidhane/messatoweb into kunal2
+[33m9c1389f[m Refactor code structure for improved readability and maintainability
+[33me01fcce[m frontend data
+[33m9c73832[m backenddata
+[33mea47985[m feat: Add summary fetching for bills and update UI to display total revenue and total bills
+[33m6bdc628[m Remove generated bills from git tracking
+[33ma686ab6[m vendor side earning panel
+[33m71477d6[m backend earning panel added
+[33m4b5f869[m git frontend
+[33mf36cb5c[m git ignore
+[33m54f92d4[m payment method
+[33m23c0a15[m frontend added
+[33maf26e7c[m added backend
+[33m8187d7d[m feat: Update WhatsApp bill sending functionality and remove unused sendWhatsApp utility
+[33m3dd611c[m Refactor code structure for improved readability and maintainability
+[33m494ce6d[m Merge pull request #39 from nehagaidhane/kunal2
+[33m87c393d[m feat: Update token handling in API and refactor profile submission logic
+[33mb4841e1[m Merge pull request #38 from nehagaidhane/kunal2
+[33m470399f[m Merge branch 'main' into kunal2
+[33m57e68af[m feat: Refactor vendor authentication and dashboard logic, update logout process, and clean up unused code
+[33mcac4114[m Merge pull request #37 from nehagaidhane/user
+[33mf58d0f9[m git
+[33m2dd1a7e[m Merge branch 'user' of https://github.com/nehagaidhane/messatoweb into user
+[33m6841f15[m git
+[33mda11e27[m enhance payment order creation with validation and error handling
+[33mde69772[m fix: update logout navigation to user login page
+[33m77e009f[m Merge pull request #36 from nehagaidhane/main
+[33mc395d40[m Merge pull request #35 from nehagaidhane/kunal2
+[33m56bebc7[m feat: Update logout functionality to clear all local storage and redirect to user login
+[33m3f3be04[m Merge pull request #34 from nehagaidhane/kunal2
+[33mff5cf32[m feat: Enhance user dashboard styles and responsiveness, add meal tab component
+[33m429bdbe[m added
+[33m899cea8[m enhance payment routes with validation and error handling
+[33m92066b6[m feat: Add PaymentRoutes for order creation and payment verification
+[33m06b004a[m feat: Reintroduce PaymentRoutes with order creation and verification functionality
+[33m4491f97[m feat: Add Global Cart Popup component with styles and functionality
+[33m9b83ac0[m feat: Update vendor pages with enhanced styling, improved login handling, and added pagination support
+[33m298d929[m location update
+[33m27cb0cf[m backend openstreetmap un=pdated
+[33m9a947e8[m feat: Enhance vendor functionality with profile management, menu handling, and improved UI components
+[33m2ab5e8e[m feat: Implement vendor dashboard with status handling and profile management
+[33m5f69589[m Merge pull request #33 from nehagaidhane/kunal2
+[33m2a39463[m feat: Enhance admin audit logging and user management routes with improved error handling and entity tracking
+[33m9cad1f3[m fix: Remove unnecessary peer dependencies from package-lock files
+[33m8e1e08a[m Merge pull request #32 from nehagaidhane/kunal2
+[33maec8576[m feat: Add logo to navbar for improved branding
+[33m3c8e0e8[m Merge pull request #31 from nehagaidhane/kunal2
+[33m4de188b[m Refactor API calls and enhance vendor functionality
+[33m744a70c[m Merge branch 'user' of https://github.com/nehagaidhane/messatoweb into kunal2
+[33mc084b85[m feat: Enhance vendor dashboard with order management and reporting features
+[33m09f2664[m added authroutes
+[33m906e7ac[m one login page create successfully
+[33m2cb0dbe[m jwt one token used for login
+[33mf50869c[m added order routes
+[33mbce6723[m Merge pull request #30 from nehagaidhane/main
+[33mdee4470[m Merge pull request #29 from nehagaidhane/kunal2
+[33maeb9f49[m Merge branch 'main' into kunal2
+[33m9a99a28[m Enhance vendor payments page: implement pagination, total orders, earnings, and pending amounts; improve loading state and UI elements
+[33me66e69c[m Add DELETE menu r

@@ -1,16 +1,20 @@
 const express = require("express");
 const router = express.Router();
-const axios = require("axios");
 
 const otpStore = {};
 
 router.post("/send-otp", (req, res) => {
   const { phone } = req.body;
+
   const otp = Math.floor(100000 + Math.random() * 900000);
   otpStore[phone] = otp;
 
   console.log("OTP:", otp);
-  res.json({ message: "OTP sent" });
+
+  res.json({
+    message: "OTP generated",
+    otp: otp
+  });
 });
 
 router.post("/verify-otp", (req, res) => {
