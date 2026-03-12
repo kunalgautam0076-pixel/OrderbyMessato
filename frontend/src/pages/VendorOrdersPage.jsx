@@ -154,7 +154,7 @@ const VendorOrdersPage = () => {
     if (!selectedOrder) return;
     setOtpSending(true);
     try {
-      await axios.post(
+      await API.post(
         `https://messatoweb-beryl.vercel.app/api/vendor/orders/${selectedOrder.id}/send-otp`,
         {},
         { headers: { Authorization: `Bearer ${tk()}` } }
@@ -199,7 +199,6 @@ const VendorOrdersPage = () => {
     return statusOk && searchOk;
   });
 
-  const totalPages      = Math.ceil(filteredOrders.length / ITEMS_PER_PAGE);
   const totalPages      = Math.ceil(filteredOrders.length / ITEMS_PER_PAGE);
   const paginatedOrders = filteredOrders.slice(
     (currentPage - 1) * ITEMS_PER_PAGE,
