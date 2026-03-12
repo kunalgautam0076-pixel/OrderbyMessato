@@ -124,7 +124,7 @@ function MenuCard({ item, onEdit, onDelete }) {
       </div>
     </div>
   );
-}
+} 
 
 /* ══════════════════════════════════════════════
    CALENDAR STRIP

@@ -715,7 +715,6 @@ const getVendorMenu = async (req, res) => {
 
 
 // 987868756656545434
-
 const getVendorOrders = async (req, res) => {
   try {
     if (!req.auth || !req.auth.id) {
@@ -724,32 +723,75 @@ const getVendorOrders = async (req, res) => {
 
     const vendorId = req.auth.id;
 
-    const [orders] = await db.query(
-  `
-  SELECT
-    o.id,
-    o.user_id,
-    o.vendor_id,
-    LOWER(o.meal_time) AS meal_type,
-    o.status AS order_status,
-    o.payment_status,
-    o.payment_method,
-    o.total_amount AS amount,
-    o.address,
-    o.latitude,
-    o.longitude,
-    o.reject_reason,
-    o.created_at,
-    u.name AS user_name
-  FROM orders o
-  LEFT JOIN users u ON u.id = o.user_id
-  WHERE o.vendor_id = ?
-  ORDER BY o.created_at DESC
-  `,
-  [vendorId]
-);
+    const [rows] = await db.query(
+      `
+      SELECT
+        o.id,
+        o.user_id,
+        o.vendor_id,
+        o.status AS order_status,
+        o.payment_status,
+        o.payment_method,
+        o.total_amount AS amount,
+        o.address,
+        o.latitude,
+        o.longitude,
+        o.reject_reason,
+        o.created_at,
+        u.name AS user_name,
 
-    return res.json(orders);
+        oi.order_item_id,
+        oi.quantity,
+        oi.price,
+
+        m.name AS item_name,
+        m.meal_time
+
+      FROM orders o
+      LEFT JOIN users u ON u.id = o.user_id
+      LEFT JOIN order_items oi ON oi.order_id = o.id
+      LEFT JOIN menu m ON m.id = oi.menu_id
+
+      WHERE o.vendor_id = ?
+      ORDER BY o.created_at DESC
+      `,
+      [vendorId]
+    );
+
+    const ordersMap = {};
+
+    rows.forEach((row) => {
+      if (!ordersMap[row.id]) {
+        ordersMap[row.id] = {
+          id: row.id,
+          user_id: row.user_id,
+          vendor_id: row.vendor_id,
+          user_name: row.user_name,
+          order_status: row.order_status,
+          payment_status: row.payment_status,
+          payment_method: row.payment_method,
+          amount: row.amount,
+          address: row.address,
+          latitude: row.latitude,
+          longitude: row.longitude,
+          reject_reason: row.reject_reason,
+          created_at: row.created_at,
+          items: []
+        };
+      }
+
+      if (row.order_item_id) {
+        ordersMap[row.id].items.push({
+          item_name: row.item_name,
+          meal_type: row.meal_time,
+          price: row.price,
+          quantity: row.quantity,
+          total: row.price * row.quantity
+        });
+      }
+    });
+
+    return res.json(Object.values(ordersMap));
 
   } catch (err) {
     console.error("❌ GET VENDOR ORDERS ERROR:", err);
@@ -759,13 +801,6 @@ const getVendorOrders = async (req, res) => {
     });
   }
 };
-
-
-const generateOtp = () => {
-  return Math.floor(1000 + Math.random() * 9000).toString();
-};
-
-
    /* ===============================
    UPDATE ORDER STATUS (FIXED)
 ================================ */
@@ -1080,10 +1115,6 @@ const saveVendorProfile = async (req, res) => {
 };
 
 
-
-
-
-
 /* =================================================
    📊 GET VENDOR REPORTS
 ================================================= */
@@ -1270,39 +1301,3 @@ module.exports = {
 
 
 
-// .fjnvkjdfnvkdnvdnknkvg
-
-/* =================================================
-   🔹 EXPORTS
-================================================= */
-// module.exports = {
-//   vendorSignup,
-//   vendorLogin,
-//   vendorDashboard,
-//   addMenu,
-//   getVendorMenu,
-//   deleteMenu,
-//   getVendorOrders,
-//   updateOrderStatus,
-//   deleteOrder,
-//   updateMenu,
-//   saveVendorProfile, 
-// };
-
-
-
-// module.exports = {
-//   vendorSignup,
-//   vendorLogin,
-//   vendorDashboard,
-//   addMenu,
-//   getVendorMenu,
-//   deleteMenu,
-//   getVendorOrders,
-//   updateOrderStatus,
-//   deleteOrder,
-//   updateMenu,
-
-//   // 🔥 ADD THIS LINE
-//   saveVendorProfile
-// };

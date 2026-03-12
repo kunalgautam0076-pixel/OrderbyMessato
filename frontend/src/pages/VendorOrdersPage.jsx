@@ -1,582 +1,559 @@
 import { useEffect, useState } from "react";
 import socket from "../socket";
-import axios from "axios";
 import API from "../utils/api";
 import {
-  FiFilter,
-  FiChevronDown,
-  FiCheckCircle,
-  FiXCircle,
-  FiTruck,
+  FiFilter, FiChevronDown, FiCheckCircle, FiXCircle,
+  FiTruck, FiSearch, FiX, FiPackage, FiUser,
+  FiMapPin, FiCreditCard, FiShoppingBag
 } from "react-icons/fi";
 import "./VendorOrdersPage.css";
-// const capitalize = (str) =>
-//   str ? str.charAt(0).toUpperCase() + str.slice(1) : "";
 
 const VendorOrdersPage = () => {
-  const [orders, setOrders] = useState([]);
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [search, setSearch] = useState("");
-  const [currentPage, setCurrentPage] = useState(1);
-  const ITEMS_PER_PAGE = 10;
-  // hgugughuhjh
-  const [showDeliveryModal, setShowDeliveryModal] = useState(false);
+  const [orders, setOrders]               = useState([]);
+  const [statusFilter, setStatusFilter]   = useState("all");
+  const [search, setSearch]               = useState("");
+  const [currentPage, setCurrentPage]     = useState(1);
+  const [showModal, setShowModal]         = useState(false);
   const [selectedOrder, setSelectedOrder] = useState(null);
-  const [deliveryOtp, setDeliveryOtp] = useState("");
-  const [cashReceived, setCashReceived] = useState(false);
-  const [showSuccess, setShowSuccess] = useState(false);
-//      const isCOD =
-//   selectedOrder?.payment_method?.toLowerCase() === "cod";
+  const [showSuccess, setShowSuccess]     = useState(false);
+  const [open, setOpen]                   = useState(false);
+  const ITEMS_PER_PAGE = 10;
 
-// const isOnline =
-//   selectedOrder?.payment_method?.toLowerCase() !== "cod";
-
-
-
-  // 🔽 dropdown state
-  const [open, setOpen] = useState(false);
-
-  // {
-  //   ["all", "pending", "accepted", "preparing", "out_for_delivery", "delivered", "cancelled"].map(
-  //     (s) => (
-  //       <div
-  //         key={s}
-  //         className={`status-option ${statusFilter === s ? "active" : ""
-  //           }`}
-  //         onClick={() => {
-  //           setStatusFilter(s);
-  //           setOpen(false);
-  //         }}
-  //       >
-  //         {capitalize(s)}
-  //       </div>
-  //     )
-  //   )
-  // }
-
-
-
-  // ✅ CLOSE DROPDOWN ON OUTSIDE CLICK
+  /* ── close dropdown on outside click ── */
   useEffect(() => {
     const close = () => setOpen(false);
     window.addEventListener("click", close);
     return () => window.removeEventListener("click", close);
   }, []);
 
-  // 🔹 FETCH ORDERS
-
-
-  // const fetchOrders = async () => {
-  //   try {
-  //     const res = await axios.get(
-  //       "https://messatoweb-beryl.vercel.app/api/vendor/orders",
-  //       { withCredentials: true }
-  //     );
-  //     setOrders(res.data || []);
-  //   } catch (fetchError) {
-  //     console.error("FETCH ORDERS ERROR:", fetchError);
-  //   }
-  // };
+  /* ── fetch orders ── */
   const fetchOrders = async () => {
     try {
       const token = localStorage.getItem("token");
-
-
-      const res = await API.get(
-        `/vendor/orders`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
-
-      console.log("ORDERS:", res.data);
+      const res   = await API.get("/vendor/orders", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      console.log("ORDERS RESPONSE:", res.data); // debug
       setOrders(res.data || []);
     } catch (err) {
       console.error("FETCH ORDERS ERROR:", err.response?.data || err);
     }
   };
- useEffect(() => {
-  const loadOrders = async () => {
-    await fetchOrders();
-  };
 
-  loadOrders();
+  useEffect(() => {
+    fetchOrders();
+    socket.on("orderStatusUpdated", (data) => {
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.id === Number(data.orderId) ? { ...o, order_status: data.status } : o
+        )
+      );
+    });
+    return () => socket.off("orderStatusUpdated");
+  }, []);
 
-  socket.on("orderStatusUpdated", (data) => {
-    setOrders((prev) =>
-      prev.map((order) =>
-        order.id === Number(data.orderId)
-          ? { ...order, order_status: data.status }
-          : order
-      )
-    );
-  });
-
-  return () => {
-    socket.off("orderStatusUpdated");
-  };
-}, []);
-
-
-  // 🔹 UPDATE ORDER STATUS
+  /* ── update status ── */
   const updateOrderStatus = async (orderId, nextStatus) => {
     try {
       let rejectReason = null;
-
       if (nextStatus === "Cancelled") {
-        const confirmCancel = window.confirm(
-          "⚠️ Are you sure you want to cancel this order?\nThis can be undone before delivery."
-        );
-        if (!confirmCancel) return;
-
-        rejectReason = prompt("Please enter cancellation reason:");
+        if (!window.confirm("⚠️ Cancel this order?")) return;
+        rejectReason = prompt("Enter cancellation reason:");
         if (!rejectReason) return;
       }
-
       await API.put(
         `/vendor/orders/${orderId}`,
         { order_status: nextStatus, reason: rejectReason },
-        {
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem("token")}`,
-          },
-        }
+        { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } }
       );
-
-
-      alert("✅ Order status updated");
       fetchOrders();
-    } catch (updateError) {
-      console.error("ORDER STATUS UPDATE FAILED:", updateError);
+    } catch (err) {
+      console.error("UPDATE STATUS ERROR:", err);
       alert("❌ Failed to update order");
     }
   };
 
-  // 🔹 FILTER ORDERS
+  /* ── filters ── */
   const filteredOrders = orders.filter((o) => {
-    const orderStatus = o.order_status?.toLowerCase();
-    const filterStatus = statusFilter.toLowerCase();
-
     const statusOk =
-      filterStatus === "all" || orderStatus === filterStatus;
-
+      statusFilter === "all" ||
+      o.order_status?.toLowerCase() === statusFilter.toLowerCase();
     const searchOk =
       o.user_name?.toLowerCase().includes(search.toLowerCase()) ||
       String(o.id).includes(search);
-
     return statusOk && searchOk;
   });
 
-
-  // 🔹 PAGINATION LOGIC
-  const totalPages = Math.ceil(
-    filteredOrders.length / ITEMS_PER_PAGE
-  );
-
+  const totalPages      = Math.ceil(filteredOrders.length / ITEMS_PER_PAGE);
   const paginatedOrders = filteredOrders.slice(
     (currentPage - 1) * ITEMS_PER_PAGE,
     currentPage * ITEMS_PER_PAGE
   );
 
+  /* ── status badge config ── */
+  const getStatusCfg = (status) => ({
+    Pending:           { cls: "status-pending",   dot: "#f59e0b" },
+    Accepted:          { cls: "status-accepted",  dot: "#3b82f6" },
+    Preparing:         { cls: "status-preparing", dot: "#8b5cf6" },
+    "Out for Delivery":{ cls: "status-out",       dot: "#06b6d4" },
+    Arriving:          { cls: "status-arriving",  dot: "#10b981" },
+    Delivered:         { cls: "status-delivered", dot: "#22c55e" },
+    Cancelled:         { cls: "status-cancelled", dot: "#ef4444" },
+  }[status] || { cls: "status-pending", dot: "#6b7280" });
+
+  /* ── modal helpers ── */
+  const openModal  = (order) => { setSelectedOrder(order); setShowModal(true); };
+  const closeModal = () => { setShowModal(false); setSelectedOrder(null); };
+
+  const handleConfirmDelivered = async () => {
+    await updateOrderStatus(selectedOrder.id, "Delivered");
+    closeModal();
+    setShowSuccess(true);
+    setTimeout(() => setShowSuccess(false), 3000);
+  };
+
+  /* ── filter dropdown options ── */
+  const filterOpts = [
+    { value: "all",              label: "All Orders",       icon: <FiFilter size={13}/> },
+    { value: "Pending",          label: "Pending",          icon: "🟡" },
+    { value: "Accepted",         label: "Accepted",         icon: <FiCheckCircle size={13}/> },
+    { value: "Preparing",        label: "Preparing",        icon: "👨‍🍳" },
+    { value: "Out for Delivery", label: "Out for Delivery", icon: <FiTruck size={13}/> },
+    { value: "Delivered",        label: "Delivered",        icon: "✅" },
+    { value: "Cancelled",        label: "Cancelled",        icon: <FiXCircle size={13}/> },
+  ];
+
+  /* ── meal type colour tag ── */
+  const mealColor = (m) => ({
+    Breakfast: { bg: "#fef3c7", color: "#92400e" },
+    Lunch:     { bg: "#dbeafe", color: "#1e40af" },
+    Dinner:    { bg: "#ede9fe", color: "#5b21b6" },
+  }[m] || { bg: "#f1f5f9", color: "#475569" });
+
+  /* ════════════════════════════════════════════════
+     RENDER
+  ════════════════════════════════════════════════ */
   return (
-    <div className="admin-orders">
-      {/* HEADER */}
-      <div className="orders-header">
-        <h2>Orders</h2>
-        <p className="subtitle">
-          Manage customer orders, approvals and delivery status
-        </p>
+    <div className="vo-page">
+
+      {/* ── HEADER ── */}
+      <div className="vo-header">
+        <div>
+          <h1 className="vo-title">Orders</h1>
+          <p className="vo-subtitle">Manage customer orders, approvals and delivery status</p>
+        </div>
+        <div className="vo-header-badge">
+          <span>{filteredOrders.length}</span> total
+        </div>
       </div>
 
+      {/* ── CONTROLS ── */}
+      <div className="vo-controls">
+        <div className="vo-search-wrap">
+          <FiSearch className="vo-search-icon" size={16}/>
+          <input
+            className="vo-search"
+            placeholder="Search by order ID or customer name..."
+            value={search}
+            onChange={(e) => { setSearch(e.target.value); setCurrentPage(1); }}
+          />
+          {search && (
+            <button className="vo-search-clear" onClick={() => setSearch("")}>
+              <FiX size={13}/>
+            </button>
+          )}
+        </div>
 
-
-      {/* CONTROLS */}
-      <div className="orders-controls">
-        <input
-          className="search"
-          placeholder="Quick search (order id, user, meal)"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-
-        {/* 🔽 PROFESSIONAL STATUS FILTER */}
-        <div
-          className="status-filter"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <button
-            className="status-pill"
-            onClick={() => setOpen(!open)}
-          >
-            <FiFilter size={16} />
-            <span>Status</span>
-            <b>{statusFilter}</b>
-            <FiChevronDown
-              size={16}
-              className={`chevron ${open ? "rotate" : ""}`}
-            />
+        <div className="vo-filter-wrap" onClick={(e) => e.stopPropagation()}>
+          <button className="vo-filter-btn" onClick={() => setOpen(!open)}>
+            <FiFilter size={14}/>
+            <span>Filter</span>
+            {statusFilter !== "all" && (
+              <span className="vo-active-filter">{statusFilter}</span>
+            )}
+            <FiChevronDown size={13} className={`vo-chevron ${open ? "rotated" : ""}`}/>
           </button>
 
           {open && (
-            <div className="status-popover">
-              <div
-                className={`status-option ${statusFilter === "all" ? "active" : ""
-                  }`}
-                onClick={() => {
-                  setStatusFilter("all");
-                  setOpen(false);
-                }}
-              >
-                <FiFilter /> All
-              </div>
-
-              <div
-                className={`status-option ${statusFilter === "Pending" ? "active" : ""
-                  }`}
-                onClick={() => {
-                  setStatusFilter("Pending");
-                  setOpen(false);
-                }}
-              >
-                🟡 Pending
-              </div>
-
-              <div
-                className={`status-option ${statusFilter === "Accepted" ? "active" : ""
-                  }`}
-                onClick={() => {
-                  setStatusFilter("Accepted");
-                  setOpen(false);
-                }}
-              >
-                <FiCheckCircle /> Accepted
-              </div>
-
-              <div
-                className={`status-option ${statusFilter === "Delivered" ? "active" : ""
-                  }`}
-                onClick={() => {
-                  setStatusFilter("Delivered");
-                  setOpen(false);
-                }}
-              >
-                <FiTruck /> Delivered
-              </div>
-
-              <div
-                className={`status-option ${statusFilter === "Cancelled" ? "active" : ""
-                  }`}
-                onClick={() => {
-                  setStatusFilter("Cancelled");
-                  setOpen(false);
-                }}
-              >
-                <FiXCircle /> Cancelled
-              </div>
+            <div className="vo-dropdown">
+              {filterOpts.map((opt) => (
+                <button
+                  key={opt.value}
+                  className={`vo-dropdown-item ${statusFilter === opt.value ? "active" : ""}`}
+                  onClick={() => { setStatusFilter(opt.value); setOpen(false); setCurrentPage(1); }}
+                >
+                  <span className="vo-dropdown-icon">{opt.icon}</span>
+                  {opt.label}
+                  {statusFilter === opt.value && <span className="vo-check">✓</span>}
+                </button>
+              ))}
             </div>
           )}
         </div>
       </div>
 
-
+      {/* ── TOAST ── */}
       {showSuccess && (
-  <div className="success-toast">
-    ✅ Order delivered successfully
-  </div>
-)}
+        <div className="vo-toast">🎉 Order marked as delivered successfully!</div>
+      )}
 
-
-      {/* TABLE */}
-      <div className="table-card">
-        <table>
+      {/* ── TABLE ── */}
+      <div className="vo-table-card">
+        <table className="vo-table">
           <thead>
             <tr>
-              <th>ORDER ID</th>
-              <th>USER</th>
-              <th>MEAL</th>
-              <th>TOTAL</th>
-              <th>STATUS</th>
-              <th>ACTION</th>
+              <th>Order ID</th>
+              <th>Customer</th>
+              <th>Items</th>
+              <th>Total</th>
+              <th>Status</th>
+              <th>Action</th>
             </tr>
           </thead>
-
           <tbody>
-            {filteredOrders.length === 0 && (
+            {paginatedOrders.length === 0 ? (
               <tr>
-                <td colSpan="6" className="empty">
-                  No orders found
-                </td>
-              </tr>
-            )}
-
-            {paginatedOrders.map((o) => (
-              <tr key={o.id}>
-                <td>#{o.id}</td>
-
-                <td>
-                  <div className="user">
-                    <b>{o.user_name}</b>
-                    <span>{o.phone || ""}</span>
+                <td colSpan="6">
+                  <div className="vo-empty">
+                    <div className="vo-empty-icon">📦</div>
+                    <p>No orders found</p>
+                    <span>Try adjusting your search or filters</span>
                   </div>
                 </td>
+              </tr>
+            ) : (
+              paginatedOrders.map((o) => {
+                const cfg = getStatusCfg(o.order_status);
+                return (
+                  <tr key={o.id} className="vo-row">
 
-                <td>{o.meal_type}</td>
-                <td>₹ {o.amount}</td>
+                    {/* ORDER ID */}
+                    <td>
+                      <span className="vo-order-id">#{o.id}</span>
+                    </td>
 
-                <td>
-                  <span className={`status ${o.order_status}`}>
-                    {o.order_status}
-                  </span>
-                </td>
-
-                <td className="action-cell">
-
-  {/* Pending → Preparing */}
-  {o.order_status === "Pending" && (
-    <button
-      className="prepare-btn"
-      onClick={() => updateOrderStatus(o.id, "Preparing")}
-    >
-      Start Preparing
-    </button>
-  )}
-
-  {/* Preparing → Out for Delivery */}
-  {o.order_status === "Preparing" && (
-    <button
-      className="out-btn"
-      onClick={() =>
-        updateOrderStatus(o.id, "Out for Delivery")
-      }
-    >
-      Out for Delivery
-    </button>
-  )}
-
-  {/* Out for Delivery → Delivered */}
-  {o.order_status === "Out for Delivery" && (
-    <button
-      className="deliver-btn"
-      onClick={() => {
-        setSelectedOrder(o);
-        setShowDeliveryModal(true);
-      }}
-    >
-      Mark Delivered
-    </button>
-  )}
-
-  {/* Delivered or Cancelled → No Action */}
-  {(o.order_status === "Delivered" ||
-    o.order_status === "Cancelled") && (
-    <span className="no-action">—</span>
-  )}
-
-
-
-
-                  {/*  */}
-
-                  {/* ✅ PASTE DELIVERY MODAL CODE HERE */}
-                  {showDeliveryModal && selectedOrder && (
-
-                    <div className="modal-overlay">
-
-
-                      <div className="delivery-modal">
-                        <h3>Confirm Delivery</h3>
-
-
-
-                        <div className="detail-row">
-                          <span>Order ID:</span>
-                          <b>#{selectedOrder.id}</b>
+                    {/* CUSTOMER */}
+                    <td>
+                      <div className="vo-customer">
+                        <div className="vo-avatar">
+                          {o.user_name?.[0]?.toUpperCase() || "?"}
                         </div>
-
-                        <div className="detail-row">
-                          <span>Customer:</span>
-                          <b>{selectedOrder.user_name}</b>
-                        </div>
-
-                        <div className="detail-row">
-                          <span>Phone:</span>
-                          <b>{selectedOrder.phone || "-"}</b>
-                        </div>
-
-                        <div className="detail-row">
-                          <span>Address:</span>
-                          <b>{selectedOrder.address}</b>
-                        </div>
-
-                        <div className="detail-row">
-                          <span>Meal:</span>
-                          <b>{selectedOrder.meal_type}</b>
-                        </div>
-
-                        <div className="detail-row">
-                          <span>Total Amount:</span>
-                          <b>₹{selectedOrder.amount}</b>
-                        </div>
-
-                        <div className="detail-row">
-                          <span>Payment:</span>
-                          <b>{selectedOrder.payment_status}</b>
-                        </div>
-
-                        <div className="detail-row">
-                          <span>Status:</span>
-                          <b>{selectedOrder.order_status}</b>
-                        </div>
-
-
-                        {/*  */}
-                        {/* 🔹 ONLINE PAYMENT */}
-                        {selectedOrder.payment_method !== "COD" && (
-                          <>
-                            <div className="qr-box">
-                              <p>Scan QR to Pay</p>
-                              <img
-                                src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=PAY ₹${selectedOrder.amount}`}
-                                alt="QR Code"
-                              />
-                            </div>
-                          </>
-                        )}
-
-                        {/* mdbnjbjbj */}
-                        <button
-                          className="send-otp-btn"
-                          onClick={async () => {
-                            await axios.post(
-                              `https://messatoweb-beryl.vercel.app/api/vendor/orders/${selectedOrder.id}/send-otp`,
-                              {},
-                              {
-                                headers: {
-                                  Authorization: `Bearer ${localStorage.getItem("vendorToken")}`,
-                                },
-                              }
-                            );
-
-                            alert("OTP sent to customer");
-                          }}
-                        >
-                          Send OTP
-                        </button>
-                        {/*  */}
-
-                      
-
-
-                        {/*  */}
-
-                        {/* 🔹 CASH ON DELIVERY */}
-                        {selectedOrder.payment_method === "COD" && (
-                          <label className="cash-check">
-                            <input
-                              type="checkbox"
-                              checked={cashReceived}
-                              onChange={(e) => setCashReceived(e.target.checked)}
-                            />
-                            I have received cash payment
-                          </label>
-                        )}
-
-                        {/* 🔹 OTP SECTION (FOR BOTH) */}
-                        <div className="otp-section">
-                          <label>Enter Delivery OTP</label>
-                          <input
-                            type="text"
-                            value={deliveryOtp}
-                            onChange={(e) => setDeliveryOtp(e.target.value)}
-                            placeholder="Enter OTP"
-                          />
-                        </div>
-
-                        <div className="modal-actions">
-                          <button
-                            className="cancel-btn"
-                            onClick={() => {
-                              setShowDeliveryModal(false);
-                              setSelectedOrder(null);
-                              setDeliveryOtp("");
-                              setCashReceived(false);
-                            }}
-                          >
-                            Cancel
-                          </button>
-
-                          <button
-                            className="confirm-btn"
-                            onClick={() => {
-                             updateOrderStatus(selectedOrder.id, "delivered");
-                              setShowDeliveryModal(false);
-                              setSelectedOrder(null);
-                              // 
-                              setShowSuccess(true);
-                              setDeliveryOtp("");
-                              setCashReceived(false);
-                            }}
-                          >
-                            Confirm Delivered
-                          </button>
+                        <div>
+                          <div className="vo-cname">{o.user_name || "—"}</div>
+                          <div className="vo-cphone">{o.phone || "—"}</div>
                         </div>
                       </div>
-                    </div>
+                    </td>
 
+                    {/* ✅ ITEMS — shows names + meal type chips */}
+                    <td>
+                      {o.items && o.items.length > 0 ? (
+                        <div className="vo-items-preview">
+                          {o.items.slice(0, 2).map((item, i) => {
+                            const mc = mealColor(item.meal_type);
+                            return (
+                              <div key={i} className="vo-item-chip-row">
+                                <span className="vo-item-chip-name">{item.item_name}</span>
+                                <span
+                                  className="vo-item-chip-meal"
+                                  style={{ background: mc.bg, color: mc.color }}
+                                >
+                                  {item.meal_type}
+                                </span>
+                              </div>
+                            );
+                          })}
+                          {o.items.length > 2 && (
+                            <span className="vo-item-more">+{o.items.length - 2} more</span>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="vo-no-items-text">—</span>
+                      )}
+                    </td>
 
-                  )}
+                    {/* TOTAL */}
+                    <td>
+                      <span className="vo-amount">₹{o.amount}</span>
+                    </td>
 
-                  {/* </div> admin-orders ends */}
+                    {/* STATUS */}
+                    <td>
+                      <span className={`vo-status ${cfg.cls}`}>
+                        <i className="vo-dot" style={{ background: cfg.dot }}/>
+                        {o.order_status}
+                      </span>
+                    </td>
 
-
-
-
-                  {/*  */}
-
-
-
-                  {o.order_status === "Delivered" ||
-o.order_status === "Cancelled" ? (
-  <span className="no-action">–</span>
-) : (
-  <>
-    {/* existing buttons logic here */}
-  </>
-)}
-
-                </td>
-              </tr>
-            ))}
+                    {/* ACTIONS */}
+                    <td>
+                      <div className="vo-actions">
+                        <button className="vo-btn-view" onClick={() => openModal(o)}>
+                          View
+                        </button>
+                        {o.order_status === "Pending" && (
+                          <button className="vo-btn-prepare"
+                            onClick={() => updateOrderStatus(o.id, "Preparing")}>
+                            Prepare
+                          </button>
+                        )}
+                        {o.order_status === "Preparing" && (
+                          <button className="vo-btn-out"
+                            onClick={() => updateOrderStatus(o.id, "Out for Delivery")}>
+                            Ship
+                          </button>
+                        )}
+                        {o.order_status === "Out for Delivery" && (
+                          <button className="vo-btn-deliver" onClick={() => openModal(o)}>
+                            Deliver
+                          </button>
+                        )}
+                        {(o.order_status === "Delivered" || o.order_status === "Cancelled") && (
+                          <span className="vo-no-action">—</span>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
           </tbody>
         </table>
 
+        {/* ── PAGINATION ── */}
         {totalPages > 1 && (
-          <div className="pagination">
-            <button
+          <div className="vo-pagination">
+            <button className="vo-page-btn"
               disabled={currentPage === 1}
-              onClick={() => setCurrentPage((p) => p - 1)}
-            >
-              ← Previous
+              onClick={() => setCurrentPage((p) => p - 1)}>
+              ← Prev
             </button>
-
-            <span>
-              Page {currentPage} of {totalPages}
-            </span>
-
-            <button
+            <div className="vo-page-numbers">
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+                <button
+                  key={p}
+                  className={`vo-page-num ${currentPage === p ? "active" : ""}`}
+                  onClick={() => setCurrentPage(p)}>
+                  {p}
+                </button>
+              ))}
+            </div>
+            <button className="vo-page-btn"
               disabled={currentPage === totalPages}
-              onClick={() => setCurrentPage((p) => p + 1)}
-            >
+              onClick={() => setCurrentPage((p) => p + 1)}>
               Next →
             </button>
           </div>
         )}
-
       </div>
 
+      {/* ════════════════════════════════════════════
+          ORDER DETAILS MODAL
+      ════════════════════════════════════════════ */}
+      {showModal && selectedOrder && (
+        <div className="vo-modal-overlay" onClick={closeModal}>
+          <div className="vo-modal" onClick={(e) => e.stopPropagation()}>
 
+            {/* Modal Header */}
+            <div className="vo-modal-header">
+              <div>
+                <h2 className="vo-modal-title">Order Details</h2>
+                <p className="vo-modal-sub">
+                  Order #{selectedOrder.id} ·{" "}
+                  {new Date(selectedOrder.created_at).toLocaleDateString("en-IN", {
+                    day: "2-digit", month: "short", year: "numeric",
+                  })}
+                </p>
+              </div>
+              <div className="vo-modal-header-right">
+                <span className={`vo-status ${getStatusCfg(selectedOrder.order_status).cls}`}>
+                  <i className="vo-dot"
+                    style={{ background: getStatusCfg(selectedOrder.order_status).dot }}/>
+                  {selectedOrder.order_status}
+                </span>
+                <button className="vo-modal-close" onClick={closeModal}>
+                  <FiX size={18}/>
+                </button>
+              </div>
+            </div>
+
+            {/* Modal Body */}
+            <div className="vo-modal-body">
+
+              {/* Row 1: Customer + Payment */}
+              <div className="vo-modal-grid">
+
+                {/* Customer */}
+                <div className="vo-info-card">
+                  <div className="vo-info-card-header">
+                    <FiUser size={14}/> Customer Information
+                  </div>
+                  <div className="vo-info-row">
+                    <span>Name</span>
+                    <strong>{selectedOrder.user_name || "—"}</strong>
+                  </div>
+                  <div className="vo-info-row">
+                    <span>Phone</span>
+                    <strong>{selectedOrder.phone || "—"}</strong>
+                  </div>
+                  <div className="vo-info-row align-top">
+                    <span><FiMapPin size={11}/> Address</span>
+                    <strong className="vo-address">{selectedOrder.address || "—"}</strong>
+                  </div>
+                </div>
+
+                {/* Payment */}
+                <div className="vo-info-card">
+                  <div className="vo-info-card-header">
+                    <FiCreditCard size={14}/> Payment Information
+                  </div>
+                  <div className="vo-info-row">
+                    <span>Method</span>
+                    <strong className="vo-payment-badge">
+                      {selectedOrder.payment_method || "Online"}
+                    </strong>
+                  </div>
+                  <div className="vo-info-row">
+                    <span>Status</span>
+                    <strong className={`vo-pay-status ${
+                      selectedOrder.payment_status === "Paid" ? "paid" : "pending"
+                    }`}>
+                      {selectedOrder.payment_status || "—"}
+                    </strong>
+                  </div>
+                  <div className="vo-info-row">
+                    <span>Order Total</span>
+                    <strong className="vo-grand-total-small">₹{selectedOrder.amount}</strong>
+                  </div>
+                </div>
+              </div>
+
+              {/* Row 2: Ordered Items */}
+              <div className="vo-items-card">
+                <div className="vo-info-card-header">
+                  <FiShoppingBag size={14}/> Ordered Items
+                  <span className="vo-item-count">
+                    {selectedOrder.items?.length || 0} item{selectedOrder.items?.length !== 1 ? "s" : ""}
+                  </span>
+                </div>
+
+                {selectedOrder.items && selectedOrder.items.length > 0 ? (
+                  <>
+                    <div className="vo-items-list">
+                      {selectedOrder.items.map((item, idx) => {
+                        const mc = mealColor(item.meal_type);
+                        return (
+                          <div key={idx} className="vo-item-row">
+
+                            {/* Image */}
+                            <div className="vo-item-img-wrap">
+                              {item.image ? (
+                                <img
+                                  src={item.image}
+                                  alt={item.item_name}
+                                  className="vo-item-img"
+                                  onError={(e) => {
+                                    e.target.style.display = "none";
+                                    e.target.nextSibling.style.display = "flex";
+                                  }}
+                                />
+                              ) : null}
+                              <div
+                                className="vo-item-img-fallback"
+                                style={{ display: item.image ? "none" : "flex" }}
+                              >
+                                🍽️
+                              </div>
+                            </div>
+
+                            {/* Name + meal tag */}
+                            <div className="vo-item-details">
+                              <div className="vo-item-name">{item.item_name}</div>
+                              <div className="vo-item-meta">
+                                <span
+                                  className="vo-meal-tag"
+                                  style={{ background: mc.bg, color: mc.color }}
+                                >
+                                  {item.meal_type}
+                                </span>
+                                {item.food_type && (
+                                  <span className={`vo-food-type ${
+                                    item.food_type?.toLowerCase() === "veg" ? "veg" : "nonveg"
+                                  }`}>
+                                    {item.food_type}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Qty × Price = Total */}
+                            <div className="vo-item-pricing">
+                              <div className="vo-item-unit">
+                                {item.quantity} × ₹{item.price}
+                              </div>
+                              <div className="vo-item-total">
+                                ₹{(item.price * item.quantity).toFixed(2)}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Grand Total Block */}
+                    <div className="vo-grand-total">
+                      <div className="vo-gt-row sub">
+                        <span>
+                          Subtotal ({selectedOrder.items.length} item{selectedOrder.items.length !== 1 ? "s" : ""})
+                        </span>
+                        <span>
+                          ₹{selectedOrder.items
+                            .reduce((s, i) => s + i.price * i.quantity, 0)
+                            .toFixed(2)}
+                        </span>
+                      </div>
+                      <div className="vo-gt-divider"/>
+                      <div className="vo-gt-row final">
+                        <span>Grand Total</span>
+                        <span>₹{Number(selectedOrder.amount).toFixed(2)}</span>
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <div className="vo-no-items-block">
+                    <FiPackage size={36}/>
+                    <p>No item details available</p>
+                    <small>Items may not have been saved at order time</small>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="vo-modal-footer">
+              <button className="vo-modal-cancel" onClick={closeModal}>Close</button>
+
+              {selectedOrder.order_status === "Pending" && (
+                <button className="vo-modal-prepare"
+                  onClick={() => { updateOrderStatus(selectedOrder.id, "Preparing"); closeModal(); }}>
+                  Start Preparing
+                </button>
+              )}
+              {selectedOrder.order_status === "Preparing" && (
+                <button className="vo-modal-ship"
+                  onClick={() => { updateOrderStatus(selectedOrder.id, "Out for Delivery"); closeModal(); }}>
+                  Mark Out for Delivery
+                </button>
+              )}
+              {selectedOrder.order_status === "Out for Delivery" && (
+                <button className="vo-modal-confirm" onClick={handleConfirmDelivered}>
+                  ✓ Confirm Delivered
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
