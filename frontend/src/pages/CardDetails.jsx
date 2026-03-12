@@ -276,7 +276,19 @@ useEffect(() => {
                   onClick={() => navigate(`/card-details/${s.id}`)}
                 >
                   <div className="suggestion-img-wrap">
-                    <img src={s.image} alt={s.name} />
+                    <img
+  src={
+    (() => {
+      try {
+        const parsed = JSON.parse(s.image);
+        return Array.isArray(parsed) ? parsed[0] : s.image;
+      } catch {
+        return s.image;
+      }
+    })()
+  }
+  alt={s.name}
+/>
                   </div>
                   <div className="suggestion-body">
                     <h4>{s.name}</h4>

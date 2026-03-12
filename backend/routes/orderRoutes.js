@@ -762,35 +762,28 @@ router.get("/:id", verifyToken, async (req, res) => {
 
 router.post("/bill-preview", verifyToken, async (req, res) => {
   try {
+
+    console.log("User:", req.user);
+
     const { cart } = req.body;
 
     if (!Array.isArray(cart) || cart.length === 0) {
       return res.status(400).json({ message: "Cart empty" });
     }
 
-    /* GET MENU DATA */
     const ids = cart.map(i => Number(i.id)).filter(Boolean);
 
-    if (ids.length === 0) {
-      return res.status(400).json({ message: "Invalid cart items" });
-    }
-
     const [items] = await db.query(
-      `SELECT id, price, name FROM menu WHERE id IN (?)`,
+      "SELECT id, price, name FROM menu WHERE id IN (?)",
       [ids]
     );
 
-    if (!items.length) {
-      return res.status(404).json({ message: "Menu items not found" });
-    }
-
-    /* CONFIG */
-    const [configRows] = await db.query(`SELECT * FROM app_config`);
+    const [configRows] = await db.query("SELECT * FROM app_config");
 
     const config = {
       delivery_charge: 0,
       handling_charge: 0,
-      gst_percent: 0,
+      gst_percent: 5
     };
 
     configRows.forEach(c => {
@@ -800,19 +793,19 @@ router.post("/bill-preview", verifyToken, async (req, res) => {
     let itemTotal = 0;
 
     const detailedItems = items.map(dbItem => {
+
       const cartItem = cart.find(c => Number(c.id) === Number(dbItem.id));
 
       const quantity = Number(cartItem?.quantity || 1);
-      const price = Number(dbItem.price || 0);
 
-      const total = price * quantity;
+      const total = dbItem.price * quantity;
 
       itemTotal += total;
 
       return {
         id: dbItem.id,
         name: dbItem.name,
-        price,
+        price: dbItem.price,
         quantity,
         total
       };
@@ -822,22 +815,27 @@ router.post("/bill-preview", verifyToken, async (req, res) => {
 
     const grandTotal =
       itemTotal +
-      Number(config.delivery_charge) +
-      Number(config.handling_charge) +
+      config.delivery_charge +
+      config.handling_charge +
       gst;
 
     res.json({
       items: detailedItems,
       itemTotal,
-      deliveryCharge: Number(config.delivery_charge),
-      handlingCharge: Number(config.handling_charge),
+      deliveryCharge: config.delivery_charge,
+      handlingCharge: config.handling_charge,
       gst,
       grandTotal
     });
 
   } catch (err) {
+
     console.error("Bill preview error:", err);
-    res.status(500).json({ message: "Bill preview failed" });
+
+    res.status(500).json({
+      message: "Bill preview failed"
+    });
+
   }
 });
 
@@ -853,7 +851,7 @@ router.post("/verify", async (req, res) => {
      WHERE id = ?`,
     [order_id]
   );
-
+      
   res.json({ success: true });
 });
 

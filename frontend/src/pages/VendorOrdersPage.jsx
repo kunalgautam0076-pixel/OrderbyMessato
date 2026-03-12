@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import socket from "../socket";
-import axios from "axios";
 import API from "../utils/api";
 import {
   FiFilter, FiChevronDown, FiCheckCircle,
@@ -192,12 +191,15 @@ const VendorOrdersPage = () => {
     const statusOk =
       statusFilter === "all" ||
       o.order_status?.toLowerCase() === statusFilter.toLowerCase();
+      statusFilter === "all" ||
+      o.order_status?.toLowerCase() === statusFilter.toLowerCase();
     const searchOk =
       o.user_name?.toLowerCase().includes(search.toLowerCase()) ||
       String(o.id).includes(search);
     return statusOk && searchOk;
   });
 
+  const totalPages      = Math.ceil(filteredOrders.length / ITEMS_PER_PAGE);
   const totalPages      = Math.ceil(filteredOrders.length / ITEMS_PER_PAGE);
   const paginatedOrders = filteredOrders.slice(
     (currentPage - 1) * ITEMS_PER_PAGE,

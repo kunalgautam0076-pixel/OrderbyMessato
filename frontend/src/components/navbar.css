@@ -4,7 +4,7 @@
 * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Plus Jakarta Sans", "Segoe UI", sans-serif; }
 
 /* ===============================
-   NAVBAR BASE
+   NAVBAR BASE — desktop
 ================================= */
 .navbar {
   position: fixed;
@@ -15,6 +15,9 @@
   justify-content: space-between;
   padding: 0 60px;
   height: 68px;
+  background: linear-gradient(90deg, #fafcff 0%, #f4f8ff 30%, #e8f1ff 60%, #d6e6ff 85%, #c4dbff 100%);
+  border-bottom: 1px solid rgba(186,214,250,0.6);
+  box-shadow: 0 4px 16px rgba(0,0,0,0.05);
   background: linear-gradient(90deg, #fafcff 0%, #f4f8ff 30%, #e8f1ff 60%, #d6e6ff 85%, #c4dbff 100%);
   border-bottom: 1px solid rgba(186,214,250,0.6);
   box-shadow: 0 4px 16px rgba(0,0,0,0.05);
@@ -49,6 +52,7 @@
   background-clip: unset; -webkit-background-clip: unset; box-shadow: 0 1px 4px rgba(59,130,246,0.12);
 }
 
+/* ── Shop pill ── */
 .vnd-shop-pill {
   display: flex; align-items: center; gap: 9px;
   border-radius: 12px; padding: 6px 14px;
@@ -481,6 +485,15 @@
   .search-bar { max-width: 360px; }
 }
 
+
+/* ═══════════════════════════════════════════════════════════
+   MOBILE  ≤768px
+   The navbar has 3 direct children: .nav-left .nav-center .nav-right
+   We use CSS Grid to place them in 2 rows:
+     Row 1: nav-left (logo+location)  |  nav-right (icons)
+     Row 2: nav-center (search) spans full width
+   Nothing wraps, nothing is cut.
+═══════════════════════════════════════════════════════════ */
 @media (max-width: 768px) {
   .navbar:not(.navbar--vendor) {
     display: grid;

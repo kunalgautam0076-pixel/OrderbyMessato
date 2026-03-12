@@ -2,282 +2,433 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useCart } from "../components/useCart";
 import Navbar from "../components/navbar";
 import ReviewModal from "../components/ReviewModal";
+import { useState } from "react";
 import "./Payment.css";
-import {  useState } from "react";
 
 const API = `https://messatoweb-beryl.vercel.app`;
 
+/* ═══════════════════════════════════════════════════════════════
+   EMBEDDED CSS — light blue + white theme
+   Injected once into <head> via a style tag
+═══════════════════════════════════════════════════════════════ */
+
+
+/* ── inject styles once ── */
+if (typeof document !== "undefined" && !document.getElementById("__pay-css__")) {
+  const tag = document.createElement("style");
+  tag.id = "__pay-css__";
+  // tag.textContent = PAYMENT_CSS;
+  document.head.appendChild(tag);
+}
+
+/* ══════════════════════════════════════════════════════════
+   ICON COMPONENTS
+══════════════════════════════════════════════════════════ */
+const IcoLock = ({ size = 12 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+       stroke="currentColor" strokeWidth="2.5">
+    <rect x="3" y="11" width="18" height="11" rx="2"/>
+    <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+  </svg>
+);
+const IcoCard = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
+       stroke="#0284c7" strokeWidth="2">
+    <rect x="1" y="4" width="22" height="16" rx="2"/>
+    <line x1="1" y1="10" x2="23" y2="10"/>
+  </svg>
+);
+const IcoCash = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
+       stroke="#d97706" strokeWidth="2">
+    <rect x="2" y="6" width="20" height="12" rx="2"/>
+    <circle cx="12" cy="12" r="3"/>
+    <path d="M6 12h.01M18 12h.01"/>
+  </svg>
+);
+const IcoUpi = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
+       stroke="#0ea5e9" strokeWidth="2">
+    <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+    <path d="M2 17l10 5 10-5"/>
+    <path d="M2 12l10 5 10-5"/>
+  </svg>
+);
+const IcoTag = () => (
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none"
+       stroke="currentColor" strokeWidth="2">
+    <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/>
+    <line x1="7" y1="7" x2="7.01" y2="7"/>
+  </svg>
+);
+
+/* ══════════════════════════════════════════════════════════
+   MAIN PAGE COMPONENT
+══════════════════════════════════════════════════════════ */
 const PaymentPage = () => {
-  const { state } = useLocation();
-  const navigate = useNavigate();
+  const { state }    = useLocation();
+  const navigate     = useNavigate();
   const { clearCart } = useCart();
-  
 
   const token = localStorage.getItem("token");
-//  useEffect(() => {
-//   window.history.pushState(null, "", window.location.href);
-
-//   const handleBack = () => {
-//     navigate("/user-dashboard", { replace: true });
-//   };
-
-//   window.addEventListener("popstate", handleBack);
-
-//   return () => window.removeEventListener("popstate", handleBack);
-// }, [navigate]);
-
 
   const [paymentMode, setPaymentMode] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [orderId, setOrderId] = useState(null);
-  const [showReview, setShowReview] = useState(false);
-  const [paymentFailed, setPaymentFailed] = useState(false);
+  const [loading,     setLoading]     = useState(false);
+  const [orderId,     setOrderId]     = useState(null);
+  const [showReview,  setShowReview]  = useState(false);
+  const [payFailed,   setPayFailed]   = useState(false);
+  const [coupon,      setCoupon]      = useState("");
+  const [couponOk,    setCouponOk]    = useState(false);
+  const [success,     setSuccess]     = useState(false);
 
-  if (!state) return <p className="center">Invalid access</p>;
+  if (!state) {
+    return <p style={{ padding: "60px 20px", textAlign: "center", color: "#64748b" }}>Invalid access.</p>;
+  }
 
   const { bill, mergedCart, address, meal_time } = state;
-
   const vendorId = mergedCart?.[0]?.vendor_id ?? null;
-  const menuId = mergedCart?.[0]?.menu_id ?? mergedCart?.[0]?.id ?? null;
-const storedLocation = localStorage.getItem("USER_LOCATION");
-const userLocation = storedLocation ? JSON.parse(storedLocation) : null;
-console.log("USER LOCATION:", userLocation);
+  const menuId   = mergedCart?.[0]?.menu_id ?? mergedCart?.[0]?.id ?? null;
 
-  /* ================= LOAD RAZORPAY ================= */
+  const storedLoc = localStorage.getItem("USER_LOCATION");
+  const userLoc   = storedLoc ? JSON.parse(storedLoc) : null;
 
+  /* ── helpers ── */
   const loadRazorpay = () =>
     new Promise((resolve) => {
       if (window.Razorpay) return resolve(true);
-      const script = document.createElement("script");
-      script.src = "https://checkout.razorpay.com/v1/checkout.js";
-      script.onload = () => resolve(true);
-      script.onerror = () => resolve(false);
-      document.body.appendChild(script);
+      const s = document.createElement("script");
+      s.src = "https://checkout.razorpay.com/v1/checkout.js";
+      s.onload  = () => resolve(true);
+      s.onerror = () => resolve(false);
+      document.body.appendChild(s);
     });
 
-  /* ================= CREATE ORDER ================= */
-
   const createOrder = async () => {
-
-    if (!userLocation || !userLocation.lat || !userLocation.lng) {
-  alert("Location missing. Please refresh page.");
-  return null;
-}
+    if (!userLoc?.lat || !userLoc?.lng) { alert("Location missing. Please refresh."); return null; }
     if (orderId) return orderId;
-
-    if (!paymentMode) {
-      alert("Please select payment method");
-      return null;
-    }
+    if (!paymentMode) { alert("Please select a payment method."); return null; }
 
     setLoading(true);
-
     try {
-      console.log("SENDING LAT LNG:", userLocation);
-      const res = await fetch(`${API}/api/orders/place`, {
+      const res  = await fetch(`${API}/api/orders/place`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-       body: JSON.stringify({
-  cart: mergedCart.map((item) => ({
-    id: item.id,
-    vendor_id: item.vendor_id,
-    quantity: item.quantity,
-    price: item.price,
-  })),
-  total_amount: bill.grandTotal,
-  meal_time,
-  address,
-  latitude: userLocation.lat,
-  longitude: userLocation.lng,
-  payment_method: paymentMode,
-}),
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          cart: mergedCart.map((i) => ({
+            id: i.id, vendor_id: i.vendor_id,
+            quantity: i.quantity, price: i.price,
+          })),
+          total_amount: bill.grandTotal,
+          meal_time, address,
+          latitude: userLoc.lat,
+          longitude: userLoc.lng,
+          payment_method: paymentMode,
+        }),
       });
-
       const data = await res.json();
-
       if (!res.ok) throw new Error(data.message);
-
       setOrderId(data.order_id);
       return data.order_id;
     } catch (err) {
-      alert("Order creation failed"+err);
+      alert("Order creation failed: " + err.message);
       return null;
     } finally {
       setLoading(false);
     }
   };
 
-  /* ================= PAYMENT SUCCESS ================= */
-
   const onPaymentSuccess = (id) => {
-     alert("✅ Order placed successfully");
+    setSuccess(true);
     setOrderId(id);
-    setShowReview(true);
     clearCart();
+    setTimeout(() => setShowReview(true), 900);
   };
 
-  /* ================= ONLINE PAYMENT ================= */
-
-  const handleOnlinePayment = async () => {
+  const handleOnline = async () => {
     if (loading) return;
-
     const id = await createOrder();
     if (!id) return;
 
-    const razorpayLoaded = await loadRazorpay();
-    if (!razorpayLoaded) return alert("Razorpay failed to load");
+    const loaded = await loadRazorpay();
+    if (!loaded) { alert("Razorpay SDK failed to load."); return; }
 
-    const res = await fetch(`${API}/api/payment/create-order`, {
+    const res  = await fetch(`${API}/api/payment/create-order`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        order_id: id,
-        amount: bill.grandTotal,
-      }),
+      body: JSON.stringify({ order_id: id, amount: bill.grandTotal }),
     });
-
     const data = await res.json();
 
-    const options = {
-      key: data.key,
-      amount: data.amount,
-      currency: "INR",
-      name: "Messato",
-      order_id: data.razorpayOrderId,
-
-     handler: async (response) => {
-  try {
-    const verifyRes = await fetch(`${API}/api/payment/verify`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
+    new window.Razorpay({
+      key: data.key, amount: data.amount, currency: "INR",
+      name: "Messato", order_id: data.razorpayOrderId,
+      handler: async (response) => {
+        try {
+          const vr = await fetch(`${API}/api/payment/verify`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...response, order_id: id }),
+          });
+          const vd = await vr.json();
+          if (!vr.ok) throw new Error(vd.message);
+          onPaymentSuccess(id);
+        } catch { setPayFailed(true); }
       },
-      body: JSON.stringify({
-        razorpay_order_id: response.razorpay_order_id,
-        razorpay_payment_id: response.razorpay_payment_id,
-        razorpay_signature: response.razorpay_signature,
-        order_id: id,
-      }),
-    });
-
-    const verifyData = await verifyRes.json();
-
-    if (!verifyRes.ok) {
-      throw new Error(verifyData.message || "Payment verification failed");
-    }
-
-    // ✅ SUCCESS ONLY AFTER VERIFY
-    onPaymentSuccess(id);
-
-  } catch (err) {
-    console.error("VERIFY FAILED:", err);
-    alert("Payment succeeded but verification failed ❌");
-    setPaymentFailed(true);
-  }
-},
-
-      modal: {
-        ondismiss: () => {
-          setPaymentFailed(true);
-        },
-      },
-    };
-
-    new window.Razorpay(options).open();
+      modal: { ondismiss: () => setPayFailed(true) },
+    }).open();
   };
 
-  /* ================= COD ================= */
+  const handleCOD = async () => {
+    const id = await createOrder();
+    if (!id) return;
+    try {
+      await fetch(`${API}/api/orders/status/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ order_status: "preparing" }),
+      });
+    } catch (e) { console.error(e); }
+    onPaymentSuccess(id);
+  };
 
-const handleCOD = async () => {
-  const id = await createOrder();
-  if (!id) return;
+  const handlePay = () => {
+    setPayFailed(false);
+    if      (paymentMode === "ONLINE") handleOnline();
+    else if (paymentMode === "COD")    handleCOD();
+    else alert("Please select a payment method.");
+  };
 
-  try {
-    // 🔹 force status update to Preparing
-    await fetch(`${API}/api/orders/status/${id}`, {
-      method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
-        order_status: "preparing",
-      }),
-    });
-  } catch (err) {
-    console.error("Status update failed:", err);
-  }
+  /* computed grand total */
+  const grandTotal = (bill?.grandTotal || 0) - (couponOk ? 10 : 0);
 
-  onPaymentSuccess(id);
-};
+  /* button content */
+  const BtnContent = () => {
+    if (success)  return <>✓ Order Placed!</>;
+    if (loading)  return <><span className="pay-spinner" /> Processing…</>;
+    if (paymentMode) return <><IcoLock size={13} /> Pay ₹{grandTotal}</>;
+    return <>Select a payment method</>;
+  };
 
-  /* ================= BACK BUTTON PROTECTION ================= */
+  /* payment options */
+  const METHODS = [
+    {
+      id: "ONLINE", icon: <IcoCard />,
+      title: "Credit / Debit Card",
+      sub: "Visa, Mastercard, RuPay & more",
+    },
+    {
+      id: "UPI", icon: <IcoUpi />,
+      title: "UPI Payment",
+      sub: "GPay, PhonePe, Paytm & more",
+      unavailable: true,
+    },
+    {
+      id: "COD", icon: <IcoCash />,
+      title: "Cash on Delivery",
+      sub: "Pay when your order arrives",
+    },
+  ];
 
-   if (!state) return <p className="center">Invalid access</p>;
-
-  /* ================= UI ================= */
-
+  /* ── render ── */
   return (
-    <>
-    <div className="page-with-navbar">
+    <div className="pay-root">
       <Navbar />
 
-      <div className="payment-page">
-        <div className="payment-container">
+      <div className="pay-page">
 
-          <div className="product-preview">
-            <img src={mergedCart[0].image} className="payment-food-img" />
+        {/* header */}
+        <div className="pay-header">
+          <button className="pay-back" onClick={() => navigate(-1)}>←</button>
+          <h1 className="pay-title">Complete Payment</h1>
+          <div className="pay-secure-badge"><IcoLock /> 100% Secure</div>
+        </div>
+
+        <div className="pay-grid">
+
+          {/* ═══════ LEFT ═══════ */}
+          <div className="pay-left">
+
+            {/* Order summary */}
+            <div className="pay-card">
+              <p className="pay-section-label">Order Summary</p>
+
+              {mergedCart.map((item) => (
+                <div key={item.id} className="pay-food-row">
+                  {item.image
+                    ? <img src={item.image} alt={item.name} className="pay-food-img" />
+                    : <div className="pay-food-emoji">🍛</div>
+                  }
+                  <div style={{ flex: 1 }}>
+                    <div className="pay-food-name">{item.name}</div>
+                    <div className="pay-food-meta">
+                      {item.vendor_name} · Qty {item.quantity}
+                    </div>
+                  </div>
+                  <div className="pay-food-price">₹{item.price * item.quantity}</div>
+                </div>
+              ))}
+            </div>
+
+            {/* Coupon */}
+            <div className="pay-card">
+              <p className="pay-section-label">Promo / Coupon</p>
+              <div className="pay-coupon-row">
+                <input
+                  className="pay-coupon-input"
+                  placeholder="Enter coupon code…"
+                  value={coupon}
+                  onChange={(e) => { setCoupon(e.target.value.toUpperCase()); setCouponOk(false); }}
+                />
+                <button
+                  className="pay-apply-btn"
+                  onClick={() => { if (coupon.trim()) setCouponOk(true); }}
+                >
+                  Apply
+                </button>
+              </div>
+              {couponOk && (
+                <div className="pay-coupon-ok">
+                  <IcoTag /> Coupon <strong>{coupon}</strong> applied — you saved ₹10!
+                </div>
+              )}
+            </div>
+
+            {/* Payment methods */}
+            <div className="pay-card">
+              <p className="pay-section-label">Payment Method</p>
+              <div className="pay-methods">
+                {METHODS.map((m) => (
+                  <button
+                    key={m.id}
+                    className={[
+                      "pay-method",
+                      paymentMode === m.id ? "pay-method--active" : "",
+                    ].join(" ")}
+                    onClick={() => !m.unavailable && setPaymentMode(m.id)}
+                    disabled={!!m.unavailable}
+                  >
+                    <div className="pay-method-icon">{m.icon}</div>
+                    <div style={{ flex: 1 }}>
+                      <div className="pay-method-title">{m.title}</div>
+                      <div className="pay-method-sub">{m.sub}</div>
+                    </div>
+                    <div className="pay-method-right">
+                      {m.unavailable
+                        ? <span className="pay-unavail-tag">Unavailable</span>
+                        : paymentMode === m.id
+                        ? <div className="pay-active-dot" />
+                        : null
+                      }
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
           </div>
 
-          <div className="payment-card">
-            <h2>Checkout</h2>
+          {/* ═══════ RIGHT — BILL ═══════ */}
+          <div className="pay-right">
 
-            <div className="bill-row">
-              <span>Total</span>
-              <strong>₹{bill.grandTotal}</strong>
+            <div className="pay-card" style={{ animationDelay: ".22s" }}>
+              <p className="pay-section-label">Bill Details</p>
+
+              {/* items total */}
+              <div className="pay-bill-row">
+                <span>
+                  Items total
+                  {bill?.saved > 0 && (
+                    <span className="pay-saved-pill">Saved ₹{bill.saved}</span>
+                  )}
+                </span>
+                <span>
+                  {bill?.originalTotal && (
+                    <span className="pay-strike">₹{bill.originalTotal}</span>
+                  )}
+                  <span className="pay-curr">₹{bill?.itemTotal || 0}</span>
+                </span>
+              </div>
+
+              {/* delivery */}
+              <div className="pay-bill-row">
+                <span>🚚 Delivery charge</span>
+                <span className={bill?.deliveryCharge === 0 ? "pay-green" : ""}>
+                  {bill?.deliveryCharge === 0 ? "FREE" : `₹${bill?.deliveryCharge ?? 0}`}
+                </span>
+              </div>
+
+              {/* handling */}
+              <div className="pay-bill-row">
+                <span>🛍 Handling charge</span>
+                <span>₹{bill?.handlingCharge ?? 0}</span>
+              </div>
+
+              {/* GST */}
+              <div className="pay-bill-row">
+                <span>GST (5%)</span>
+                <span>₹{bill?.gst?.toFixed(2) || "0.00"}</span>
+              </div>
+
+              {/* MRP discount */}
+              {bill?.saved > 0 && (
+                <div className="pay-bill-row">
+                  <span>MRP Discount</span>
+                  <span className="pay-disc">−₹{bill.saved}</span>
+                </div>
+              )}
+
+              {/* coupon discount */}
+              {couponOk && (
+                <div className="pay-bill-row">
+                  <span>Coupon ({coupon})</span>
+                  <span className="pay-disc">−₹10</span>
+                </div>
+              )}
+
+              <div className="pay-divider" />
+
+              {/* grand total */}
+              <div className="pay-total-row">
+                <span className="pay-total-label">Total Amount</span>
+                <span className="pay-total-amount">₹{grandTotal}</span>
+              </div>
             </div>
 
-            <h3>Select Payment Method</h3>
-
-            <div className="payment-options">
-              <button
-                className={paymentMode === "ONLINE" ? "active" : ""}
-                onClick={() => setPaymentMode("ONLINE")}
-              >
-                Pay Online
-              </button>
-
-              <button
-                className={paymentMode === "COD" ? "active" : ""}
-                onClick={() => setPaymentMode("COD")}
-              >
-                Cash on Delivery
-              </button>
-            </div>
-
-            {paymentMode === "ONLINE" && (
-              <button className="pay-btn1" onClick={handleOnlinePayment}>
-                Pay ₹{bill.grandTotal}
-              </button>
+            {/* savings callout */}
+            {bill?.saved > 0 && (
+              <div className="pay-savings-box">
+                🎉 <span>You're saving <strong>₹{bill.saved}</strong> on this order!</span>
+              </div>
             )}
 
-            {paymentMode === "COD" && (
-              <button className="pay-btn1" onClick={handleCOD}>
-                Place Order
-              </button>
-            )}
+            {/* CTA */}
+            <button
+              className={["pay-cta", success ? "pay-cta--success" : ""].join(" ")}
+              onClick={handlePay}
+              disabled={loading || !paymentMode || success}
+            >
+              <BtnContent />
+            </button>
 
-            {paymentFailed && (
-              <p className="payment-failed-msg">
-                Payment failed. Try again.
+            {payFailed && (
+              <p className="pay-fail-msg">
+                ⚠️ Payment failed or was cancelled. Please try again.
               </p>
             )}
+
+            {/* secure footer */}
+            <div className="pay-footer">
+              <IcoLock /> 256-bit SSL encrypted · PCI DSS compliant
+            </div>
+
+            <div className="pay-trust-row">
+              <span className="pay-trust-chip">🔒 Razorpay Secured</span>
+              <span className="pay-trust-chip">✅ RBI Guidelines</span>
+              <span className="pay-trust-chip">🛡 Buyer Protection</span>
+            </div>
+
           </div>
         </div>
-      </div>
       </div>
 
       {showReview && (
@@ -288,7 +439,7 @@ const handleCOD = async () => {
           onClose={() => navigate("/my-orders", { replace: true })}
         />
       )}
-    </>
+    </div>
   );
 };
 

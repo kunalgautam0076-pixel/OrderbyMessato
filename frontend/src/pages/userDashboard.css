@@ -46,7 +46,7 @@
 }
 
 @media (max-width: 768px) {
-  :root { --navbar-height: 148px; }
+  :root { --navbar-height: 100px; }
 }
 
 /* ═══════════════════════════════════════════════════
@@ -447,12 +447,12 @@
 ═══════════════════════════════════════════════════ */
 @media (max-width: 1024px) {
   .userdashboard-content {
-    padding-top: 24px;
-    padding-bottom: 48px;
+    padding-top: 10px;
+    padding-bottom: 0px;
   }
 
   .userdashboard-content section {
-    margin-bottom: 36px;
+    margin-bottom: 10px;
   }
 
   .vendor-grid {
@@ -466,8 +466,8 @@
 ═══════════════════════════════════════════════════ */
 @media (max-width: 768px) {
   .userdashboard-content {
-    padding-top: 18px;
-    padding-bottom: 36px;
+    padding-top: 1px;
+    padding-bottom: 10px;
   }
 
   .userdashboard-content section {
@@ -500,10 +500,10 @@
    RESPONSIVE — SMALL MOBILE
 ═══════════════════════════════════════════════════ */
 @media (max-width: 480px) {
-  :root { --tab-height: 50px; }
+  :root { --tab-height: 10px; }
 
   .userdashboard-content {
-    padding-top: 14px;
+    padding-top: 10px;
     padding-bottom: 28px;
   }
 
