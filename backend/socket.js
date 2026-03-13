@@ -1,5 +1,5 @@
 const db = require("./config/db"); // MySQL connection
-
+let _io = null;
 module.exports = (io) => {
   io.on("connection", (socket) => {
     console.log("🟢 Socket connected:", socket.id);
@@ -86,3 +86,4 @@ const [[order]] = await db.query(
     });
   });
 };
+module.exports.getIO = () => _io;

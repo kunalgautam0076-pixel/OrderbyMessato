@@ -9,6 +9,7 @@ import BreakfastTab from "../components/breakFastTab";
 import DinnerTab from "../components/DinnerTab";
 import Footer from "../components/footer";
 import GlobalCartPopup from "./Globalcartpopup";
+import CartDrawer from "../components/CartDrawer";
 
 import "./userDashboard.css";
 
@@ -19,7 +20,7 @@ const UserDashboard = () => {
   const [vendors, setVendors]       = useState([]);
   const [loading, setLoading]       = useState(true);
   const [noLocation, setNoLocation] = useState(false);
-
+  const [cartOpen, setCartOpen] = useState(false);
   const navigate = useNavigate();
 
   const breakfastRef = useRef(null);
@@ -54,7 +55,7 @@ const UserDashboard = () => {
     const fetchVendors = async () => {
       try {
         const res = await fetch(
-          `https://messatoweb-beryl.vercel.app/api/map/nearby?lat=${location.lat}&lng=${location.lng}&radius=1`
+          `https://messatoweb-beryl.vercel.app/api/map/nearby?mealType=${activeTab}&lat=${location.lat}&lng=${location.lng}&radius=1`
         );
         if (!res.ok) throw new Error(`HTTP error ${res.status}`);
         const data = await res.json();
@@ -189,7 +190,11 @@ const UserDashboard = () => {
     </div>
 
     {/* Floating Cart Bar (Swiggy style) */}
-    <GlobalCartPopup />
+    <GlobalCartPopup onOpenCart={() => setCartOpen(true)} />
+      <CartDrawer
+  open={cartOpen}
+  onClose={() => setCartOpen(false)}
+/>
 
     <Footer />
   </>
