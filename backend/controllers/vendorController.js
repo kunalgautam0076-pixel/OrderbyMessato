@@ -719,15 +719,8 @@ const getVendorMenu = async (req, res) => {
 // FIX: Wrap JSON_ARRAYAGG with a CASE to return NULL (→ []) when
 //      there are no items, and use JSON_ARRAYAGG only on non-null rows.
 // ================================================================
-
-/* ================================================================
-   getVendorOrders — VERCEL SAFE VERSION
-   
-   Uses a single JOIN query instead of Promise.all with N+1 queries.
-   Promise.all parallel DB calls crash on Vercel serverless due to
-   connection pool limits.
-================================================================ */
-
+console.log("Vendor ID:", vendorId);
+console.log("Rows fetched:", rows.length);
 const getVendorOrders = async (req, res) => {
   try {
     if (!req.auth || !req.auth.id) {
@@ -736,104 +729,107 @@ const getVendorOrders = async (req, res) => {
 
     const vendorId = req.auth.id;
 
-    /* ── Single query: orders + items joined ── */
     const [rows] = await db.query(
       `
       SELECT
-        o.id              AS order_id,
+        o.id AS order_id,
         o.user_id,
-        o.status          AS order_status,
+        o.status AS order_status,
         o.payment_status,
         o.payment_method,
-        o.total_amount    AS amount,
-        o.item_total,
-        o.delivery_charge,
-        o.handling_charge,
-        o.gst_amount,
+        o.total_amount AS amount,
+        COALESCE(o.item_total,0) AS item_total,
+        COALESCE(o.delivery_charge,0) AS delivery_charge,
+        COALESCE(o.handling_charge,0) AS handling_charge,
+        COALESCE(o.gst_amount,0) AS gst_amount,
         o.address,
         o.created_at,
         o.delivery_otp,
-        o.meal_time       AS meal_type,
-        u.name            AS user_name,
-        u.user_number     AS phone,
+        LOWER(o.meal_time) AS meal_type,
 
-        oi.quantity       AS item_quantity,
-        oi.price          AS item_price,
-        m.id              AS menu_id,
-        m.name            AS item_name,
-        m.image           AS item_image
+        u.name AS user_name,
+        u.user_number AS phone,
+
+        oi.quantity AS item_quantity,
+        oi.price AS item_price,
+
+        m.name AS item_name,
+        m.image AS item_image
 
       FROM orders o
-      LEFT JOIN users u        ON u.id = o.user_id
+      LEFT JOIN users u ON u.id = o.user_id
       LEFT JOIN order_items oi ON oi.order_id = o.id
-      LEFT JOIN menu m         ON m.id = oi.menu_id
+      LEFT JOIN menu m ON m.id = oi.menu_id
+
       WHERE o.vendor_id = ?
-      ORDER BY o.created_at DESC, o.id DESC
+      ORDER BY o.created_at DESC
       `,
       [vendorId]
     );
 
-    /* ── Group rows by order id ── */
     const orderMap = new Map();
 
     for (const row of rows) {
+
       if (!orderMap.has(row.order_id)) {
         orderMap.set(row.order_id, {
-          id:              row.order_id,
-          user_id:         row.user_id,
-          order_status:    row.order_status,
-          payment_status:  row.payment_status,
-          payment_method:  row.payment_method,
-          amount:          Number(row.amount)          || 0,
-          item_total:      Number(row.item_total)      || 0,
+          id: row.order_id,
+          user_id: row.user_id,
+          order_status: row.order_status,
+          payment_status: row.payment_status,
+          payment_method: row.payment_method,
+          amount: Number(row.amount) || 0,
+          item_total: Number(row.item_total) || 0,
           delivery_charge: Number(row.delivery_charge) || 0,
           handling_charge: Number(row.handling_charge) || 0,
-          gst_amount:      Number(row.gst_amount)      || 0,
-          address:         row.address,
-          created_at:      row.created_at,
-          delivery_otp:    row.delivery_otp,
-          meal_type:       row.meal_type,
-          user_name:       row.user_name,
-          phone:           row.phone,
-          items:           [],
+          gst_amount: Number(row.gst_amount) || 0,
+          address: row.address,
+          created_at: row.created_at,
+          delivery_otp: row.delivery_otp,
+          meal_type: row.meal_type,
+          user_name: row.user_name,
+          phone: row.phone,
+          items: []
         });
       }
 
-      /* Add item if it exists */
+      /* Add item if exists */
       if (row.item_name) {
+
         let imageUrl = null;
+
         if (row.item_image) {
           try {
             const parsed = JSON.parse(row.item_image);
-            const first  = Array.isArray(parsed) ? parsed[0] : row.item_image;
+            const first = Array.isArray(parsed) ? parsed[0] : parsed;
+
             imageUrl = String(first).startsWith("http")
               ? first
               : `https://messatoweb-beryl.vercel.app/${String(first).replace(/^\/+/, "")}`;
+
           } catch {
-            imageUrl = String(row.item_image).startsWith("http")
-              ? row.item_image
-              : `https://messatoweb-beryl.vercel.app/${String(row.item_image).replace(/^\/+/, "")}`;
+            imageUrl = row.item_image;
           }
         }
 
         orderMap.get(row.order_id).items.push({
-          name:     row.item_name,
-          price:    Number(row.item_price)    || 0,
+          name: row.item_name,
+          price: Number(row.item_price) || 0,
           quantity: Number(row.item_quantity) || 0,
-          image:    imageUrl,
+          image: imageUrl
         });
       }
     }
 
-    const formatted = Array.from(orderMap.values());
+    const orders = Array.from(orderMap.values());
 
-    return res.json(formatted);
+    return res.json(orders);
 
   } catch (err) {
     console.error("❌ GET VENDOR ORDERS ERROR:", err);
     return res.status(500).json({
       message: "Failed to fetch orders",
-      error:   err.message,
+      error: err.message
     });
   }
 };
@@ -1426,7 +1422,22 @@ const getVendorOrderDetails = async (req, res) => {
 
       if (item.image) {
         try {
-          const parsed = JSON.parse(item.image);
+          let imageUrl = null;
+
+if (row.item_image) {
+  try {
+    const parsed = JSON.parse(row.item_image);
+    const first = Array.isArray(parsed) ? parsed[0] : parsed;
+    imageUrl = String(first);
+  } catch {
+    imageUrl = String(row.item_image);
+  }
+
+  if (!imageUrl.startsWith("http")) {
+    imageUrl =
+      `https://messatoweb-beryl.vercel.app/${imageUrl.replace(/^\/+/, "")}`;
+  }
+}
           images = Array.isArray(parsed) ? parsed : [item.image];
         } catch {
           images = item.image.includes(",")
