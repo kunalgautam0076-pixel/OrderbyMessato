@@ -1,33 +1,277 @@
-const express = require("express");
-const router = express.Router();
+// const express = require("express");
+// const router = express.Router();
 
-const db = require("../config/db");
-const vendorController = require("../controllers/vendorController");
-const upload = require("../middleware/upload");
-const verifyToken = require("../middleware/verifytoken");
+// const db = require("../config/db");
+// const vendorController = require("../controllers/vendorController");
+// const upload = require("../middleware/upload");
+// const verifyToken = require("../middleware/verifytoken");
+// const checkVendorApproved = require("../middleware/checkVendorApproved");
+
+// /* =======================
+//    AUTH ROUTES
+// ======================= */
+// router.post("/signup", vendorController.vendorSignup);
+// router.post("/login", vendorController.vendorLogin);
+
+
+// /* =======================
+//    STATUS CHECK (IMPORTANT)
+// ======================= */
+// router.get("/status", verifyToken, async (req, res) => {
+//   try {
+//     const [rows] = await db.query(
+//       "SELECT status, reject_reason FROM vendors WHERE vendor_id = ?",
+//       [req.auth.id]
+//     );
+
+//     if (!rows.length) {
+//       return res.status(404).json({ message: "Vendor not found" });
+//     }
+
+//     res.json(rows[0]);
+//   } catch (err) {
+//     console.error("STATUS ERROR:", err);
+//     res.status(500).json({ message: "Failed to fetch status" });
+//   }
+// });
+
+
+// /* =======================
+//    DASHBOARD (PROTECTED)
+// ======================= */
+// router.get(
+//   "/dashboard",
+//   verifyToken,
+//   checkVendorApproved,
+//   vendorController.vendorDashboard
+// );
+
+
+// /* =======================
+//    MENU ROUTES (APPROVED ONLY)
+// ======================= */
+// router.post(
+//   "/menu",
+//   verifyToken,
+//   checkVendorApproved,
+//   upload.array("images", 4),
+//   vendorController.addMenu
+// );
+
+// router.get(
+//   "/menu",
+//   verifyToken,
+//   checkVendorApproved,
+//   vendorController.getVendorMenu
+// );
+
+// router.put(
+//   "/menu/:id",
+//   verifyToken,
+//   checkVendorApproved,
+//   upload.array("images", 5),
+//   vendorController.updateMenu
+// );
+
+// router.delete(
+//   "/menu/:id",
+//   verifyToken,
+//   checkVendorApproved,
+//   vendorController.deleteMenu
+// );
+
+
+// /* =======================
+//    ORDER ROUTES (APPROVED ONLY)
+//    ⚠️  IMPORTANT: /orders  must come BEFORE  /orders/:id
+//    otherwise Express matches "orders" as the :id param
+// ======================= */
+// router.get(
+//   "/orders",
+//   verifyToken,
+//   checkVendorApproved,
+//   vendorController.getVendorOrders
+// );
+
+// // ✅ FIXED: moved below /orders  +  added checkVendorApproved
+// router.get("/orders/:id", verifyToken, getVendorOrderDetails);
+
+// router.put(
+//   "/orders/:id",
+//   verifyToken,
+//   checkVendorApproved,
+//   vendorController.updateOrderStatus
+// );
+
+// router.delete(
+//   "/orders/:id",
+//   verifyToken,
+//   checkVendorApproved,
+//   vendorController.deleteOrder
+// );
+
+
+// /* =======================
+//    PAYMENTS
+// ======================= */
+// router.get(
+//   "/payments",
+//   verifyToken,
+//   checkVendorApproved,
+//   vendorController.getVendorPayments
+// );
+
+
+// /* =======================
+//    REPORTS
+// ======================= */
+// router.get(
+//   "/reports",
+//   verifyToken,
+//   checkVendorApproved,
+//   vendorController.getVendorReports
+// );
+
+
+// /* =======================
+//    PROFILE SAVE
+// ======================= */
+// router.post(
+//   "/profile",
+//   verifyToken,
+//   upload.fields([
+//     { name: "profileImage", maxCount: 1 },
+//     { name: "fssaiCert",    maxCount: 1 },
+//     { name: "gstCert",      maxCount: 1 },
+//     { name: "aadhaarDoc",   maxCount: 1 },
+//     { name: "panDoc",       maxCount: 1 },
+//     { name: "ownerId",      maxCount: 1 },
+//   ]),
+//   vendorController.saveVendorProfile
+// );
+
+
+// /* =======================
+//    GET VENDOR PROFILE
+// ======================= */
+// router.get("/profile", verifyToken, async (req, res) => {
+//   try {
+//     const [rows] = await db.query(
+//       `SELECT 
+//         vendor_id,
+//         shop_name,
+//         owner_name,
+//         email,
+//         mobile,
+//         description,
+//         profile_image,
+//         location,
+//         town,
+//         pincode,
+//         service_radius,
+//         pure_veg,
+//         jain_food,
+//         satvik,
+//         meal_type,
+//         daily_capacity,
+//         account_holder,
+//         bank_name,
+//         account_number,
+//         ifsc_code   AS ifsc,
+//         branch_name AS branch
+//       FROM vendor_profiles
+//       WHERE vendor_id = ?
+//       LIMIT 1`,
+//       [req.auth.id]
+//     );
+
+//     if (!rows.length) {
+//       return res.json(null);
+//     }
+
+//     res.json(rows[0]);
+//   } catch (err) {
+//     console.error("PROFILE FETCH ERROR:", err);
+//     res.status(500).json({ message: "Failed to fetch profile" });
+//   }
+// });
+
+
+// /* =======================
+//    REVERSE GEOCODE
+// ======================= */
+// const axios = require("axios");
+
+// router.get("/reverse-geocode", async (req, res) => {
+//   try {
+//     const { lat, lng } = req.query;
+
+//     const response = await axios.get(
+//       "https://nominatim.openstreetmap.org/reverse",
+//       {
+//         params: {
+//           format: "json",
+//           lat,
+//           lon: lng,
+//           "accept-language": "en",
+//         },
+//         headers: { "User-Agent": "mess-app" },
+//       }
+//     );
+
+//     res.json(response.data);
+//   } catch (error) {
+//     console.error("Reverse geocode error:", error.message);
+//     res.status(500).json({ message: "Failed to fetch location" });
+//   }
+// });
+
+
+// /* =======================
+//    NOTIFICATIONS (temp)
+// ======================= */
+// router.get("/notifications", verifyToken, async (req, res) => {
+//   res.json([]);
+// });
+
+
+// /* =======================
+//    EARNINGS DASHBOARD
+// ======================= */
+// router.get(
+//   "/earnings-dashboard",
+//   verifyToken,
+//   vendorController.getVendorEarningsDashboard
+// );
+
+
+// module.exports = router;
+const express = require("express");
+const router  = express.Router();
+const axios   = require("axios");
+
+const db                 = require("../config/db");
+const vendorController   = require("../controllers/vendorController");
+const upload             = require("../middleware/upload");
+const verifyToken        = require("../middleware/verifytoken");
 const checkVendorApproved = require("../middleware/checkVendorApproved");
 
-/* =======================
-   AUTH ROUTES
-======================= */
+/* ======================================================
+   AUTH
+====================================================== */
 router.post("/signup", vendorController.vendorSignup);
-router.post("/login", vendorController.vendorLogin);
+router.post("/login",  vendorController.vendorLogin);
 
-
-/* =======================
-   STATUS CHECK (IMPORTANT)
-======================= */
+/* ======================================================
+   VENDOR STATUS CHECK
+====================================================== */
 router.get("/status", verifyToken, async (req, res) => {
   try {
     const [rows] = await db.query(
       "SELECT status, reject_reason FROM vendors WHERE vendor_id = ?",
       [req.auth.id]
     );
-
-    if (!rows.length) {
-      return res.status(404).json({ message: "Vendor not found" });
-    }
-
+    if (!rows.length) return res.status(404).json({ message: "Vendor not found" });
     res.json(rows[0]);
   } catch (err) {
     console.error("STATUS ERROR:", err);
@@ -35,112 +279,54 @@ router.get("/status", verifyToken, async (req, res) => {
   }
 });
 
+/* ======================================================
+   DASHBOARD
+====================================================== */
+router.get("/dashboard", verifyToken, checkVendorApproved, vendorController.vendorDashboard);
 
-/* =======================
-   DASHBOARD (PROTECTED)
-======================= */
-router.get(
-  "/dashboard",
-  verifyToken,
-  checkVendorApproved,
-  vendorController.vendorDashboard
-);
-
-
-/* =======================
-   MENU ROUTES (APPROVED ONLY)
-======================= */
+/* ======================================================
+   MENU
+====================================================== */
 router.post(
   "/menu",
-  verifyToken,
-  checkVendorApproved,
+  verifyToken, checkVendorApproved,
   upload.array("images", 4),
   vendorController.addMenu
 );
+router.get(  "/menu",     verifyToken, checkVendorApproved, vendorController.getVendorMenu);
+router.put(  "/menu/:id", verifyToken, checkVendorApproved, upload.array("images", 5), vendorController.updateMenu);
+router.delete("/menu/:id", verifyToken, checkVendorApproved, vendorController.deleteMenu);
 
-router.get(
-  "/menu",
-  verifyToken,
-  checkVendorApproved,
-  vendorController.getVendorMenu
-);
+/* ======================================================
+   ORDERS
+   ⚠️  /orders  MUST come BEFORE  /orders/:id
+====================================================== */
+router.get("/orders",    verifyToken, checkVendorApproved, vendorController.getVendorOrders);
 
-router.put(
-  "/menu/:id",
-  verifyToken,
-  checkVendorApproved,
-  upload.array("images", 5),
-  vendorController.updateMenu
-);
+// ✅ FIX: was `getVendorOrderDetails` (undefined variable) — now vendorController.getVendorOrderDetails
+router.get("/orders/:id", verifyToken, checkVendorApproved, vendorController.getVendorOrderDetails);
 
-router.delete(
-  "/menu/:id",
-  verifyToken,
-  checkVendorApproved,
-  vendorController.deleteMenu
-);
+router.put(   "/orders/:id", verifyToken, checkVendorApproved, vendorController.updateOrderStatus);
+router.delete("/orders/:id", verifyToken, checkVendorApproved, vendorController.deleteOrder);
 
-
-/* =======================
-   ORDER ROUTES (APPROVED ONLY)
-   ⚠️  IMPORTANT: /orders  must come BEFORE  /orders/:id
-   otherwise Express matches "orders" as the :id param
-======================= */
-router.get(
-  "/orders",
-  verifyToken,
-  checkVendorApproved,
-  vendorController.getVendorOrders
-);
-
-// ✅ FIXED: moved below /orders  +  added checkVendorApproved
-router.get(
-  "/orders/:id",
-  verifyToken,
-  checkVendorApproved,
-  vendorController.getVendorOrderDetails
-);
-
-router.put(
-  "/orders/:id",
-  verifyToken,
-  checkVendorApproved,
-  vendorController.updateOrderStatus
-);
-
-router.delete(
-  "/orders/:id",
-  verifyToken,
-  checkVendorApproved,
-  vendorController.deleteOrder
-);
-
-
-/* =======================
+/* ======================================================
    PAYMENTS
-======================= */
-router.get(
-  "/payments",
-  verifyToken,
-  checkVendorApproved,
-  vendorController.getVendorPayments
-);
+====================================================== */
+router.get("/payments", verifyToken, checkVendorApproved, vendorController.getVendorPayments);
 
-
-/* =======================
+/* ======================================================
    REPORTS
-======================= */
-router.get(
-  "/reports",
-  verifyToken,
-  checkVendorApproved,
-  vendorController.getVendorReports
-);
+====================================================== */
+router.get("/reports", verifyToken, checkVendorApproved, vendorController.getVendorReports);
 
+/* ======================================================
+   EARNINGS DASHBOARD
+====================================================== */
+router.get("/earnings-dashboard", verifyToken, vendorController.getVendorEarningsDashboard);
 
-/* =======================
-   PROFILE SAVE
-======================= */
+/* ======================================================
+   PROFILE — SAVE
+====================================================== */
 router.post(
   "/profile",
   verifyToken,
@@ -155,45 +341,24 @@ router.post(
   vendorController.saveVendorProfile
 );
 
-
-/* =======================
-   GET VENDOR PROFILE
-======================= */
+/* ======================================================
+   PROFILE — GET
+====================================================== */
 router.get("/profile", verifyToken, async (req, res) => {
   try {
     const [rows] = await db.query(
-      `SELECT 
-        vendor_id,
-        shop_name,
-        owner_name,
-        email,
-        mobile,
-        description,
-        profile_image,
-        location,
-        town,
-        pincode,
-        service_radius,
-        pure_veg,
-        jain_food,
-        satvik,
-        meal_type,
-        daily_capacity,
-        account_holder,
-        bank_name,
-        account_number,
-        ifsc_code   AS ifsc,
-        branch_name AS branch
-      FROM vendor_profiles
-      WHERE vendor_id = ?
-      LIMIT 1`,
+      `SELECT
+        vendor_id, shop_name, owner_name, email, mobile,
+        description, profile_image, location, town, pincode,
+        service_radius, pure_veg, jain_food, satvik, meal_type,
+        daily_capacity, account_holder, bank_name, account_number,
+        ifsc_code AS ifsc, branch_name AS branch
+       FROM vendor_profiles
+       WHERE vendor_id = ?
+       LIMIT 1`,
       [req.auth.id]
     );
-
-    if (!rows.length) {
-      return res.json(null);
-    }
-
+    if (!rows.length) return res.json(null);
     res.json(rows[0]);
   } catch (err) {
     console.error("PROFILE FETCH ERROR:", err);
@@ -201,29 +366,16 @@ router.get("/profile", verifyToken, async (req, res) => {
   }
 });
 
-
-/* =======================
+/* ======================================================
    REVERSE GEOCODE
-======================= */
-const axios = require("axios");
-
+====================================================== */
 router.get("/reverse-geocode", async (req, res) => {
   try {
     const { lat, lng } = req.query;
-
-    const response = await axios.get(
-      "https://nominatim.openstreetmap.org/reverse",
-      {
-        params: {
-          format: "json",
-          lat,
-          lon: lng,
-          "accept-language": "en",
-        },
-        headers: { "User-Agent": "mess-app" },
-      }
-    );
-
+    const response = await axios.get("https://nominatim.openstreetmap.org/reverse", {
+      params: { format: "json", lat, lon: lng, "accept-language": "en" },
+      headers: { "User-Agent": "messato-app" },
+    });
     res.json(response.data);
   } catch (error) {
     console.error("Reverse geocode error:", error.message);
@@ -231,23 +383,9 @@ router.get("/reverse-geocode", async (req, res) => {
   }
 });
 
-
-/* =======================
-   NOTIFICATIONS (temp)
-======================= */
-router.get("/notifications", verifyToken, async (req, res) => {
-  res.json([]);
-});
-
-
-/* =======================
-   EARNINGS DASHBOARD
-======================= */
-router.get(
-  "/earnings-dashboard",
-  verifyToken,
-  vendorController.getVendorEarningsDashboard
-);
-
+/* ======================================================
+   NOTIFICATIONS (stub)
+====================================================== */
+router.get("/notifications", verifyToken, async (_req, res) => res.json([]));
 
 module.exports = router;

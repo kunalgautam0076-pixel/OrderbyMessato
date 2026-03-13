@@ -518,18 +518,27 @@ router.post("/place", verifyToken, async (req, res) => {
 
     /* ================= ORDER ITEMS ================= */
 
-    const orderItems = cart.map(item => [
-      orderId,
-      item.id,
-      item.quantity,
-      item.price
-    ]);
+const menuIds = cart.map(i => i.id);
+const [menuRows] = await connection.query(
+  `SELECT id, image FROM menu WHERE id IN (?)`,
+  [menuIds]
+);
+const menuImageMap = {};
+menuRows.forEach(m => { menuImageMap[m.id] = m.image; });
 
-    await connection.query(
-      `INSERT INTO order_items (order_id, menu_id, quantity, price)
-       VALUES ?`,
-      [orderItems]
-    );
+const orderItems = cart.map(item => [
+  orderId,
+  item.id,
+  item.quantity,
+  item.price,
+  menuImageMap[item.id] || null   // ✅ save image from menu
+]);
+
+await connection.query(
+  `INSERT INTO order_items (order_id, menu_id, quantity, price, image)
+   VALUES ?`,
+  [orderItems]
+);
 
     await connection.commit();
 
