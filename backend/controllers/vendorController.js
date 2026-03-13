@@ -3,7 +3,6 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const db = require("../config/db");
 const cloudinary = require("../config/cloudinary");
-const { getIO } = require("../socket"); // adjust path if needed
 
 const vendorSignup = async (req, res) => {
   try {
@@ -722,11 +721,11 @@ const getVendorMenu = async (req, res) => {
 // ================================================================
 
 /* ================================================================
-   getVendorOrders — COMPLETE REWRITE
+   getVendorOrders — VERCEL SAFE VERSION
    
-   Strategy: When card is clicked, fetch full order details 
-   from getVendorOrderDetails endpoint which WORKS perfectly.
-   This avoids all JOIN/aggregation issues entirely.
+   Uses a single JOIN query instead of Promise.all with N+1 queries.
+   Promise.all parallel DB calls crash on Vercel serverless due to
+   connection pool limits.
 ================================================================ */
 
 const getVendorOrders = async (req, res) => {
@@ -737,16 +736,16 @@ const getVendorOrders = async (req, res) => {
 
     const vendorId = req.auth.id;
 
-    /* ── STEP 1: Fetch all orders (no JOIN, no aggregation) ── */
-    const [orders] = await db.query(
+    /* ── Single query: orders + items joined ── */
+    const [rows] = await db.query(
       `
       SELECT
-        o.id,
+        o.id              AS order_id,
         o.user_id,
-        o.status              AS order_status,
+        o.status          AS order_status,
         o.payment_status,
         o.payment_method,
-        o.total_amount        AS amount,
+        o.total_amount    AS amount,
         o.item_total,
         o.delivery_charge,
         o.handling_charge,
@@ -754,83 +753,79 @@ const getVendorOrders = async (req, res) => {
         o.address,
         o.created_at,
         o.delivery_otp,
-        o.meal_time           AS meal_type,
-        u.name                AS user_name,
-        u.user_number         AS phone
+        o.meal_time       AS meal_type,
+        u.name            AS user_name,
+        u.user_number     AS phone,
+
+        oi.quantity       AS item_quantity,
+        oi.price          AS item_price,
+        m.id              AS menu_id,
+        m.name            AS item_name,
+        m.image           AS item_image
+
       FROM orders o
-      LEFT JOIN users u ON u.id = o.user_id
+      LEFT JOIN users u        ON u.id = o.user_id
+      LEFT JOIN order_items oi ON oi.order_id = o.id
+      LEFT JOIN menu m         ON m.id = oi.menu_id
       WHERE o.vendor_id = ?
-      ORDER BY o.created_at DESC
+      ORDER BY o.created_at DESC, o.id DESC
       `,
       [vendorId]
     );
 
-    /* ── STEP 2: Fetch items for each order separately ── */
-    const formatted = await Promise.all(
-      orders.map(async (order) => {
+    /* ── Group rows by order id ── */
+    const orderMap = new Map();
 
-        const [itemRows] = await db.query(
-          `
-          SELECT
-            oi.id        AS order_item_id,
-            oi.quantity,
-            oi.price,
-            m.id         AS menu_id,
-            m.name,
-            m.image
-          FROM order_items oi
-          LEFT JOIN menu m ON m.id = oi.menu_id
-          WHERE oi.order_id = ?
-          `,
-          [order.id]
-        );
-
-        const items = itemRows.map(item => {
-          let imageUrl = null;
-
-          if (item.image) {
-            try {
-              const parsed = JSON.parse(item.image);
-              const first  = Array.isArray(parsed) ? parsed[0] : item.image;
-              imageUrl = first.startsWith("http")
-                ? first
-                : `https://messatoweb-beryl.vercel.app/${first.replace(/^\/+/, "")}`;
-            } catch {
-              imageUrl = item.image.startsWith("http")
-                ? item.image
-                : `https://messatoweb-beryl.vercel.app/${item.image.replace(/^\/+/, "")}`;
-            }
-          }
-
-          return {
-            name:          item.name,
-            price:         Number(item.price)    || 0,
-            quantity:      Number(item.quantity) || 0,
-            image:         imageUrl,
-          };
+    for (const row of rows) {
+      if (!orderMap.has(row.order_id)) {
+        orderMap.set(row.order_id, {
+          id:              row.order_id,
+          user_id:         row.user_id,
+          order_status:    row.order_status,
+          payment_status:  row.payment_status,
+          payment_method:  row.payment_method,
+          amount:          Number(row.amount)          || 0,
+          item_total:      Number(row.item_total)      || 0,
+          delivery_charge: Number(row.delivery_charge) || 0,
+          handling_charge: Number(row.handling_charge) || 0,
+          gst_amount:      Number(row.gst_amount)      || 0,
+          address:         row.address,
+          created_at:      row.created_at,
+          delivery_otp:    row.delivery_otp,
+          meal_type:       row.meal_type,
+          user_name:       row.user_name,
+          phone:           row.phone,
+          items:           [],
         });
+      }
 
-        return {
-          id:              order.id,
-          user_id:         order.user_id,
-          order_status:    order.order_status,
-          payment_status:  order.payment_status,
-          payment_method:  order.payment_method,
-          amount:          Number(order.amount)          || 0,
-          item_total:      Number(order.item_total)      || 0,
-          delivery_charge: Number(order.delivery_charge) || 0,
-          handling_charge: Number(order.handling_charge) || 0,
-          gst_amount:      Number(order.gst_amount)      || 0,
-          address:         order.address,
-          created_at:      order.created_at,
-          delivery_otp:    order.delivery_otp,
-          meal_type:       order.meal_type,
-          user_name:       order.user_name,
-          phone:           order.phone,
-          items,
-        };
-      })
-    );
+      /* Add item if it exists */
+      if (row.item_name) {
+        let imageUrl = null;
+        if (row.item_image) {
+          try {
+            const parsed = JSON.parse(row.item_image);
+            const first  = Array.isArray(parsed) ? parsed[0] : row.item_image;
+            imageUrl = String(first).startsWith("http")
+              ? first
+              : `https://messatoweb-beryl.vercel.app/${String(first).replace(/^\/+/, "")}`;
+          } catch {
+            imageUrl = String(row.item_image).startsWith("http")
+              ? row.item_image
+              : `https://messatoweb-beryl.vercel.app/${String(row.item_image).replace(/^\/+/, "")}`;
+          }
+        }
+
+        orderMap.get(row.order_id).items.push({
+          name:     row.item_name,
+          price:    Number(row.item_price)    || 0,
+          quantity: Number(row.item_quantity) || 0,
+          image:    imageUrl,
+        });
+      }
+    }
+
+    const formatted = Array.from(orderMap.values());
 
     return res.json(formatted);
 
@@ -838,7 +833,7 @@ const getVendorOrders = async (req, res) => {
     console.error("❌ GET VENDOR ORDERS ERROR:", err);
     return res.status(500).json({
       message: "Failed to fetch orders",
-      error: err.message,
+      error:   err.message,
     });
   }
 };
@@ -997,11 +992,7 @@ const updateOrderStatus = async (req, res) => {
     }
 
     /* ── SOCKET EMIT ── */
-const io = getIO();
-if (io) {
-  io.to(`order_${orderId}`).emit("orderStatusUpdated", { orderId, status: nextStatus });
-  io.emit("orderStatusUpdated", { orderId, status: nextStatus }); // also broadcast to vendor dashboard
-}
+    req.io.to(`order_${orderId}`).emit("orderStatusUpdated", { orderId, status: nextStatus });
 
     return res.json({ success: true, message: "Order status updated", newStatus: nextStatus });
 
