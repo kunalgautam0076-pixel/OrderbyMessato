@@ -1,12 +1,12 @@
 import { useCart } from "../components/useCart";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 import "./Globalcartpopup.css";
 
-const Globalcartpopup = () => {
+const Globalcartpopup = ({ onOpenCart }) => {
   const { cart } = useCart();
   const location = useLocation();
-  const navigate = useNavigate();
+  // const navigate = useNavigate();
 
   const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
   const totalPrice = cart.reduce(
@@ -20,6 +20,7 @@ const Globalcartpopup = () => {
   /* ROUTE AUTO HIDE */
   const hideOnRoutes = [
     "/cart",
+    "/my-orders",
     "/checkout",
     "/payment",
     "/order-success",
@@ -84,7 +85,7 @@ const Globalcartpopup = () => {
       {/* RIGHT */}
       <button
         className="gcp-btn"
-        onClick={() => navigate("/cart")}
+       onClick={onOpenCart}
       >
         View Cart
 

@@ -2,29 +2,54 @@ import axios from "axios";
 
 const API = axios.create({
   baseURL: "https://messatoweb-beryl.vercel.app/api",
-  withCredentials: true,
 });
 
-// 🔐 Attach token automatically
+/* ───────── REQUEST INTERCEPTOR ───────── */
 API.interceptors.request.use(
   (config) => {
-    const adminToken = sessionStorage.getItem("adminToken"); // ✅ FIXED
+
+    const adminToken = sessionStorage.getItem("adminToken");
     const userToken = localStorage.getItem("token");
 
-    config.headers = config.headers || {};
+    // Priority → Admin token first
+    const token = adminToken || userToken;
 
-    // Priority: Admin → User/Vendor
-    if (adminToken) {
-      config.headers.Authorization = `Bearer ${adminToken}`;
-    } else if (userToken) {
-      config.headers.Authorization = `Bearer ${userToken}`;
-    } else {
-      delete config.headers.Authorization;
+    if (token) {
+      if (!config.headers) {
+        config.headers = {};
+      }
+
+      config.headers.Authorization = `Bearer ${token}`;
     }
 
     return config;
+
   },
   (error) => Promise.reject(error)
+);
+
+
+/* ───────── RESPONSE INTERCEPTOR ───────── */
+API.interceptors.response.use(
+  (response) => response,
+
+  (error) => {
+
+    if (error.response?.status === 401) {
+
+      console.warn("⚠️ Session expired. Please login again.");
+
+      localStorage.removeItem("token");
+      sessionStorage.removeItem("adminToken");
+
+      // prevent redirect loop
+      if (!window.location.pathname.includes("login")) {
+        window.location.href = "/login";
+      }
+    }
+
+    return Promise.reject(error);
+  }
 );
 
 export default API;
