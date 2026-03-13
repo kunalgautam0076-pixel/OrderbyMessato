@@ -1,6 +1,7 @@
 {
   "dependencies": {
     "cloudinary": "^2.9.0",
+    "cors": "^2.8.6",
     "streamifier": "^0.1.1"
   }
 }

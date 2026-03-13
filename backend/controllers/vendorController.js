@@ -719,8 +719,6 @@ const getVendorMenu = async (req, res) => {
 // FIX: Wrap JSON_ARRAYAGG with a CASE to return NULL (→ []) when
 //      there are no items, and use JSON_ARRAYAGG only on non-null rows.
 // ================================================================
-console.log("Vendor ID:", vendorId);
-console.log("Rows fetched:", rows.length);
 const getVendorOrders = async (req, res) => {
   try {
     if (!req.auth || !req.auth.id) {
