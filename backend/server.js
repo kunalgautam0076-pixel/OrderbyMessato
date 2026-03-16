@@ -19,13 +19,22 @@ const fs = require("fs");
 const { URL } = require("url");
 const { Server } = require("socket.io");
 const db = require("./config/db");
-const MySQLStore = require("express-mysql-session")(session);
+let MySQLStore;
+if (!process.env.VERCEL) {
+  MySQLStore = require("express-mysql-session")(session);
+}
 
 /* =========================
    🔹 CRON JOBS
 ========================= */
-const runSettlement = require("./cron/settlementCron");
-require("./cron/subscriptionExpiryCron");
+if (!process.env.VERCEL) {
+  const runSettlement = require("./cron/settlementCron");
+  require("./cron/subscriptionExpiryCron");
+
+  cron.schedule("0 */1 * * *", () => {
+    runSettlement();
+  });
+}
 
 if (!process.env.VERCEL) {
   cron.schedule("0 */1 * * *", () => {
@@ -48,7 +57,7 @@ process.on("unhandledRejection", (err) => {
    🔹 ENV CHECK
 ========================= */
 if (!process.env.MYSQL_SERVICE_URL) {
-  throw new Error("❌ MYSQL_SERVICE_URL is not loaded");
+  console.error("MYSQL_SERVICE_URL is missing");
 }
 
 /* =========================
