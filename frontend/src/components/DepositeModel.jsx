@@ -2,12 +2,12 @@ import { useState } from "react";
 import { MdCheckCircle, MdError } from "react-icons/md";
 import { RiArrowLeftLine } from "react-icons/ri";
 import { TbCashBanknote, TbCircleCheck } from "react-icons/tb";
-import { vendorApi }  from "../utils/api";
+import { vendorApi } from "../utils/api";
 import { fmt, genRef } from "../utils/utils";
 
 /* ─────────────────────────────────────────────────────
-   DepositModal.jsx
-   2-step COD commission deposit: Amount → Confirm → Success
+   DepositeModel.jsx  —  COD Commission Deposit Modal
+   3 steps: Amount → Confirm → Success
 ───────────────────────────────────────────────────── */
 
 const DepositModal = ({ wallet, onClose, onSuccess }) => {
@@ -21,8 +21,8 @@ const DepositModal = ({ wallet, onClose, onSuccess }) => {
 
   const validate = () => {
     const n = Number(amount);
-    if (!n || n <= 0) return "Enter a valid amount";
-    if (n > codDue)   return `Cannot exceed COD due of ₹ ${fmt(codDue)}`;
+    if (!n || n <= 0)  return "Enter a valid amount";
+    if (n > codDue)    return `Cannot exceed COD due of ₹ ${fmt(codDue)}`;
     return "";
   };
 
@@ -38,102 +38,132 @@ const DepositModal = ({ wallet, onClose, onSuccess }) => {
     setError("");
     try {
       await vendorApi.depositCod(Number(amount));
-      setRef(genRef("DEP"));
+      setRef(genRef ? genRef("DEP") : `DEP-${Date.now().toString().slice(-8)}`);
       setStep(3);
       onSuccess(Number(amount));
     } catch (e) {
-      setError(e.message);
+      setError(e.message || "Deposit failed. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
-  return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-handle" />
+  const remaining = Math.max(0, codDue - Number(amount));
 
+  return (
+    <div className="dm-overlay" onClick={onClose}>
+      <div className="dm-sheet" onClick={(e) => e.stopPropagation()}>
+
+        {/* Handle bar */}
+        <div className="dm-handle" />
+
+        {/* Header — hidden on success */}
         {step < 3 && (
-          <div className="modal-header">
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <div className="modal-header-icon" style={{ background: "#fff7ed" }}>
-                <TbCashBanknote size={18} color="#c2410c" />
-              </div>
-              <div>
-                <div className="modal-title">Deposit COD Commission</div>
-                <div className="modal-sub">
-                  Due: <strong style={{ color: "#c2410c" }}>₹ {fmt(codDue)}</strong>
-                </div>
+          <div className="dm-header">
+            <div className="dm-header-icon">
+              <TbCashBanknote size={20} color="#d97706" />
+            </div>
+            <div>
+              <div className="dm-title">Deposit COD Commission</div>
+              <div className="dm-sub">
+                Due: <strong style={{ color: "#d97706" }}>₹ {fmt(codDue)}</strong>
               </div>
             </div>
           </div>
         )}
 
-        <div className="modal-body">
+        {/* Step indicator */}
+        {step < 3 && (
+          <div className="dm-steps">
+            {["Amount", "Confirm", "Done"].map((s, i) => (
+              <div key={s} className="dm-step-item">
+                <div className={`dm-step-dot ${step === i + 1 ? "active" : step > i + 1 ? "done" : ""}`}>
+                  {step > i + 1 ? "✓" : i + 1}
+                </div>
+                <span className={`dm-step-label ${step === i + 1 ? "active" : ""}`}>{s}</span>
+              </div>
+            ))}
+            <div className="dm-step-line" />
+          </div>
+        )}
+
+        <div className="dm-body">
 
           {/* ═══ STEP 1: Amount ═══ */}
           {step === 1 && (
             <>
-              {/* Explainer */}
-              <div className="cod-explainer">
-                <strong>What is COD Commission?</strong>
-                You collected cash from customers. You keep <strong>80%</strong> as your
-                earning. The remaining <strong>{wallet?.avgCommission || 10}%</strong> is
-                the platform commission — deposit that amount here to clear your due balance.
+              {/* Info box */}
+              <div className="dm-info-box">
+                <TbCashBanknote size={15} color="#d97706" />
+                <span>
+                  You collected cash from customers. Deposit the platform's{" "}
+                  <strong>{wallet?.commissionPct || 10}% commission</strong> to clear your due balance.
+                </span>
               </div>
 
-              <div className="info-rows">
-                <div className="info-row">
+              {/* Due summary row */}
+              <div className="dm-summary">
+                <div className="dm-summary-row">
                   <span>COD Commission Due</span>
-                  <strong style={{ color: "#c2410c" }}>₹ {fmt(codDue)}</strong>
+                  <strong style={{ color: "#d97706" }}>₹ {fmt(codDue)}</strong>
                 </div>
-                <div className="info-row"><span>Goes to</span><strong>Platform Admin</strong></div>
-                <div className="info-row">
+                <div className="dm-summary-row">
+                  <span>Goes to</span>
+                  <strong>Platform Admin</strong>
+                </div>
+                <div className="dm-summary-row">
                   <span>After deposit</span>
-                  <strong style={{ color: "#15803d" }}>COD balance clears</strong>
+                  <strong style={{ color: "#059669" }}>COD balance clears</strong>
                 </div>
               </div>
 
-              <div className="field-label">Deposit Amount</div>
-              <div className="amount-input-row" style={{ borderColor: "#fed7aa" }}>
-                <div className="amount-prefix" style={{ color: "#c2410c", background: "#fff7ed" }}>₹</div>
+              {/* Amount input */}
+              <div className="dm-field-label">Deposit Amount</div>
+              <div className={`dm-amount-row ${error ? "has-error" : ""}`}>
+                <div className="dm-amount-prefix">₹</div>
                 <input
-                  className="amount-input"
+                  className="dm-amount-input"
                   type="number"
                   placeholder="0"
                   autoFocus
                   value={amount}
                   onChange={(e) => { setAmount(e.target.value); setError(""); }}
+                  onKeyDown={(e) => e.key === "Enter" && goConfirm()}
                 />
               </div>
 
+              {/* Quick chips */}
               {codDue > 0 && (
-                <div className="quick-chips">
+                <div className="dm-chips">
                   {codDue >= 2 && (
                     <button
-                      className={`quick-chip ${Number(amount) === Math.floor(codDue / 2) ? "active" : ""}`}
+                      className={`dm-chip ${Number(amount) === Math.floor(codDue / 2) ? "active" : ""}`}
                       onClick={() => { setAmount(String(Math.floor(codDue / 2))); setError(""); }}
                     >
-                      ₹ {fmt(Math.floor(codDue / 2))} (Half)
+                      ₹ {fmt(Math.floor(codDue / 2))} · Half
                     </button>
                   )}
                   <button
-                    className={`quick-chip ${Number(amount) === codDue ? "active" : ""}`}
+                    className={`dm-chip ${Number(amount) === codDue ? "active" : ""}`}
                     onClick={() => { setAmount(String(codDue)); setError(""); }}
                   >
-                    ₹ {fmt(codDue)} (Full)
+                    ₹ {fmt(codDue)} · Full
                   </button>
                 </div>
               )}
 
-              {error && <div className="field-error"><MdError size={13} /> {error}</div>}
+              {error && (
+                <div className="dm-error">
+                  <MdError size={13} /> {error}
+                </div>
+              )}
 
-              <div className="modal-actions">
-                <button className="modal-btn-cancel" onClick={onClose}>Cancel</button>
+              <div className="dm-actions">
+                <button className="dm-btn-cancel" onClick={onClose}>Cancel</button>
                 <button
-                  className="modal-btn-confirm btn-dark"
+                  className="dm-btn-primary"
                   onClick={goConfirm}
-                  disabled={codDue <= 0}
+                  disabled={codDue <= 0 || !amount}
                 >
                   {codDue <= 0 ? "No COD Due" : "Review →"}
                 </button>
@@ -144,41 +174,42 @@ const DepositModal = ({ wallet, onClose, onSuccess }) => {
           {/* ═══ STEP 2: Confirm ═══ */}
           {step === 2 && (
             <>
-              <div className="confirm-box">
-                <div className="confirm-amount" style={{ color: "#1a1a2e" }}>
-                  ₹ {fmt(amount)}
-                </div>
-                <div className="confirm-amount-label">COD Deposit Amount</div>
-                <div className="confirm-divider" />
-                <div className="confirm-row">
+              <div className="dm-confirm-card">
+                <div className="dm-confirm-amount">₹ {fmt(amount)}</div>
+                <div className="dm-confirm-label">COD Commission Deposit</div>
+
+                <div className="dm-confirm-divider" />
+
+                <div className="dm-confirm-row">
                   <span>From</span>
-                  <strong>🔒 COD Holding</strong>
+                  <strong>🔒 Your COD Holding</strong>
                 </div>
-                <div className="confirm-row">
+                <div className="dm-confirm-row">
                   <span>To</span>
                   <strong>Platform Admin</strong>
                 </div>
-                <div className="confirm-row" style={{ background: "#dcfce7", borderRadius: 8, padding: "10px 12px" }}>
-                  <span style={{ color: "#15803d" }}>Remaining COD due</span>
-                  <strong style={{ color: "#15803d" }}>
-                    ₹ {fmt(Math.max(0, codDue - Number(amount)))}
+                <div className="dm-confirm-row dm-confirm-row-highlight">
+                  <span>Remaining COD due after</span>
+                  <strong style={{ color: remaining === 0 ? "#059669" : "#d97706" }}>
+                    ₹ {fmt(remaining)}
+                    {remaining === 0 && " ✓ Cleared"}
                   </strong>
                 </div>
               </div>
 
-              {error && <div className="field-error"><MdError size={13} /> {error}</div>}
+              {error && (
+                <div className="dm-error">
+                  <MdError size={13} /> {error}
+                </div>
+              )}
 
-              <div className="modal-actions">
-                <button className="modal-btn-cancel" onClick={() => setStep(1)} disabled={loading}>
+              <div className="dm-actions">
+                <button className="dm-btn-cancel" onClick={() => setStep(1)} disabled={loading}>
                   <RiArrowLeftLine size={13} /> Back
                 </button>
-                <button
-                  className="modal-btn-confirm btn-dark"
-                  onClick={confirm}
-                  disabled={loading}
-                >
+                <button className="dm-btn-primary" onClick={confirm} disabled={loading}>
                   {loading
-                    ? <span className="btn-spinner" />
+                    ? <span className="dm-spinner" />
                     : <><TbCircleCheck size={15} /> Confirm Deposit</>}
                 </button>
               </div>
@@ -187,27 +218,22 @@ const DepositModal = ({ wallet, onClose, onSuccess }) => {
 
           {/* ═══ STEP 3: Success ═══ */}
           {step === 3 && (
-            <div className="success-body">
-              <div className="success-icon" style={{ background: "#dcfce7", color: "#15803d" }}>
-                <MdCheckCircle size={30} />
+            <div className="dm-success">
+              <div className="dm-success-ring">
+                <MdCheckCircle size={36} color="#059669" />
               </div>
-              <div className="success-title">COD Deposited!</div>
-              <div className="success-desc">
+              <div className="dm-success-title">Deposited!</div>
+              <div className="dm-success-desc">
                 ₹ {fmt(amount)} has been marked as deposited to the platform admin.
                 Your COD commission balance has been updated.
               </div>
-              <div className="success-ref" style={{ background: "#dcfce7", color: "#15803d" }}>
-                {ref}
-              </div>
-              <button
-                className="success-done-btn"
-                style={{ background: "#1a1a2e" }}
-                onClick={onClose}
-              >
+              <div className="dm-success-ref">{ref}</div>
+              <button className="dm-btn-done" onClick={onClose}>
                 Done
               </button>
             </div>
           )}
+
         </div>
       </div>
     </div>

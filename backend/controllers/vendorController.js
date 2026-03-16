@@ -1452,7 +1452,89 @@ if (row.item_image) {
 
   }
 };
+// ── To be called inside your "mark as delivered" handler ──
 
+const markOrderDelivered = async (req, res) => {
+  try {
+    const vendorId = req.auth.id;
+    const orderId  = req.params.id || req.body.orderId;
+
+    // 1. Fetch the order
+    const order = await orderModel.getOrderById(orderId);
+
+    if (!order)
+      return res.status(404).json({ message: "Order not found" });
+    if (order.vendor_id !== vendorId)
+      return res.status(403).json({ message: "Not your order" });
+    if (order.status === "Delivered")
+      return res.status(400).json({ message: "Already delivered" });
+
+    // 2. Calculate the split
+    const COMMISSION_PCT  = 10;
+    const totalAmount     = Number(order.total_amount);
+    const adminCommission = parseFloat((totalAmount * COMMISSION_PCT / 100).toFixed(2));
+    const vendorEarning   = parseFloat((totalAmount - adminCommission).toFixed(2));
+
+    // 3. Update the order row
+    await db.query(
+      `UPDATE orders
+       SET status               = 'Delivered',
+           vendor_earning       = ?,
+           admin_commission     = ?,
+           commission_percentage = ?,
+           delivered_at         = NOW(),
+           cod_commission_status = ?
+       WHERE id = ? AND vendor_id = ?`,
+      [
+        vendorEarning,
+        adminCommission,
+        COMMISSION_PCT,
+        order.payment_method === "COD" ? "Pending" : "NA",
+        orderId,
+        vendorId,
+      ]
+    );
+
+    // 4. Insert the wallet transaction — THIS IS WHAT WAS MISSING
+    const isCOD = order.payment_method === "COD";
+
+    if (isCOD) {
+      // Vendor collected full cash physically.
+      // Log 90% as their earning, but flag 10% as commission due to admin.
+      await walletModel.insertTransaction({
+        vendor_id: vendorId,
+        order_id:  orderId,
+        type:      "COD_COMMISSION",
+        amount:    adminCommission,
+        credit:    vendorEarning,        // vendor's 90% (held in cash)
+        debit:     0,                    // nothing debited yet — pending deposit
+        status:    "Completed",
+        settlement_status: "Pending",   // shows up in COD tab until deposited
+        notes:     `COD order #${orderId} — ₹${adminCommission} commission due`,
+        source:    "SYSTEM",
+      });
+    } else {
+      // Online payment — vendor earning goes straight to available balance
+      await walletModel.insertTransaction({
+        vendor_id: vendorId,
+        order_id:  orderId,
+        type:      "ONLINE_EARNING",
+        amount:    vendorEarning,
+        credit:    vendorEarning,
+        debit:     0,
+        status:    "Completed",
+        notes:     `Online order #${orderId} — ₹${vendorEarning} earned`,
+        source:    "SYSTEM",
+      });
+    }
+
+    res.json({ success: true, message: "Order marked as delivered", vendorEarning, adminCommission });
+
+  } catch (err) {
+    console.error("MARK DELIVERED ERROR:", err);
+    res.status(500).json({ message: "Failed to update order status" });
+  }
+};
 
 
 module.exports = {
@@ -1471,5 +1553,5 @@ module.exports = {
   getVendorPayments,
   getVendorEarningsDashboard,
   getVendorOrderDetails,
-
+  markOrderDelivered
 };
