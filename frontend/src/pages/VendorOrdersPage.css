@@ -41,7 +41,19 @@
   color: var(--text);
   position: relative;
 }
-
+.vop-no-otp-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  background: #f0fdf4;
+  border: 1px solid #a7f3d0;
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 13.5px;
+  color: #065f46;
+}
+.vop-no-otp-note span { font-size: 18px; }
+.vop-no-otp-note p { margin: 0; line-height: 1.5; }
 /* ═══════════════════════════════════════
    HEADER
 ═══════════════════════════════════════ */
