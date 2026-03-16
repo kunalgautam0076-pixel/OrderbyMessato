@@ -4,12 +4,16 @@ import { useEffect, useState } from "react";
 import "./CartDrawer.css";
 
 const CartDrawer = ({ open, onClose }) => {
+
   const { cart, updateQty } = useCart();
   const navigate = useNavigate();
 
   const [loading, setLoading] = useState(true);
 
-  const total = cart.reduce(
+  /* CONVERT MULTI-VENDOR CART → ARRAY */
+  const allItems = Object.values(cart).flat();
+
+  const total = allItems.reduce(
     (sum, item) => sum + item.price * item.quantity,
     0
   );
@@ -19,10 +23,8 @@ const CartDrawer = ({ open, onClose }) => {
     return () => (document.body.style.overflow = "auto");
   }, [open]);
 
-  // fake skeleton loading
   useEffect(() => {
     if (open) {
-    //   setLoading(true);
       setTimeout(() => setLoading(false), 500);
     }
   }, [open]);
@@ -32,7 +34,7 @@ const CartDrawer = ({ open, onClose }) => {
       <div className={`cart-overlay ${open ? "show" : ""}`} onClick={onClose} />
 
       <div className={`cart-drawer ${open ? "open" : ""}`}>
-        
+
         <div className="cart-header">
           <h2>My Cart</h2>
           <span onClick={onClose}>✕</span>
@@ -44,12 +46,18 @@ const CartDrawer = ({ open, onClose }) => {
               <div key={i} className="cart-skeleton" />
             ))}
           </div>
-        ) : cart.length === 0 ? (
+
+        ) : allItems.length === 0 ? (
+
           <div className="empty-cart">Your cart is empty</div>
+
         ) : (
+
           <>
             <div className="cart-scroll">
-              {cart.map((item) => (
+
+              {allItems.map((item) => (
+
                 <div key={item.id} className="cart-item">
 
                   <img src={item.image} alt={item.name} />
@@ -60,16 +68,32 @@ const CartDrawer = ({ open, onClose }) => {
                   </div>
 
                   <div className="qty-control">
-                    <button onClick={() => updateQty(item.id, "dec")}>−</button>
+                    <button
+                      onClick={() =>
+                        updateQty(item.vendor_id, item.id, "dec")
+                      }
+                    >
+                      −
+                    </button>
+
                     <span>{item.quantity}</span>
-                    <button onClick={() => updateQty(item.id, "inc")}>+</button>
+
+                    <button
+                      onClick={() =>
+                        updateQty(item.vendor_id, item.id, "inc")
+                      }
+                    >
+                      +
+                    </button>
                   </div>
 
                 </div>
               ))}
+
             </div>
 
             <div className="cart-footer">
+
               <div className="total-row">
                 <span>Total</span>
                 <span>₹{total}</span>
@@ -84,9 +108,11 @@ const CartDrawer = ({ open, onClose }) => {
               >
                 Place Order
               </button>
+
             </div>
           </>
         )}
+
       </div>
     </>
   );

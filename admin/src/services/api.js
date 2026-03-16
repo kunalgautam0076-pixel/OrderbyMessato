@@ -123,6 +123,86 @@ export const userLogout = () => {
   localStorage.removeItem("user");
   localStorage.removeItem("isLoggedIn");
 };
+export const getAdminPanel = async () => {
+  const res = await API.get("/admin/earnings/panel");
+  return res.data;
+};
 
+
+/* =========================
+   VENDOR LIST
+========================= */
+export const getVendors = async (period = "all") => {
+  const res = await API.get(`/admin/earnings/vendors?period=${period}`);
+  return res.data;
+};
+
+
+/* =========================
+   VENDOR DETAIL
+========================= */
+export const getVendorDetail = async (vendorId) => {
+  const res = await API.get(`/admin/earnings/vendor/${vendorId}`);
+  return res.data;
+};
+
+
+/* =========================
+   WITHDRAWALS
+========================= */
+export const getWithdrawals = async (status = "") => {
+  const query = status ? `?status=${status}` : "";
+  const res = await API.get(`/admin/earnings/withdrawals${query}`);
+  return res.data;
+};
+
+
+/* =========================
+   APPROVE WITHDRAWAL
+========================= */
+export const approveWithdrawal = async (id) => {
+  const res = await API.post(`/admin/earnings/withdrawals/${id}/approve`);
+  return res.data;
+};
+
+
+/* =========================
+   COMPLETE WITHDRAWAL
+========================= */
+export const completeWithdrawal = async (id) => {
+  const res = await API.post(`/admin/earnings/withdrawals/${id}/complete`);
+  return res.data;
+};
+
+
+/* =========================
+   REJECT WITHDRAWAL
+========================= */
+export const rejectWithdrawal = async (id, remarks) => {
+  const res = await API.post(`/admin/earnings/withdrawals/${id}/reject`, {
+    remarks,
+  });
+
+  return res.data;
+};
+
+
+/* =========================
+   COD SUMMARY
+========================= */
+export const getCodSummary = async () => {
+  const res = await API.get("/admin/earnings/cod-summary");
+  return res.data;
+};
+export const adminEarningApi = {
+  getAdminPanel,
+  getVendors,
+  getVendorDetail,
+  getWithdrawals,
+  approveWithdrawal,
+  completeWithdrawal,
+  rejectWithdrawal,
+  getCodSummary,
+};
 
 export default API;
