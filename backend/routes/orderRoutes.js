@@ -392,21 +392,22 @@ router.post("/place", verifyToken, async (req, res) => {
       return res.status(400).json({ message: "Cart is empty" });
     }
 
-    // const vendor_id = cart[0].vendor_id;
-    
+    const vendor_id = cart[0]?.vendor_id;
 
     if (!vendor_id) {
       return res.status(400).json({ message: "Vendor not found" });
     }
-const vendorGroups = {};
 
-cart.forEach(item => {
-  if (!vendorGroups[item.vendor_id]) {
-    vendorGroups[item.vendor_id] = [];
-  }
+    const vendorGroups = {};
 
-  vendorGroups[item.vendor_id].push(item);
-});
+    cart.forEach(item => {
+      if (!vendorGroups[item.vendor_id]) {
+        vendorGroups[item.vendor_id] = [];
+      }
+
+      vendorGroups[item.vendor_id].push(item);
+    });
+
     /* ================= ADDRESS ================= */
 
     if (!address) {
@@ -436,8 +437,6 @@ cart.forEach(item => {
       return res.status(400).json({ message: "Meal time missing" });
     }
 
-    /* ================= TIME CHECK ================= */
-
     if (!isMealAllowed(meal_time)) {
       await connection.rollback();
       connection.release();
@@ -453,7 +452,7 @@ cart.forEach(item => {
       order_date = new Date().toISOString().slice(0, 10);
     }
 
-    /* ================= BILL CALCULATION ================= */
+    /* ================= BILL CONFIG ================= */
 
     const [configRows] = await connection.query(`SELECT * FROM app_config`);
 
@@ -462,167 +461,87 @@ cart.forEach(item => {
       config[c.key] = Number(c.value) || 0;
     });
 
-    let itemTotal = 0;
-
-    cart.forEach(item => {
-      itemTotal += Number(item.price || 0) * Number(item.quantity || 0);
-    });
-
     const deliveryCharge = Number(config.delivery_charge || 0);
     const handlingCharge = Number(config.handling_charge || 0);
     const gstPercent = Number(config.gst_percent || 0);
 
-    const gst = (itemTotal * gstPercent) / 100;
-
-    total_amount = itemTotal + deliveryCharge + handlingCharge + gst;
-
-    /* ================= STATUS LOGIC ================= */
-
     let payment_status = "Pending";
-    let order_status = "Preparing";   // FIXED FOR COD
+    let order_status = "Preparing";
 
-    /* ================= INSERT ORDER ================= */
-
-    // const [orderResult] = await connection.query(
-    //   `INSERT INTO orders (
-    //     user_id,
-    //     vendor_id,
-    //     total_amount,
-    //     item_total,
-    //     delivery_charge,
-    //     handling_charge,
-    //     gst_amount,
-    //     meal_time,
-    //     address,
-    //     latitude,
-    //     longitude,
-    //     order_date,
-    //     payment_status,
-    //     payment_method,
-    //     order_type,
-    //     status
-    //   )
-    //   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    //   [
-    //     userId,
-    //     vendor_id,
-    //     total_amount,
-    //     itemTotal,
-    //     deliveryCharge,
-    //     handlingCharge,
-    //     gst,
-    //     meal_time,
-    //     address,
-    //     latitude,
-    //     longitude,
-    //     order_date,
-    //     payment_status,
-    //     payment_method,
-    //     order_type,
-    //     order_status
-    //   ]
-    // );
-
-    // const orderId = orderResult.insertId;
     const createdOrders = [];
 
-for (const vendorId in vendorGroups) {
+    /* ================= MULTI VENDOR ORDER INSERT ================= */
 
-  const vendorCart = vendorGroups[vendorId];
+    for (const vendorId in vendorGroups) {
 
-  let itemTotal = 0;
+      const vendorCart = vendorGroups[vendorId];
 
-  vendorCart.forEach(item => {
-    itemTotal += Number(item.price) * Number(item.quantity);
-  });
+      let itemTotal = 0;
 
-  const deliveryCharge = Number(config.delivery_charge || 0);
-  const handlingCharge = Number(config.handling_charge || 0);
-  const gst = (itemTotal * gstPercent) / 100;
+      vendorCart.forEach(item => {
+        itemTotal += Number(item.price) * Number(item.quantity);
+      });
 
-  const totalAmount = itemTotal + deliveryCharge + handlingCharge + gst;
+      const gst = (itemTotal * gstPercent) / 100;
+      const totalAmount = itemTotal + deliveryCharge + handlingCharge + gst;
 
-  const [orderResult] = await connection.query(
-    `INSERT INTO orders (
-      user_id,
-      vendor_id,
-      total_amount,
-      item_total,
-      delivery_charge,
-      handling_charge,
-      gst_amount,
-      meal_time,
-      address,
-      latitude,
-      longitude,
-      order_date,
-      payment_status,
-      payment_method,
-      order_type,
-      status
-    )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [
-      userId,
-      vendorId,
-      totalAmount,
-      itemTotal,
-      deliveryCharge,
-      handlingCharge,
-      gst,
-      meal_time,
-      address,
-      latitude,
-      longitude,
-      order_date,
-      payment_status,
-      payment_method,
-      order_type,
-      order_status
-    ]
-  );
+      const [orderResult] = await connection.query(
+        `INSERT INTO orders (
+          user_id,
+          vendor_id,
+          total_amount,
+          item_total,
+          delivery_charge,
+          handling_charge,
+          gst_amount,
+          meal_time,
+          address,
+          latitude,
+          longitude,
+          order_date,
+          payment_status,
+          payment_method,
+          order_type,
+          status
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          userId,
+          vendorId,
+          totalAmount,
+          itemTotal,
+          deliveryCharge,
+          handlingCharge,
+          gst,
+          meal_time,
+          address,
+          latitude,
+          longitude,
+          order_date,
+          payment_status,
+          payment_method,
+          order_type,
+          order_status
+        ]
+      );
 
-  const orderId = orderResult.insertId;
+      const orderId = orderResult.insertId;
 
-  const orderItems = vendorCart.map(item => [
-    orderId,
-    item.id,
-    item.quantity,
-    item.price
-  ]);
+      const orderItems = vendorCart.map(item => [
+        orderId,
+        item.id,
+        item.quantity,
+        item.price
+      ]);
 
-  await connection.query(
-    `INSERT INTO order_items (order_id, menu_id, quantity, price)
-     VALUES ?`,
-    [orderItems]
-  );
+      await connection.query(
+        `INSERT INTO order_items (order_id, menu_id, quantity, price)
+         VALUES ?`,
+        [orderItems]
+      );
 
-  createdOrders.push(orderId);
-}
-
-    /* ================= ORDER ITEMS ================= */
-
-const menuIds = cart.map(i => i.id);
-const [menuRows] = await connection.query(
-  `SELECT id, image FROM menu WHERE id IN (?)`,
-  [menuIds]
-);
-const menuImageMap = {};
-menuRows.forEach(m => { menuImageMap[m.id] = m.image; });
-
-const orderItems = cart.map(item => [
-  orderId,
-  item.id,
-  item.quantity,
-  item.price,
-  menuImageMap[item.id] || null   // ✅ save image from menu
-]);
-
-await connection.query(
-  `INSERT INTO order_items (order_id, menu_id, quantity, price, image)
-   VALUES ?`,
-  [orderItems]
-);
+      createdOrders.push(orderId);
+    }
 
     await connection.commit();
 
@@ -633,13 +552,16 @@ await connection.query(
     });
 
   } catch (err) {
+
     await connection.rollback();
+
     console.error("Place order error:", err);
 
     res.status(500).json({
       message: "Unable to place order",
       error: err.message
     });
+
   } finally {
     connection.release();
   }
