@@ -250,6 +250,7 @@ app.use("/api/admin/charts", require("./routes/adminCharts"));
 app.use("/api/admin/notifications", require("./routes/adminNotifications"));
 app.use("/api/admin/audit", require("./routes/adminAudit"));
 app.use("/api/admin/bills", require("./routes/billRoutes"));
+app.use("/api/admin/earnings", require("./routes/adminEarningRoutes"));
 
 // Static
 // serve from whichever directory we ended up using (could be /tmp)

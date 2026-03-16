@@ -1,5 +1,3 @@
-
-
 import axios from "axios";
 
 /* =========================
@@ -12,29 +10,22 @@ const API = axios.create({
   },
 });
 
-/* =========================
-   CREDENTIALS
-   (JWT based → false)
-========================= */
 API.defaults.withCredentials = false;
 
 
 /* =========================
-   🔐 TOKEN AUTO ATTACH (ADMIN + USER)
+   🔐 TOKEN AUTO ATTACH
+   (ADMIN + USER SAFE)
 ========================= */
 API.interceptors.request.use(
   (config) => {
-    // ✅ SAFE TOKEN RESOLUTION (ADMIN FIRST)
-    // const adminToken =
-    //   localStorage.getItem("adminToken") ||
-    //   localStorage.getItem("admin_token");
+
     const adminToken = sessionStorage.getItem("adminToken");
 
     const userToken =
       localStorage.getItem("token") ||
       localStorage.getItem("userToken");
 
-    // ✅ ATTACH CORRECT TOKEN
     if (adminToken) {
       config.headers.Authorization = `Bearer ${adminToken}`;
     } else if (userToken) {
@@ -49,21 +40,22 @@ API.interceptors.request.use(
 
 /* =========================
    🔁 RESPONSE INTERCEPTOR
-   (AUTO LOGOUT ON 401)
 ========================= */
 API.interceptors.response.use(
   (response) => response,
   (error) => {
+
     if (error.response?.status === 401) {
+
       console.warn("🔒 Unauthorized – clearing tokens");
 
-      // ❗ admin + user safe cleanup
-      localStorage.removeItem("adminToken");
-      localStorage.removeItem("admin_token");
+      sessionStorage.removeItem("adminToken");
       localStorage.removeItem("token");
       localStorage.removeItem("userToken");
       localStorage.removeItem("user");
       localStorage.removeItem("isLoggedIn");
+
+      window.location.href = "/admin-login";
     }
 
     return Promise.reject(error);
@@ -75,14 +67,13 @@ API.interceptors.response.use(
    ADMIN AUTH
 ========================= */
 export const adminLogin = async (email, password) => {
+
   const res = await API.post("/admin/auth/login", {
     email,
     password,
   });
 
   if (res.data?.token) {
-    // ✅ SINGLE SOURCE OF TRUTH
-    // localStorage.setItem("adminToken", res.data.token);
     sessionStorage.setItem("adminToken", res.data.token);
   }
 
@@ -94,6 +85,7 @@ export const adminLogin = async (email, password) => {
    USER AUTH
 ========================= */
 export const userLogin = async (email, password) => {
+
   const res = await API.post("/auth/login", {
     email,
     password,
@@ -113,8 +105,7 @@ export const userLogin = async (email, password) => {
    LOGOUT HELPERS
 ========================= */
 export const adminLogout = () => {
-  localStorage.removeItem("adminToken");
-  localStorage.removeItem("admin_token");
+  sessionStorage.removeItem("adminToken");
 };
 
 export const userLogout = () => {
@@ -123,62 +114,62 @@ export const userLogout = () => {
   localStorage.removeItem("user");
   localStorage.removeItem("isLoggedIn");
 };
-export const getAdminPanel = async () => {
+
+
+
+/* =========================================================
+   ADMIN EARNINGS APIs
+========================================================= */
+
+/* Dashboard panel */
+export const getPanel = async () => {
   const res = await API.get("/admin/earnings/panel");
   return res.data;
 };
 
 
-/* =========================
-   VENDOR LIST
-========================= */
+/* Vendor list */
 export const getVendors = async (period = "all") => {
   const res = await API.get(`/admin/earnings/vendors?period=${period}`);
   return res.data;
 };
 
 
-/* =========================
-   VENDOR DETAIL
-========================= */
+/* Vendor detail */
 export const getVendorDetail = async (vendorId) => {
   const res = await API.get(`/admin/earnings/vendor/${vendorId}`);
   return res.data;
 };
 
 
-/* =========================
-   WITHDRAWALS
-========================= */
+/* Withdrawals list */
 export const getWithdrawals = async (status = "") => {
+
   const query = status ? `?status=${status}` : "";
+
   const res = await API.get(`/admin/earnings/withdrawals${query}`);
+
   return res.data;
 };
 
 
-/* =========================
-   APPROVE WITHDRAWAL
-========================= */
+/* Approve withdrawal */
 export const approveWithdrawal = async (id) => {
   const res = await API.post(`/admin/earnings/withdrawals/${id}/approve`);
   return res.data;
 };
 
 
-/* =========================
-   COMPLETE WITHDRAWAL
-========================= */
+/* Complete withdrawal */
 export const completeWithdrawal = async (id) => {
   const res = await API.post(`/admin/earnings/withdrawals/${id}/complete`);
   return res.data;
 };
 
 
-/* =========================
-   REJECT WITHDRAWAL
-========================= */
+/* Reject withdrawal */
 export const rejectWithdrawal = async (id, remarks) => {
+
   const res = await API.post(`/admin/earnings/withdrawals/${id}/reject`, {
     remarks,
   });
@@ -187,15 +178,19 @@ export const rejectWithdrawal = async (id, remarks) => {
 };
 
 
-/* =========================
-   COD SUMMARY
-========================= */
+/* COD Summary */
 export const getCodSummary = async () => {
   const res = await API.get("/admin/earnings/cod-summary");
   return res.data;
 };
+
+
+
+/* =========================
+   EXPORT ADMIN API
+========================= */
 export const adminEarningApi = {
-  getAdminPanel,
+  getPanel,
   getVendors,
   getVendorDetail,
   getWithdrawals,
