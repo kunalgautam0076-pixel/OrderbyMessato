@@ -1,75 +1,101 @@
 import { useEffect, useState, useCallback } from "react";
-import { MdCheckCircle, MdError, MdAccountBalanceWallet, MdRefresh, MdLock } from "react-icons/md";
+import { MdCheckCircle, MdError, MdRefresh, MdAccountBalanceWallet } from "react-icons/md";
 import { RiTimeLine, RiMoneyDollarCircleLine } from "react-icons/ri";
-import { TbPackage, TbTag, TbCashBanknote, TbArrowsExchange, TbReportMoney } from "react-icons/tb";
+import { TbPackage, TbTag, TbCashBanknote, TbArrowsExchange, TbReportMoney, TbChartLine } from "react-icons/tb";
 import { PiHandWithdrawLight } from "react-icons/pi";
 
-import WithdrawModal  from "../components/WithdrawalModel"
-import DepositModal   from "../components/DepositeModel";
-import AnalyticsTab   from "../components/Analytics";
-import { vendorApi }  from "../utils/api";
+import WithdrawModal from "../components/WithdrawalModel";
+import DepositModal  from "../components/DepositeModel";
+import AnalyticsTab  from "../components/Analytics";
+import { vendorApi } from "../utils/api";
 import { fmt, fmtK, fmtDateTime, fmtGraphDate } from "../utils/utils";
 import "./VendorEarning.css";
+
 import {
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  CartesianGrid
+  AreaChart, Area, XAxis, YAxis, Tooltip,
+  ResponsiveContainer, CartesianGrid,
 } from "recharts";
 
 /* ─────────────────────────────────────────────────────
-   VendorEarnings.jsx  –  Main vendor earning panel page
+   VendorEarnings.jsx
    Route: /vendor/earnings
 ───────────────────────────────────────────────────── */
 
-/* Transaction type display config */
+/* ── Transaction type display config ── */
 const TYPE_CONFIG = {
-  ONLINE_EARNING: { label: "Online Earning", icon: <TbPackage size={13} />,          bg: "#dcfce7", color: "#15803d" },
-  COD_COMMISSION: { label: "COD Commission", icon: <TbTag size={13} />,              bg: "#ffedd5", color: "#c2410c" },
-  WITHDRAWAL:     { label: "Withdrawal",     icon: <PiHandWithdrawLight size={13} />, bg: "#dbeafe", color: "#1d4ed8" },
-  SETTLEMENT:     { label: "COD Deposit",    icon: <TbCashBanknote size={13} />,     bg: "#dcfce7", color: "#15803d" },
+  ONLINE_EARNING: {
+    label: "Online Earning",
+    icon:  <TbPackage size={12} />,
+    bg:    "rgba(16,185,129,0.12)",
+    color: "#059669",
+  },
+  COD_COMMISSION: {
+    label: "COD Commission",
+    icon:  <TbTag size={12} />,
+    bg:    "rgba(245,158,11,0.12)",
+    color: "#d97706",
+  },
+  WITHDRAWAL: {
+    label: "Withdrawal",
+    icon:  <PiHandWithdrawLight size={12} />,
+    bg:    "rgba(59,130,246,0.12)",
+    color: "#2563eb",
+  },
+  SETTLEMENT: {
+    label: "COD Deposit",
+    icon:  <TbCashBanknote size={12} />,
+    bg:    "rgba(16,185,129,0.12)",
+    color: "#059669",
+  },
 };
 
-/* Status badge */
+/* ── Status badge ── */
 const StatusBadge = ({ status = "" }) => {
-  const s   = status.toLowerCase();
-  const cls = s === "completed" ? "status-completed" : s === "processing" ? "status-processing" : "status-pending";
+  const s = status.toLowerCase();
+  const cls =
+    s === "completed"  ? "status-completed"  :
+    s === "processing" ? "status-processing" :
+    "status-pending";
   return (
     <span className={`status-badge ${cls}`}>
-      {s === "completed"   && <MdCheckCircle size={9} />}
-      {s === "processing"  && <RiTimeLine size={9} />}
-      {s === "pending"     && <RiTimeLine size={9} />}
+      <span className="status-dot" />
       {status}
     </span>
   );
 };
 
+/* ── Custom chart tooltip ── */
+const CustomTooltip = ({ active, payload, label }) => {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="chart-tooltip">
+      <div className="chart-tooltip-label">{label}</div>
+      <div className="chart-tooltip-val">₹ {fmt(payload[0].value)}</div>
+    </div>
+  );
+};
+
 /* ═══════════════════════════════════════════════════ */
 const VendorEarnings = () => {
-  const [data,         setData]         = useState(null);
-  const [tab,          setTab]          = useState("dashboard");
-  const [showWithdraw, setShowWithdraw] = useState(false);
-  const [showDeposit,  setShowDeposit]  = useState(false);
-  const [loading,      setLoading]      = useState(true);
-  const [toast,        setToast]        = useState(null);
-  const [txnType,      setTxnType]      = useState("");
+  const [data,          setData]         = useState(null);
+  const [tab,           setTab]          = useState("dashboard");
+  const [showWithdraw,  setShowWithdraw] = useState(false);
+  const [showDeposit,   setShowDeposit]  = useState(false);
+  const [loading,       setLoading]      = useState(true);
+  const [toast,         setToast]        = useState(null);
+  const [txnType,       setTxnType]      = useState("");
 
   const fire = (msg, type = "success") => {
     setToast({ msg, type });
     setTimeout(() => setToast(null), 3800);
   };
 
-  /* ── Fetch panel data ── */
   const fetchData = useCallback((silent = false) => {
     let cancelled = false;
     (async () => {
       try {
         if (!silent) setLoading(true);
         const json = await vendorApi.getPanel();
-        /* Format graph dates */
         if (Array.isArray(json.graph)) {
           json.graph = json.graph.map((g) => ({ ...g, date: fmtGraphDate(g.date) }));
         }
@@ -82,12 +108,12 @@ const VendorEarnings = () => {
     })();
     return () => { cancelled = true; };
   }, []);
-useEffect(() => {
-  const cleanup = fetchData();
-  return cleanup;
-}, [fetchData]);
 
-  /* ── Optimistic updates after modal actions ── */
+  useEffect(() => {
+    const cleanup = fetchData();
+    return cleanup;
+  }, [fetchData]);
+
   const handleWithdrawSuccess = (amount) => {
     setData((prev) => ({
       ...prev,
@@ -113,43 +139,51 @@ useEffect(() => {
     setTimeout(() => fetchData(true), 1500);
   };
 
-  /* ── Loading / Error ── */
+  /* ── Loading ── */
   if (loading) {
     return (
-      <div className="loading-screen">
-        <div className="loader" />
-        <p>Loading earnings panel…</p>
+      <div className="ve-load-screen">
+        <div className="ve-spinner" />
+        <p className="ve-load-text">Loading earnings…</p>
       </div>
     );
   }
 
+  /* ── Error ── */
   if (!data) {
     return (
-      <div className="loading-screen">
-        <MdError size={28} color="#b91c1c" />
-        <p>Could not load data.</p>
-        <button className="btn-outline-sm" onClick={() => fetchData()}>
-          <MdRefresh size={14} /> Retry
+      <div className="ve-load-screen">
+        <MdError size={28} color="#ef4444" />
+        <p className="ve-load-text">Could not load data.</p>
+        <button className="btn-icon" style={{ marginTop: 8 }} onClick={() => fetchData()}>
+          <MdRefresh size={14} />
         </button>
       </div>
     );
   }
 
-  const { vendor = {}, wallet = {}, stats = {}, graph = [], transactions = [], codPendingOrders = [], paymentMethod } = data;
+  const {
+    vendor           = {},
+    wallet           = {},
+    stats            = {},
+    graph            = [],
+    transactions     = [],
+    codPendingOrders = [],
+    paymentMethod,
+  } = data;
 
   const paymentMethods = paymentMethod ? [paymentMethod] : [];
-
-  const NAV = [
-    { key: "dashboard", label: "Dashboard"    },
-    { key: "analytics", label: "Analytics"    },
-    { key: "history",   label: "Transactions" },
-    { key: "cod",       label: "COD"          },
-  ];
-
-  /* ── Filter transactions ── */
-  const filteredTxns = txnType
+  const filteredTxns   = txnType
     ? transactions.filter((t) => t.type === txnType)
     : transactions;
+  const commissionPct  = data?.commissionPct || 10;
+
+  const NAV = [
+    { key: "dashboard", label: "Overview",     icon: <MdAccountBalanceWallet size={15} /> },
+    { key: "analytics", label: "Analytics",    icon: <TbChartLine size={15} /> },
+    { key: "history",   label: "Transactions", icon: <TbArrowsExchange size={15} /> },
+    { key: "cod",       label: "COD",          icon: <TbCashBanknote size={15} /> },
+  ];
 
   return (
     <div className="ve-root">
@@ -162,150 +196,167 @@ useEffect(() => {
         </div>
       )}
 
-      {/* ── Top Nav ── */}
-      <nav className="ve-topbar">
-        <div className="ve-brand">
-          <div className="ve-brand-icon">
-            <svg viewBox="0 0 24 24" fill="#fff" width="16" height="16">
-              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/>
-            </svg>
-          </div>
+      {/* ── Hero Header ── */}
+      <div className="ve-hero">
+        <div className="ve-hero-inner">
           <div>
-            <div className="ve-brand-name">{vendor.name || "My Store"}</div>
-            <div className="ve-brand-sub">Vendor Panel</div>
+            <div className="ve-hero-title">{vendor.name || "My Store"}</div>
+            <div className="ve-hero-sub">Earnings &amp; Wallet Dashboard</div>
+          </div>
+          <div className="ve-balance-pill">
+            <RiMoneyDollarCircleLine size={16} />
+            <span>Balance</span>
+            <strong>₹ {fmt(wallet.availableBalance)}</strong>
           </div>
         </div>
+      </div>
 
-        <div className="ve-nav-tabs">
+      {/* ── Floating Nav Card ── */}
+      <div className="ve-nav-wrap">
+        <div className="ve-nav-card">
           {NAV.map((n) => (
             <button
               key={n.key}
-              className={`ve-nav-tab ${tab === n.key ? "active" : ""}`}
+              className={`ve-nav-btn ${tab === n.key ? "active" : ""}`}
               onClick={() => setTab(n.key)}
             >
-              {n.label}
+              {n.icon}
+              <span className="nav-label">{n.label}</span>
             </button>
           ))}
         </div>
-
-        <div className="ve-topbar-right">
-          <div className="ve-balance-chip">
-            Balance: <strong>₹ {fmt(wallet.availableBalance)}</strong>
-          </div>
-        </div>
-      </nav>
+      </div>
 
       {/* ── Page Content ── */}
-      <div className="ve-main">
+      <div className="ve-content">
 
         {/* ══════════ DASHBOARD ══════════ */}
         {tab === "dashboard" && (
           <>
-            {/* 4 Metric Cards */}
-            <div className="grid-4">
+            <div className="ve-grid-4" style={{ marginTop: 24 }}>
               {[
                 {
-                  label: "Total Earned",      value: wallet.totalEarned,
-                  sub: `${wallet.totalOrders || 0} delivered orders`,
-                  accent: "#e85d04",
+                  label: "Total Earned",
+                  value: wallet.totalEarned,
+                  sub:   `${wallet.totalOrders || 0} orders delivered`,
+                  orb:   "#3b82f6",
                 },
                 {
-                  label: "Available Balance", value: wallet.availableBalance,
-                  sub: "Ready to withdraw",
-                  accent: "#1d4ed8",
-                  badge: "Withdraw →", badgeStyle: { background: "#dbeafe", color: "#1d4ed8" },
-                  onBadge: () => setShowWithdraw(true),
+                  label:  "Available Balance",
+                  value:  wallet.availableBalance,
+                  sub:    "Ready to withdraw",
+                  orb:    "#1e40af",
+                  action: {
+                    label: "Withdraw", bg: "linear-gradient(135deg,#1e40af,#3b82f6)", color: "#fff",
+                    onClick: () => setShowWithdraw(true),
+                  },
                 },
                 {
-                  label: "COD Commission Due", value: wallet.codCommissionDue,
-                  sub: "20% owed to platform",
-                  accent: "#c2410c", valueColor: wallet.codCommissionDue > 0 ? "#c2410c" : undefined,
-                  badge: wallet.codCommissionDue > 0 ? "Deposit →" : null,
-                  badgeStyle: { background: "#ffedd5", color: "#c2410c" },
-                  onBadge: () => setShowDeposit(true),
+                  label:    "COD Due",
+                  value:    wallet.codCommissionDue,
+                  sub:      "Commission owed to platform",
+                  orb:      "#f59e0b",
+                  valColor: wallet.codCommissionDue > 0 ? "#d97706" : undefined,
+                  action:   wallet.codCommissionDue > 0
+                    ? { label: "Deposit Now", bg: "linear-gradient(135deg,#d97706,#f59e0b)", color: "#fff", onClick: () => setShowDeposit(true) }
+                    : null,
                 },
                 {
-                  label: "Total Withdrawn",   value: wallet.withdrawn,
-                  sub: "Paid to bank account",
-                  accent: "#15803d",
+                  label: "Total Withdrawn",
+                  value: wallet.withdrawn,
+                  sub:   "Paid to bank",
+                  orb:   "#10b981",
                 },
               ].map((c) => (
                 <div key={c.label} className="metric-card">
-                  <div className="mc-accent" style={{ background: c.accent }} />
+                  <div className="mc-orb" style={{ background: c.orb }} />
                   <div className="mc-label">{c.label}</div>
-                  <div className="mc-val" style={c.valueColor ? { color: c.valueColor } : {}}>
+                  <div className="mc-val" style={c.valColor ? { color: c.valColor } : {}}>
                     {fmtK(c.value)}
                   </div>
                   <div className="mc-sub">{c.sub}</div>
-                  {c.badge && (
-                    <div className="mc-badge" style={c.badgeStyle} onClick={c.onBadge}>
-                      {c.badge}
-                    </div>
+                  {c.action && (
+                    <button
+                      className="mc-action"
+                      style={{ background: c.action.bg, color: c.action.color }}
+                      onClick={c.action.onClick}
+                    >
+                      {c.action.label} →
+                    </button>
                   )}
                 </div>
               ))}
             </div>
 
-            {/* Quick stats */}
-            <div className="quick-row">
+            {/* Quick Stats */}
+            <div className="stats-row">
               {[
-                { label: "Today",      value: stats.today,   iconBg: "#dbeafe", iconColor: "#1d4ed8" },
-                { label: "This Week",  value: stats.weekly,  iconBg: "#e0e7ff", iconColor: "#4338ca" },
-                { label: "This Month", value: stats.monthly, iconBg: "#dcfce7", iconColor: "#15803d" },
+                { label: "Today",      value: stats.today   },
+                { label: "This Week",  value: stats.weekly  },
+                { label: "This Month", value: stats.monthly },
               ].map((s) => (
-                <div key={s.label} className="qcard">
-                  <div style={{ width: 34, height: 34, borderRadius: "50%", background: s.iconBg, color: s.iconColor, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                    <RiMoneyDollarCircleLine size={16} />
+                <div key={s.label} className="stat-pill">
+                  <div className="stat-pill-icon">
+                    <RiMoneyDollarCircleLine size={16} color="#fff" />
                   </div>
                   <div>
-                    <div className="qcard-label">{s.label}</div>
-                    <div className="qcard-val">₹ {fmt(s.value)}</div>
+                    <div className="stat-label">{s.label}</div>
+                    <div className="stat-val">₹ {fmt(s.value)}</div>
                   </div>
                 </div>
               ))}
             </div>
 
-            {/* 7-day chart */}
+            {/* Chart */}
             {graph.length > 0 && (
               <div className="chart-card">
                 <div className="chart-card-header">
                   <div>
-                    <div className="chart-card-title">7-Day Earnings Trend</div>
+                    <div className="chart-card-title">7-Day Earnings</div>
                     <div className="chart-card-sub">Daily earnings after commission</div>
                   </div>
-                  <span style={{ fontSize: 11, color: "#9ca3af" }}>
-                    ₹ {fmt(stats.weekly)} this week
-                  </span>
+                  <div className="chart-card-weekly">₹ {fmt(stats.weekly)}</div>
                 </div>
-                <div className="chart-wrap" style={{ height: 200 }}>
-  <ResponsiveContainer width="100%" height="100%">
-    <AreaChart data={graph}>
-      <CartesianGrid strokeDasharray="3 3" />
-      <XAxis dataKey="date" />
-      <YAxis />
-      <Tooltip />
-      <Area
-        type="monotone"
-        dataKey="amount"
-        stroke="#e85d04"
-        fill="#f97316"
-        fillOpacity={0.2}
-      />
-    </AreaChart>
-  </ResponsiveContainer>
-</div>
+                <ResponsiveContainer width="100%" height={180}>
+                  <AreaChart data={graph} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="blueGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%"  stopColor="#3b82f6" stopOpacity={0.25} />
+                        <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.02} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+                    <XAxis
+                      dataKey="date"
+                      tick={{ fontSize: 11, fill: "#94a3b8", fontFamily: "'DM Sans',sans-serif" }}
+                      axisLine={false} tickLine={false}
+                    />
+                    <YAxis
+                      tick={{ fontSize: 11, fill: "#94a3b8", fontFamily: "'DM Sans',sans-serif" }}
+                      axisLine={false} tickLine={false}
+                    />
+                    <Tooltip content={<CustomTooltip />} />
+                    <Area
+                      type="monotone" dataKey="amount"
+                      stroke="#2563eb" strokeWidth={2.5}
+                      fill="url(#blueGrad)"
+                      dot={{ fill: "#2563eb", strokeWidth: 0, r: 3 }}
+                      activeDot={{ r: 5, fill: "#1e40af" }}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
               </div>
             )}
 
-            {/* Full breakdown */}
+            {/* Breakdown */}
             <div className="breakdown-card">
-              <div className="section-title"><TbReportMoney size={15} /> Full Earnings Breakdown</div>
+              <div className="section-title"><TbReportMoney size={15} /> Earnings Breakdown</div>
               {[
-                { icon: <MdAccountBalanceWallet size={13} />, iconBg: "#dbeafe",  iconColor: "#1d4ed8", name: "Gross Order Value",          desc: "Total customer payments received",          val: `+ ₹ ${fmt(wallet.grossTotal)}`,       cls: "val-credit"  },
-                { icon: <MdLock size={13} />,                iconBg: "#fee2e2",  iconColor: "#b91c1c", name: `Platform Commission (${data?.commissionPct || 10}%)`, desc: "Auto-deducted on online orders",           val: `− ₹ ${fmt(wallet.totalCommission)}`,  cls: "val-debit"   },
-                { icon: <TbCashBanknote size={13} />,        iconBg: "#ffedd5",  iconColor: "#c2410c", name: "COD Commission Due",           desc: "Cash to hand over to platform",             val: `− ₹ ${fmt(wallet.codCommissionDue)}`, cls: "val-orange"  },
-                { icon: <RiTimeLine size={13} />,            iconBg: "#e0e7ff",  iconColor: "#4338ca", name: "Processing Balance",           desc: "Clearing in 1–2 business days",             val: `₹ ${fmt(wallet.processingBalance)}`,  cls: "val-neutral" },
-                { icon: <PiHandWithdrawLight size={13} />,   iconBg: "#dcfce7",  iconColor: "#15803d", name: "Total Withdrawn",              desc: paymentMethod ? `Paid to ${paymentMethod.value}` : "Paid to bank", val: `− ₹ ${fmt(wallet.withdrawn)}`,        cls: "val-debit"   },
+                { iconBg: "#eff6ff", iconColor: "#2563eb", icon: <MdAccountBalanceWallet size={13} />, name: "Gross Order Value",         desc: "Total customer payments",        val: `+ ₹ ${fmt(wallet.grossTotal)}`,       cls: "val-credit"  },
+                { iconBg: "#fee2e2", iconColor: "#ef4444", icon: <MdError size={13} />,               name: `Commission (${commissionPct}%)`, desc: "Platform fee on online orders",  val: `− ₹ ${fmt(wallet.totalCommission)}`,  cls: "val-debit"   },
+                { iconBg: "#fffbeb", iconColor: "#d97706", icon: <TbCashBanknote size={13} />,         name: "COD Commission Due",          desc: "Cash owed to platform",          val: `− ₹ ${fmt(wallet.codCommissionDue)}`, cls: "val-orange"  },
+                { iconBg: "#eff6ff", iconColor: "#3b82f6", icon: <RiTimeLine size={13} />,             name: "Processing Balance",          desc: "Clearing in 1–2 business days",  val: `₹ ${fmt(wallet.processingBalance)}`,  cls: "val-neutral" },
+                { iconBg: "#ecfdf5", iconColor: "#059669", icon: <PiHandWithdrawLight size={13} />,    name: "Total Withdrawn",             desc: paymentMethod ? `→ ${paymentMethod.value}` : "Paid to bank", val: `− ₹ ${fmt(wallet.withdrawn)}`, cls: "val-debit" },
               ].map((r) => (
                 <div key={r.name} className="brow">
                   <div className="brow-left">
@@ -318,20 +369,17 @@ useEffect(() => {
                   <div className={`brow-val ${r.cls}`}>{r.val}</div>
                 </div>
               ))}
-              {/* Total row */}
               <div className="brow brow-total">
                 <div className="brow-left">
-                  <div className="brow-icon" style={{ background: "#fff7ed", color: "#c2410c" }}>
+                  <div className="brow-icon" style={{ background: "#dbeafe", color: "#1e40af" }}>
                     <MdAccountBalanceWallet size={13} />
                   </div>
                   <div>
-                    <div className="brow-name" style={{ fontWeight: 700, fontSize: 14 }}>Available Balance</div>
+                    <div className="brow-name" style={{ fontFamily: "'Sora',sans-serif", fontWeight: 700 }}>Available Balance</div>
                     <div className="brow-desc">Ready to withdraw now</div>
                   </div>
                 </div>
-                <div className="brow-val" style={{ fontSize: 16, color: "#e85d04", fontWeight: 700 }}>
-                  ₹ {fmt(wallet.availableBalance)}
-                </div>
+                <div className="brow-val" style={{ fontSize: 18, color: "#1e40af" }}>₹ {fmt(wallet.availableBalance)}</div>
               </div>
             </div>
           </>
@@ -339,38 +387,33 @@ useEffect(() => {
 
         {/* ══════════ ANALYTICS ══════════ */}
         {tab === "analytics" && (
-          <AnalyticsTab stats={stats} wallet={wallet} />
+          <div style={{ marginTop: 24 }}>
+            <AnalyticsTab stats={stats} wallet={wallet} />
+          </div>
         )}
 
-        {/* ══════════ HISTORY ══════════ */}
+        {/* ══════════ TRANSACTIONS ══════════ */}
         {tab === "history" && (
-          <div className="table-card">
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+          <div className="table-card" style={{ marginTop: 24 }}>
+            <div className="table-card-header">
               <div>
-                <div className="section-title" style={{ margin: 0 }}>All Transactions</div>
-                <div style={{ fontSize: 11, color: "#9ca3af", marginTop: 2 }}>{filteredTxns.length} records</div>
+                <div className="section-title" style={{ marginBottom: 2 }}>All Transactions</div>
+                <div className="table-record-count">{filteredTxns.length} records</div>
               </div>
-              <div style={{ display: "flex", gap: 8 }}>
-                <select
-                  className="filter-select"
-                  value={txnType}
-                  onChange={(e) => setTxnType(e.target.value)}
-                >
+              <div className="table-card-actions">
+                <select className="filter-select" value={txnType} onChange={(e) => setTxnType(e.target.value)}>
                   <option value="">All Types</option>
                   <option value="ONLINE_EARNING">Online Earnings</option>
                   <option value="COD_COMMISSION">COD Commission</option>
                   <option value="WITHDRAWAL">Withdrawals</option>
                   <option value="SETTLEMENT">COD Deposits</option>
                 </select>
-                <button className="btn-outline-sm" onClick={() => fetchData(true)}>
-                  <MdRefresh size={13} />
-                </button>
+                <button className="btn-icon" onClick={() => fetchData(true)}><MdRefresh size={14} /></button>
               </div>
             </div>
-
             {filteredTxns.length === 0 ? (
               <div className="empty-state">
-                <div className="empty-state-icon">📋</div>
+                <div className="empty-icon">📋</div>
                 <p>No transactions yet</p>
               </div>
             ) : (
@@ -378,37 +421,30 @@ useEffect(() => {
                 <table className="txn-table">
                   <thead>
                     <tr>
-                      <th>Type</th>
-                      <th>Reference</th>
-                      <th>Credit</th>
-                      <th>Debit</th>
-                      <th>Balance</th>
-                      <th>Status</th>
-                      <th>Date &amp; Time</th>
+                      <th>Type</th><th>Reference</th><th>Credit</th>
+                      <th>Debit</th><th>Balance</th><th>Status</th><th>Date</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredTxns.map((t, i) => {
-                      const meta = TYPE_CONFIG[t.type] || { label: t.type, icon: <TbArrowsExchange size={13} />, bg: "#f3f4f6", color: "#6b7280" };
+                      const meta = TYPE_CONFIG[t.type] || { label: t.type, icon: <TbArrowsExchange size={12} />, bg: "#f1f5f9", color: "#64748b" };
                       const { date, time } = fmtDateTime(t.created_at);
                       return (
                         <tr key={t.id || i}>
                           <td>
-                            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                              <div style={{ width: 28, height: 28, borderRadius: 7, background: meta.bg, color: meta.color, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                                {meta.icon}
-                              </div>
-                              <span style={{ fontSize: 12 }}>{meta.label}</span>
+                            <div className="txn-type-cell">
+                              <div className="txn-type-icon" style={{ background: meta.bg, color: meta.color }}>{meta.icon}</div>
+                              <span className="txn-type-label">{meta.label}</span>
                             </div>
                           </td>
                           <td><span className="txn-ref">{t.ref || `TXN-${t.id}`}</span></td>
-                          <td className="txn-credit">{Number(t.credit) > 0 ? `+ ₹ ${fmt(t.credit)}` : "—"}</td>
-                          <td className="txn-debit">{Number(t.debit)  > 0 ? `− ₹ ${fmt(t.debit)}`  : "—"}</td>
-                          <td style={{ fontSize: 12, fontWeight: 500 }}>₹ {fmt(t.balance)}</td>
+                          <td className="txn-credit">{Number(t.credit) > 0 ? `+₹ ${fmt(t.credit)}` : "—"}</td>
+                          <td className="txn-debit">{Number(t.debit)  > 0 ? `−₹ ${fmt(t.debit)}`  : "—"}</td>
+                          <td className="txn-balance">₹ {fmt(t.balance)}</td>
                           <td><StatusBadge status={t.status} /></td>
                           <td>
-                            <div style={{ fontSize: 12 }}>{date}</div>
-                            <div style={{ fontSize: 10, color: "#9ca3af" }}>{time}</div>
+                            <div className="txn-date-main">{date}</div>
+                            <div className="txn-date-time">{time}</div>
                           </td>
                         </tr>
                       );
@@ -422,37 +458,61 @@ useEffect(() => {
 
         {/* ══════════ COD ══════════ */}
         {tab === "cod" && (
-          <>
+          <div style={{ marginTop: 24 }}>
             <div className="cod-info-box">
-              <strong>How COD Commission Works</strong>
-              When a customer pays cash on delivery, you collect the full amount physically.
-              You keep <strong>80%</strong> as your earning. The remaining commission is the
-              platform fee — you must deposit this back to admin to clear your due balance.
+              <strong>How COD Commission Works — </strong>
+              When a customer pays cash, you collect the full amount. You keep{" "}
+              <strong>{100 - commissionPct}%</strong> as your earning and must deposit the
+              remaining <strong>{commissionPct}%</strong> commission back to the platform.
             </div>
 
-            <div className="grid-2">
+            <div className="ve-grid-2">
               <div className="metric-card">
-                <div className="mc-accent" style={{ background: "#c2410c" }} />
+                <div className="mc-orb" style={{ background: "#f59e0b" }} />
                 <div className="mc-label">COD Commission Due</div>
-                <div className="mc-val" style={{ color: "#c2410c" }}>₹ {fmt(wallet.codCommissionDue)}</div>
+                <div className="mc-val" style={{ color: "#d97706" }}>₹ {fmt(wallet.codCommissionDue)}</div>
                 <div className="mc-sub">Pending deposit to platform</div>
+                {wallet.codCommissionDue > 0 && (
+                  <button
+                    className="mc-action"
+                    style={{ background: "linear-gradient(135deg,#d97706,#f59e0b)", color: "#fff" }}
+                    onClick={() => setShowDeposit(true)}
+                  >
+                    Deposit Now →
+                  </button>
+                )}
               </div>
               <div className="metric-card">
-                <div className="mc-accent" style={{ background: "#15803d" }} />
+                <div className="mc-orb" style={{ background: "#10b981" }} />
                 <div className="mc-label">COD Commission Paid</div>
-                <div className="mc-val" style={{ color: "#15803d" }}>
-                  ₹ {fmt(transactions.filter(t => t.type === "SETTLEMENT").reduce((s, t) => s + Number(t.debit), 0))}
+                <div className="mc-val" style={{ color: "#059669" }}>
+                  ₹ {fmt(transactions.filter((t) => t.type === "SETTLEMENT").reduce((s, t) => s + Number(t.debit), 0))}
                 </div>
                 <div className="mc-sub">Total deposited to platform</div>
               </div>
             </div>
 
-            {/* Pending COD orders */}
+            {/* Deposit Banner */}
+            {wallet.codCommissionDue > 0 && (
+              <div className="cod-deposit-banner">
+                <div>
+                  <div className="cod-deposit-title">Deposit Commission to Admin</div>
+                  <div className="cod-deposit-sub">
+                    ₹ {fmt(wallet.codCommissionDue)} pending — clear dues to keep your account in good standing
+                  </div>
+                </div>
+                <button className="btn-deposit" onClick={() => setShowDeposit(true)}>
+                  <TbCashBanknote size={15} /> Deposit ₹ {fmt(wallet.codCommissionDue)}
+                </button>
+              </div>
+            )}
+
+            {/* Pending Orders */}
             <div className="table-card">
-              <div className="section-title">Pending COD Orders (Commission Due)</div>
+              <div className="section-title">Pending COD Orders</div>
               {codPendingOrders.length === 0 ? (
                 <div className="empty-state">
-                  <div className="empty-state-icon">✅</div>
+                  <div className="empty-icon">✅</div>
                   <p>All COD commissions are settled!</p>
                 </div>
               ) : (
@@ -462,8 +522,8 @@ useEffect(() => {
                       <tr>
                         <th>Order ID</th>
                         <th>Order Amount</th>
-                        <th>You Keep ({100 - (codPendingOrders[0]?.commission_percentage || 10)}%)</th>
-                        <th>You Owe ({codPendingOrders[0]?.commission_percentage || 10}%)</th>
+                        <th>You Keep ({100 - (codPendingOrders[0]?.commission_percentage || commissionPct)}%)</th>
+                        <th>You Owe ({codPendingOrders[0]?.commission_percentage || commissionPct}%)</th>
                         <th>Delivered On</th>
                       </tr>
                     </thead>
@@ -473,16 +533,20 @@ useEffect(() => {
                         return (
                           <tr key={o.orderId}>
                             <td><span className="txn-ref">ORD-{o.orderId}</span></td>
-                            <td>₹ {fmt(o.total_amount)}</td>
+                            <td className="txn-balance">₹ {fmt(o.total_amount)}</td>
                             <td className="txn-credit">₹ {fmt(o.vendor_earning)}</td>
-                            <td style={{ color: "#c2410c", fontWeight: 600 }}>₹ {fmt(o.admin_commission)}</td>
-                            <td style={{ fontSize: 12, color: "#6b7280" }}>{date}</td>
+                            <td style={{ color: "#d97706", fontWeight: 700, fontFamily: "'Sora',sans-serif" }}>
+                              ₹ {fmt(o.admin_commission)}
+                            </td>
+                            <td style={{ fontSize: 12, color: "#64748b" }}>{date}</td>
                           </tr>
                         );
                       })}
-                      <tr style={{ background: "#f9fafb" }}>
-                        <td colSpan={3} style={{ textAlign: "right", fontSize: 11, color: "#9ca3af" }}>Total Due</td>
-                        <td style={{ color: "#c2410c", fontWeight: 700 }}>
+                      <tr style={{ background: "#f8fbff" }}>
+                        <td colSpan={3} style={{ textAlign: "right", fontSize: 11, color: "#94a3b8", fontWeight: 600 }}>
+                          Total Due
+                        </td>
+                        <td style={{ color: "#d97706", fontWeight: 700, fontFamily: "'Sora',sans-serif" }}>
                           ₹ {fmt(codPendingOrders.reduce((s, o) => s + Number(o.admin_commission), 0))}
                         </td>
                         <td />
@@ -492,34 +556,30 @@ useEffect(() => {
                 </div>
               )}
             </div>
-          </>
+          </div>
         )}
-      </div>
 
-      {/* ── Sticky Bottom Action Bar ── */}
-      <div className="bottom-action-bar">
-        <div className="bar-balance">
-          <div className="bar-balance-label">Available Balance</div>
-          <div className="bar-balance-val">₹ {fmt(wallet.availableBalance)}</div>
+      </div>{/* /ve-content */}
+
+      {/* ── Bottom Bar ── */}
+      <div className="bottom-bar">
+        <div className="bar-info">
+          <div className="bar-label">Available Balance</div>
+          <div className="bar-val">₹ {fmt(wallet.availableBalance)}</div>
           {wallet.codCommissionDue > 0 && (
-            <div className="bar-balance-sub">
-              COD due: <span>₹ {fmt(wallet.codCommissionDue)}</span>
-            </div>
+            <div className="bar-cod">COD due: ₹ {fmt(wallet.codCommissionDue)}</div>
           )}
         </div>
-
-        <button className="btn-outline-sm" onClick={() => fetchData(true)} title="Refresh">
+        <button className="btn-icon" onClick={() => fetchData(true)} title="Refresh">
           <MdRefresh size={14} />
         </button>
-
         {wallet.codCommissionDue > 0 && (
           <button className="btn-deposit" onClick={() => setShowDeposit(true)}>
-            <TbCashBanknote size={15} /> Deposit COD
+            <TbCashBanknote size={15} /><span>Deposit</span>
           </button>
         )}
-
         <button className="btn-withdraw" onClick={() => setShowWithdraw(true)}>
-          <PiHandWithdrawLight size={15} /> Withdraw
+          <PiHandWithdrawLight size={15} /><span>Withdraw</span>
         </button>
       </div>
 
@@ -539,6 +599,7 @@ useEffect(() => {
           onSuccess={handleDepositSuccess}
         />
       )}
+
     </div>
   );
 };

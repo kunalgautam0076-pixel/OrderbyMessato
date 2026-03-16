@@ -137,23 +137,25 @@ const getCodPendingOrders = async (vendorId) => {
 };
 
 /* ── 8. Insert a wallet transaction ── */
-const insertTransaction = async ({ vendor_id, type, amount, credit = 0, debit = 0, status = 'Completed', notes = null, source = 'SYSTEM', order_id = null }) => {
-  /* Get current balance */
+const insertTransaction = async ({
+  vendor_id, type, amount, credit = 0, debit = 0,
+  status = "Completed", notes = null, source = "SYSTEM",
+  order_id = null,
+  settlement_status = null   // ADD THIS
+}) => {
   const [[bal]] = await db.query(
     `SELECT COALESCE(balance, 0) AS lastBalance
      FROM vendor_wallet_transactions
-     WHERE vendor_id = ?
-     ORDER BY id DESC LIMIT 1`,
+     WHERE vendor_id = ? ORDER BY id DESC LIMIT 1`,
     [vendor_id]
   );
-  const lastBalance = Number(bal?.lastBalance || 0);
-  const newBalance  = lastBalance + credit - debit;
+  const newBalance = Number(bal?.lastBalance || 0) + credit - debit;
 
   const [result] = await db.query(
     `INSERT INTO vendor_wallet_transactions
-       (vendor_id, order_id, type, amount, credit, debit, balance, status, notes, source)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [vendor_id, order_id || null, type, amount, credit, debit, newBalance, status, notes, source]
+       (vendor_id, order_id, type, amount, credit, debit, balance, status, notes, source, settlement_status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,   // ADD settlement_status column
+    [vendor_id, order_id || null, type, amount, credit, debit, newBalance, status, notes, source, settlement_status]
   );
   return result.insertId;
 };
@@ -172,6 +174,7 @@ const getGrossOrderValue = async (vendorId) => {
   );
   return row;
 };
+// In insertTransaction, update the INSERT query to include settlement_status
 
 module.exports = {
   getWalletSummary,
@@ -183,4 +186,5 @@ module.exports = {
   getCodPendingOrders,
   insertTransaction,
   getGrossOrderValue,
+  
 };

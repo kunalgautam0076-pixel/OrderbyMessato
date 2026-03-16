@@ -92,10 +92,7 @@ const UserNavbar = ({ user }) => {
   const isLoggedIn   = Boolean(user);
 
   const { cart, cartOpen, setCartOpen } = useCart();
- const cartCount = useMemo(() => {
-  const allItems = Object.values(cart).flat();
-  return allItems.reduce((t, i) => t + i.quantity, 0);
-}, [cart]);
+  const cartCount = useMemo(() => cart.reduce((t, i) => t + i.quantity, 0), [cart]);
 
   const ordersKey   = user ? `orders_${user.id}` : null;
   const ordersCount = useMemo(() => {
