@@ -44,10 +44,26 @@ API.interceptors.response.use(
 );
 
 /* =========================
-   WALLET PANEL
+   VENDOR EARNING PANEL
 ========================= */
-const getWalletPanel = async () => {
-  const res = await API.get("/orders/wallet/panel");
+const getPanel = async () => {
+  const res = await API.get("/vendor/earnings/panel");
+  return res.data;
+};
+
+/* =========================
+   ANALYTICS
+========================= */
+const getAnalytics = async (period = "daily") => {
+  const res = await API.get(`/vendor/earnings/analytics?period=${period}`);
+  return res.data;
+};
+
+/* =========================
+   TRANSACTIONS
+========================= */
+const getTransactions = async () => {
+  const res = await API.get("/vendor/earnings/transactions");
   return res.data;
 };
 
@@ -55,15 +71,15 @@ const getWalletPanel = async () => {
    PAYMENT METHODS
 ========================= */
 const getPaymentMethods = async () => {
-  const res = await API.get("/orders/vendor/payment-methods");
+  const res = await API.get("/vendor/earnings/payment-methods");
   return res.data;
 };
 
 /* =========================
    WITHDRAW REQUEST
 ========================= */
-const requestWithdrawal = async (amount, methodId) => {
-  const res = await API.post("/orders/wallet/withdraw", { amount, methodId });
+const requestWithdrawal = async (amount) => {
+  const res = await API.post("/vendor/earnings/withdraw", { amount });
   return res.data;
 };
 
@@ -71,7 +87,7 @@ const requestWithdrawal = async (amount, methodId) => {
    COD DEPOSIT
 ========================= */
 const depositCod = async (amount) => {
-  const res = await API.post("/orders/wallet/deposit-cod", { amount });
+  const res = await API.post("/vendor/earnings/deposit-cod", { amount });
   return res.data;
 };
 
@@ -79,7 +95,9 @@ const depositCod = async (amount) => {
    EXPORT API
 ========================= */
 export const vendorApi = {
-  getWalletPanel,
+  getPanel,
+  getAnalytics,
+  getTransactions,
   getPaymentMethods,
   requestWithdrawal,
   depositCod,

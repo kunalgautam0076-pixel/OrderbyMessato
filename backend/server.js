@@ -238,7 +238,7 @@ app.use("/api", require("./routes/uploadRoutes"));
 app.use("/api", require("./routes/otpRoutes"));
 app.use("/api/notifications", require("./routes/notificationRoutes"));
 app.use("/api/map", require("./routes/mapRoutes"));
-
+app.use("/api/vendor/earnings", require("./routes/vendorEarningRoutes"));
 // Admin
 app.use("/api/admin/auth", require("./routes/adminAuth.routes"));
 app.use("/api/admin/dashboard", require("./routes/adminDashboard"));
