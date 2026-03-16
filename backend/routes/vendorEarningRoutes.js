@@ -18,21 +18,21 @@ const {
 ───────────────────────────────────────────────────── */
 
 /* ── Dashboard panel (all-in-one) ── */
-router.get("/panel",        verifyToken, getVendorEarningPanel);
+router.get("/panel",verifyToken, getVendorEarningPanel);
 
 /* ── Analytics with period filter ── */
-router.get("/analytics",    verifyToken, getVendorAnalytics);
+router.get("/analytics",verifyToken, getVendorAnalytics);
 
 /* ── Transaction history ── */
-router.get("/transactions", verifyToken, getTransactions);
+router.get("/transactions",verifyToken, getTransactions);
 
 /* ── Bank / payment methods ── */
-router.get("/payment-methods", verifyToken, getPaymentMethods);
+router.get("/payment-methods",verifyToken, getPaymentMethods);
 
 /* ── Withdrawal request ── */
-router.post("/withdraw",    verifyToken, requestWithdrawal);
+router.post("/withdraw",verifyToken, requestWithdrawal);
 
 /* ── COD commission deposit ── */
-router.post("/deposit-cod", verifyToken, depositCodCommission);
+router.post("/deposit-cod",verifyToken, depositCodCommission);
 
 module.exports = router;
