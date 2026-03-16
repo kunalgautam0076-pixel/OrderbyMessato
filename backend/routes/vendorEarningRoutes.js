@@ -9,7 +9,7 @@ const {
   depositCodCommission,
   getTransactions,
   getPaymentMethods,
-} = require("../controllers/vendorEarningController");
+} = require("../controllers/VendorEarningcontroller");
 
 /* ─────────────────────────────────────────────────────
    vendorEarningRoutes.js
