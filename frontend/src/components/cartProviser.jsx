@@ -2,9 +2,30 @@ import { useState, useEffect, useCallback } from "react";
 import { CartContext } from "./CartContext";
 import GlobalCartPopup from "../pages/Globalcartpopup";
 
-const CartProvider = ({ children }) => {
+/* ── helper: strip ghost/stale items ─────────────────── */
+const sanitizeCart = (raw) => {
+  try {
+    const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+    if (!Array.isArray(parsed)) return [];
 
+    return parsed.filter(
+      (item) =>
+        item != null &&
+        item.id != null &&
+        typeof item.quantity === "number" &&
+        item.quantity > 0 &&
+        typeof item.price === "number" &&
+        item.price >= 0
+    );
+  } catch {
+    return [];
+  }
+};
+
+const CartProvider = ({ children }) => {
+  /* ── per-user cart key ── */
   const getCartKey = () => {
+    if (typeof window === "undefined") return "cart_guest";
     try {
       const user = JSON.parse(localStorage.getItem("user"));
       return user?.id ? `cart_${user.id}` : "cart_guest";
@@ -15,112 +36,70 @@ const CartProvider = ({ children }) => {
 
   const cartKey = getCartKey();
 
-  /* CART STATE (multi vendor) */
-
+  /* ── CART STATE — sanitized on every init ── */
   const [cart, setCart] = useState(() => {
+    if (typeof window === "undefined") return [];
     const raw = localStorage.getItem(cartKey);
-    return raw ? JSON.parse(raw) : {};
+    const clean = sanitizeCart(raw);
+    // write clean version back immediately so ghost items don't survive reload
+    localStorage.setItem(cartKey, JSON.stringify(clean));
+    return clean;
   });
 
+  /* ── DRAWER STATE ── */
   const [cartOpen, setCartOpen] = useState(false);
 
-  /* SAVE TO LOCAL STORAGE */
-
+  /* ── SYNC TO LOCALSTORAGE ── */
   useEffect(() => {
+    if (typeof window === "undefined") return;
     localStorage.setItem(cartKey, JSON.stringify(cart));
   }, [cart, cartKey]);
 
-  /* ADD TO CART */
-
+  /* ── ADD TO CART ── */
   const addToCart = useCallback((item) => {
-
-    if (!item?.id || !item.vendor_id) return;
+    if (!item?.id || typeof item.price !== "number" || item.price < 0) return;
 
     setCart((prev) => {
-
-      const vendorCart = prev[item.vendor_id] || [];
-
-      const existing = vendorCart.find(i => i.id === item.id);
-
-      let updatedVendorCart;
-
+      const existing = prev.find((c) => c.id === item.id);
       if (existing) {
-        updatedVendorCart = vendorCart.map(i =>
-          i.id === item.id
-            ? { ...i, quantity: i.quantity + 1 }
-            : i
+        return prev.map((c) =>
+          c.id === item.id ? { ...c, quantity: c.quantity + 1 } : c
         );
-      } else {
-        updatedVendorCart = [
-          ...vendorCart,
-          { ...item, quantity: 1 }
-        ];
       }
-
-      return {
+      return [
         ...prev,
-        [item.vendor_id]: updatedVendorCart
-      };
-
+        {
+          ...item,
+          quantity: 1,
+          meal_time: item.meal_time ?? "",
+        },
+      ];
     });
-
   }, []);
 
-  /* UPDATE QTY */
-
-  const updateQty = useCallback((vendorId, itemId, type) => {
-
-    setCart((prev) => {
-
-      const vendorCart = prev[vendorId] || [];
-
-      const updated = vendorCart
-        .map(item =>
-          item.id === itemId
+  /* ── UPDATE QTY — filters out items that hit 0 ── */
+  const updateQty = useCallback((id, type) => {
+    setCart((prev) =>
+      prev
+        .map((item) =>
+          item.id === id
             ? {
                 ...item,
                 quantity:
-                  type === "inc"
-                    ? item.quantity + 1
-                    : item.quantity - 1
+                  type === "inc" ? item.quantity + 1 : item.quantity - 1,
               }
             : item
         )
-        .filter(item => item.quantity > 0);
-
-      return {
-        ...prev,
-        [vendorId]: updated
-      };
-
-    });
-
+        .filter((item) => item.quantity > 0) // remove when qty hits 0
+    );
   }, []);
 
-  /* CLEAR ONE VENDOR CART */
-
-  const clearVendorCart = useCallback((vendorId) => {
-
-    setCart((prev) => {
-
-      const newCart = { ...prev };
-
-      delete newCart[vendorId];
-
-      return newCart;
-
-    });
-
-  }, []);
-
-  /* CLEAR ALL CART */
-
+  /* ── CLEAR CART ── */
   const clearCart = useCallback(() => {
-
-    localStorage.removeItem(cartKey);
-
-    setCart({});
-
+    if (typeof window !== "undefined") {
+      localStorage.removeItem(cartKey);
+    }
+    setCart([]);
   }, [cartKey]);
 
   return (
@@ -130,9 +109,8 @@ const CartProvider = ({ children }) => {
         addToCart,
         updateQty,
         clearCart,
-        clearVendorCart,
         cartOpen,
-        setCartOpen
+        setCartOpen,
       }}
     >
       <GlobalCartPopup />
