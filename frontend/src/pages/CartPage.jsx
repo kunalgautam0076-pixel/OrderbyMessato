@@ -10,22 +10,16 @@ const CartPage = () => {
   const navigate = useNavigate();
   const { cart, updateQty, addToCart } = useCart();
 
-  const [details, setDetails]               = useState([]);
+  const [details, setDetails]             = useState([]);
   const [loadingDetails, setLoadingDetails] = useState(false);
-  const [bill, setBill]                     = useState(null);
-  const [suggestions, setSuggestions]       = useState([]);
-  const [loadingSugg, setLoadingSugg]       = useState(false);
-  const [addedIds, setAddedIds]             = useState({});
+  const [bill, setBill]                   = useState(null);
+  const [suggestions, setSuggestions]     = useState([]);
+  const [loadingSugg, setLoadingSugg]     = useState(false);
+  const [addedIds, setAddedIds]           = useState({});   // track "just added" flash
 
   const token    = localStorage.getItem("token");
   const location = JSON.parse(localStorage.getItem("USER_LOCATION") || "{}");
-
-  // ✅ allItems memoized — stable reference, safe to use in all hook deps
-  const allItems  = useMemo(() => Object.values(cart).flat(), [cart]);
-  const meal_time = useMemo(
-    () => (allItems[0]?.meal_time || "breakfast").toLowerCase(),
-    [allItems]
-  );
+  const meal_time = (cart[0]?.meal_time || "breakfast").toLowerCase();
 
   /* ─── safe fetch ─── */
   const safeFetch = async (url, options) => {
@@ -38,57 +32,59 @@ const CartPage = () => {
 
   /* ─── fetch item details ─── */
   useEffect(() => {
-    if (!allItems.length) return;
+    if (!cart.length) return;
     const run = async () => {
       setLoadingDetails(true);
       const data = await safeFetch(`${API}/api/menu/cart-details`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ids: allItems.map((i) => i.id) }),
+        body: JSON.stringify({ ids: cart.map((i) => i.id) }),
       });
       if (data) setDetails(data);
       setLoadingDetails(false);
     };
     run();
-  }, [allItems]); // ✅ allItems is now a stable memoized dep
+  }, [cart]);
 
   /* ─── bill preview ─── */
   useEffect(() => {
-    if (!allItems.length || !token) return;
+    if (!cart.length || !token) return;
     const run = async () => {
       const data = await safeFetch(`${API}/api/orders/bill-preview`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ cart: allItems }),
+        body: JSON.stringify({ cart }),
       });
       if (data) setBill(data);
     };
     run();
-  }, [allItems, token]); // ✅ correct
+  }, [cart, token]);
 
-  /* ─── fetch suggestions ─── */
-  const firstCartId = allItems[0]?.id; // ✅ primitive — safe as dep
+  /* ─── fetch suggestions based on first cart item ─── */
   useEffect(() => {
-    if (!firstCartId) return;
+    if (!cart.length) return;
+    const firstId = cart[0]?.id;
+    if (!firstId) return;
     const run = async () => {
       setLoadingSugg(true);
-      const data = await safeFetch(`${API}/api/menu/suggestions/${firstCartId}`);
+      const data = await safeFetch(`${API}/api/menu/suggestions/${firstId}`);
       if (data) {
-        const cartIds = new Set(allItems.map((c) => c.id));
+        // exclude items already in cart
+        const cartIds = new Set(cart.map((c) => c.id));
         setSuggestions((data || []).filter((s) => !cartIds.has(s.id)));
       }
       setLoadingSugg(false);
     };
     run();
-  }, [firstCartId, allItems]); // ✅ correct
+  }, [cart]);
 
   /* ─── merge cart + db ─── */
   const mergedCart = useMemo(() => {
-    return allItems.map((cartItem) => {
+    return cart.map((cartItem) => {
       const dbItem = details.find((d) => d.id === cartItem.id);
       return { ...cartItem, ...(dbItem || {}) };
     });
-  }, [allItems, details]); // ✅ React Compiler happy — inferred dep matches declared dep
+  }, [cart, details]);
 
   const grandTotal = bill?.grandTotal || 0;
 
@@ -107,7 +103,7 @@ const CartPage = () => {
   };
 
   /* ─── empty cart ─── */
-  if (!allItems.length) {
+  if (!cart.length) {
     return (
       <>
         <Navbar />
@@ -135,7 +131,7 @@ const CartPage = () => {
           <div className="cart-page-header">
             <h1 className="cart-page-title">
               Your Cart
-              <span className="cart-count-pill">{allItems.reduce((s, i) => s + i.quantity, 0)} items</span>
+              <span className="cart-count-pill">{cart.reduce((s, i) => s + i.quantity, 0)} items</span>
             </h1>
             <p className="cart-page-sub">Review your order before proceeding</p>
           </div>
@@ -145,7 +141,7 @@ const CartPage = () => {
             {/* ══════════ LEFT ══════════ */}
             <div className="cart-left">
 
-              {/* ── 1. CART ITEMS ── */}
+              {/* ── 1. CART ITEMS (first) ── */}
               <div className="cart-card items-card">
                 <div className="card-label">Your Items</div>
 
@@ -197,12 +193,12 @@ const CartPage = () => {
                           <div className="qty-control">
                             <button
                               className="qty-btn"
-                              onClick={() => updateQty(item.vendor_id, item.id, "dec")}
+                              onClick={() => updateQty(item.id, "dec")}
                             >−</button>
                             <span className="qty-val">{item.quantity}</span>
                             <button
                               className="qty-btn"
-                              onClick={() => updateQty(item.vendor_id, item.id, "inc")}
+                              onClick={() => updateQty(item.id, "inc")}
                             >+</button>
                           </div>
                         </div>
@@ -212,7 +208,7 @@ const CartPage = () => {
                 )}
               </div>
 
-              {/* ── 2. DELIVERY ADDRESS ── */}
+              {/* ── 2. DELIVERY ADDRESS (second) ── */}
               <div className="cart-card address-card">
                 <div className="card-label">Deliver to</div>
                 <div className="address-body">
@@ -229,7 +225,7 @@ const CartPage = () => {
                 </div>
               </div>
 
-              {/* ── 3. SUGGESTIONS ── */}
+              {/* ── 3. SUGGESTIONS (third) ── */}
               {(loadingSugg || suggestions.length > 0) && (
                 <div className="cart-card suggestions-card">
                   <div className="card-label">
@@ -250,7 +246,7 @@ const CartPage = () => {
                   ) : (
                     <div className="suggestions-scroll">
                       {suggestions.map((item) => {
-                        const inCart    = allItems.find((c) => c.id === item.id);
+                        const inCart = cart.find((c) => c.id === item.id);
                         const justAdded = addedIds[item.id];
                         return (
                           <div
@@ -290,9 +286,9 @@ const CartPage = () => {
                                     className="sugg-qty-ctrl"
                                     onClick={(e) => e.stopPropagation()}
                                   >
-                                    <button onClick={() => updateQty(item.vendor_id, item.id, "dec")}>−</button>
+                                    <button onClick={() => updateQty(item.id, "dec")}>−</button>
                                     <span>{inCart.quantity}</span>
-                                    <button onClick={() => updateQty(item.vendor_id, item.id, "inc")}>+</button>
+                                    <button onClick={() => updateQty(item.id, "inc")}>+</button>
                                   </div>
                                 ) : (
                                   <button
