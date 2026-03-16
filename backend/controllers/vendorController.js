@@ -862,11 +862,7 @@ const updateOrderStatus = async (req, res) => {
     const vendorId = req.auth.id;
     const orderId  = req.params.id;
 
-    // ✅ FIX: Removed the broken first normalization block that was here.
-    // It was doing .replace(/\b\w/g, ...) which treated underscore as word boundary,
-    // turning "out_for_delivery" → "Out_For_Delivery" (not a valid STATUS_MAP key).
-
-    let { order_status, reason, otp, payment_type } = req.body;
+    let { order_status, reason, payment_type } = req.body; // ✅ removed otp
 
     const STATUS_MAP = {
       pending:          "Pending",
@@ -901,7 +897,7 @@ const updateOrderStatus = async (req, res) => {
 
     /* ── FETCH ORDER ── */
     const [[order]] = await db.query(
-      `SELECT status, payment_method, total_amount, delivery_otp
+      `SELECT status, payment_method, total_amount
        FROM orders 
        WHERE id = ? AND vendor_id = ?`,
       [orderId, vendorId]
@@ -932,25 +928,8 @@ const updateOrderStatus = async (req, res) => {
       return res.status(400).json({ message: "Cancellation reason required" });
     }
 
-    /* ── GENERATE OTP ── */
-    if (nextStatus === "Out for Delivery") {
-      const otpCode = Math.floor(1000 + Math.random() * 9000);
-      await db.query(`UPDATE orders SET delivery_otp = ? WHERE id = ?`, [otpCode, orderId]);
-      console.log("📲 Delivery OTP:", otpCode);
-    }
-
-    /* ── VERIFY OTP ── */
+    /* ── DELIVERED: handle COD payment (no OTP check) ── */
     if (nextStatus === "Delivered") {
-      if (!otp) {
-        return res.status(400).json({ message: "Delivery OTP required" });
-      }
-      if (String(order.delivery_otp) !== String(otp)) {
-        return res.status(400).json({ message: "Invalid OTP" });
-      }
-
-      await db.query(`UPDATE orders SET otp_verified = 1 WHERE id = ?`, [orderId]);
-
-      /* COD payment handling */
       if (order.payment_method === "COD") {
         if (!payment_type) {
           return res.status(400).json({ message: "Select payment method (cash / qr)" });
@@ -959,7 +938,10 @@ const updateOrderStatus = async (req, res) => {
           await db.query(`UPDATE orders SET payment_status = 'Paid' WHERE id = ?`, [orderId]);
         }
         if (payment_type === "qr") {
-          await db.query(`UPDATE orders SET payment_method = 'UPI', payment_status = 'Paid' WHERE id = ?`, [orderId]);
+          await db.query(
+            `UPDATE orders SET payment_method = 'UPI', payment_status = 'Paid' WHERE id = ?`,
+            [orderId]
+          );
         }
       }
     }
@@ -974,7 +956,8 @@ const updateOrderStatus = async (req, res) => {
     if (nextStatus === "Delivered") {
       const vendorEarning = Number(order.total_amount) * 0.85;
       await db.query(
-        `INSERT INTO vendor_wallet_transactions (vendor_id, type, amount, status, reference_id) VALUES (?, ?, ?, ?, ?)`,
+        `INSERT INTO vendor_wallet_transactions (vendor_id, type, amount, status, reference_id)
+         VALUES (?, ?, ?, ?, ?)`,
         [
           vendorId,
           order.payment_method === "COD" ? "COD_COMMISSION" : "ONLINE_EARNING",

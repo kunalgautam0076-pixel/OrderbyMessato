@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef } from "react";
+import { useEffect, useState, useCallback } from "react";
 import socket from "../socket";
 import API from "../utils/api";
 import "./VendorOrdersPage.css";
@@ -20,8 +20,8 @@ const ACTIONS = {
   ],
   Accepted:           [{ label:"🍳 Start Preparing",  next:"Preparing",        cls:"btn-prep"    }],
   Preparing:          [{ label:"🚚 Out for Delivery",  next:"Out for Delivery", cls:"btn-out"     }],
-  "Out for Delivery": [{ label:"✓ Mark Delivered",    next:"Delivered",        cls:"btn-deliver", needsOtp:true }],
-  Arriving:           [{ label:"✓ Mark Delivered",    next:"Delivered",        cls:"btn-deliver", needsOtp:true }],
+  "Out for Delivery": [{ label:"✓ Mark Delivered",    next:"Delivered",        cls:"btn-deliver", needsConfirm:true }],
+  Arriving:           [{ label:"✓ Mark Delivered",    next:"Delivered",        cls:"btn-deliver", needsConfirm:true }],
   Delivered:          [],
   Cancelled:          [],
 };
@@ -50,10 +50,8 @@ export default function VendorOrdersPage() {
   const [cancelModal, setCancelModal] = useState(false);
   const [cancelOrder, setCancelOrder] = useState(null);
   const [cancelReason,setCancelReason]= useState("");
-  const [otp,         setOtp]         = useState(["","","",""]);
   const [payMode,     setPayMode]     = useState("cash");
   const [cashTick,    setCashTick]    = useState(false);
-  const otpRefs = [useRef(),useRef(),useRef(),useRef()];
   const PER = 10;
 
   const showToast = (msg, type="success") => { setToast({msg,type}); setTimeout(()=>setToast(null),3500); };
@@ -61,10 +59,6 @@ export default function VendorOrdersPage() {
   const fetchOrders = useCallback(async () => {
     try {
       const { data } = await API.get("/vendor/orders");
-      if (data?.length) {
-        const s = data[0];
-        console.log("📦 ORDERS API SAMPLE:", { id:s.id, order_status:s.order_status, item_total:s.item_total, delivery_charge:s.delivery_charge, handling_charge:s.handling_charge, gst_amount:s.gst_amount, amount:s.amount, items_count:s.items?.length, items_sample:s.items?.[0] });
-      }
       setOrders(data || []);
       return data || [];
     } catch(e) {
@@ -77,7 +71,6 @@ export default function VendorOrdersPage() {
   const fetchDetail = async (orderId) => {
     try {
       const { data } = await API.get(`/vendor/orders/${orderId}`);
-      console.log("🔍 ORDER DETAIL:", { id:data.id, status:data.status, item_total:data.item_total, delivery_charge:data.delivery_charge, handling_charge:data.handling_charge, gst_amount:data.gst_amount, total_amount:data.total_amount, items_count:data.items?.length, items:data.items });
       return data;
     } catch(e) {
       console.error("FETCH DETAIL ERROR:", e.response?.data || e.message);
@@ -106,41 +99,18 @@ export default function VendorOrdersPage() {
         meal_type:       detail.meal_type ?? order.meal_type,
         payment_method:  detail.payment_method ?? order.payment_method,
         payment_status:  detail.payment_status ?? order.payment_status,
-        delivery_otp:    detail.delivery_otp ?? order.delivery_otp,
       }));
     }
   };
 
-  /* UPDATE STATUS — no page refresh, just mutate state */
+  /* UPDATE STATUS */
   const updateStatus = async (orderId, nextStatus, extra={}) => {
     setUpdating(true);
-    console.log(`🔄 updateStatus: order=${orderId}, status="${nextStatus}"`);
     try {
       const { data } = await API.put(`/vendor/orders/${orderId}`, { order_status: nextStatus, ...extra });
       console.log("✅ response:", data);
-
-      /* Mutate list in-place */
       setOrders(prev => prev.map(o => o.id === orderId ? {...o, order_status:nextStatus} : o));
-      /* Mutate panel in-place */
       setSelected(prev => prev?.id === orderId ? {...prev, order_status:nextStatus, status:nextStatus} : prev);
-
-      /* Re-fetch detail after "Out for Delivery" to get the new delivery_otp
-         that the backend just generated — needed for the delivery modal */
-      if (nextStatus === "Out for Delivery") {
-        const detail = await fetchDetail(orderId);
-        if (detail) {
-          setSelected(prev => prev?.id === orderId ? {
-            ...prev,
-            delivery_otp: detail.delivery_otp,
-          } : prev);
-          /* Also update delivOrder if modal is about to open */
-          setDelivOrder(prev => prev?.id === orderId ? {
-            ...prev,
-            delivery_otp: detail.delivery_otp,
-          } : prev);
-        }
-      }
-
       showToast(nextStatus==="Cancelled" ? "Order cancelled" : `Updated → ${nextStatus}`);
       return true;
     } catch(e) {
@@ -152,8 +122,8 @@ export default function VendorOrdersPage() {
   };
 
   const handleAction = (order, action) => {
-    if (action.needsReason) { setCancelOrder(order); setCancelReason(""); setCancelModal(true); return; }
-    if (action.needsOtp)    { openDeliv(order); return; }
+    if (action.needsReason)  { setCancelOrder(order); setCancelReason(""); setCancelModal(true); return; }
+    if (action.needsConfirm) { openDeliv(order); return; }
     updateStatus(order.id, action.next);
   };
 
@@ -174,20 +144,21 @@ export default function VendorOrdersPage() {
   }, []);
 
   const openDeliv = async (o) => {
-    setOtp(["","","",""]); setPayMode("cash"); setCashTick(false);
+    setPayMode("cash"); setCashTick(false);
     const detail = await fetchDetail(o.id);
-    const freshOrder = detail ? { ...o, delivery_otp: detail.delivery_otp, amount: detail.total_amount ?? o.amount, payment_method: detail.payment_method ?? o.payment_method, phone: detail.phone ?? o.phone, address: detail.address ?? o.address } : o;
+    const freshOrder = detail
+      ? { ...o, amount: detail.total_amount ?? o.amount, payment_method: detail.payment_method ?? o.payment_method, phone: detail.phone ?? o.phone, address: detail.address ?? o.address }
+      : o;
     setDelivOrder(freshOrder);
     setDelivModal(true);
   };
   const closeDeliv = () => { setDelivModal(false); setDelivOrder(null); };
 
+  /* ─── Confirm delivery WITHOUT OTP ─── */
   const confirmDelivery = async () => {
-    const code = otp.join("");
-    if (code.length!==4) { showToast("Enter 4-digit OTP","error"); return; }
     const isCOD = delivOrder?.payment_method?.toLowerCase()==="cod";
     if (isCOD && payMode==="cash" && !cashTick) { showToast("Confirm cash received","error"); return; }
-    const ok = await updateStatus(delivOrder.id, "Delivered", { otp:code, ...(isCOD&&{payment_type:payMode}) });
+    const ok = await updateStatus(delivOrder.id, "Delivered", { ...(isCOD && { payment_type: payMode }) });
     if (ok) closeDeliv();
   };
 
@@ -197,13 +168,6 @@ export default function VendorOrdersPage() {
     if (ok) setCancelModal(false);
   };
 
-  const handleOtp = (i, val) => {
-    const v = val.replace(/\D/,"").slice(-1);
-    const n = [...otp]; n[i]=v; setOtp(n);
-    if (v && i<3) otpRefs[i+1]?.current?.focus();
-  };
-  const handleOtpKey = (i, e) => { if (e.key==="Backspace" && !otp[i] && i>0) otpRefs[i-1]?.current?.focus(); };
-
   const filtered = orders.filter(o => {
     const sOk = filter==="all" || o.order_status?.toLowerCase()===filter.toLowerCase();
     const q   = search.toLowerCase();
@@ -212,9 +176,13 @@ export default function VendorOrdersPage() {
   });
   const totalPgs = Math.ceil(filtered.length/PER);
   const paged    = filtered.slice((page-1)*PER, page*PER);
-  const counts   = { pending:orders.filter(o=>o.order_status==="Pending").length, preparing:orders.filter(o=>o.order_status==="Preparing").length, out:orders.filter(o=>["Out for Delivery","Arriving"].includes(o.order_status)).length, total:orders.length };
+  const counts   = {
+    pending:   orders.filter(o=>o.order_status==="Pending").length,
+    preparing: orders.filter(o=>o.order_status==="Preparing").length,
+    out:       orders.filter(o=>["Out for Delivery","Arriving"].includes(o.order_status)).length,
+    total:     orders.length,
+  };
   const isCODDeliv = delivOrder?.payment_method?.toLowerCase()==="cod";
-  const otpFull    = otp.join("").length===4;
 
   return (
     <div className="vop">
@@ -257,11 +225,14 @@ export default function VendorOrdersPage() {
 
       <div className={`vop-layout ${selected?"has-panel":""}`}>
         <div className="vop-list">
-          {loading ? <div className="vop-empty"><div className="vop-spinner"/><p>Loading orders…</p></div>
-          : paged.length===0 ? <div className="vop-empty"><div style={{fontSize:42,opacity:0.3}}>📦</div><p>No orders found</p><span>{search||filter!=="all"?"Try a different filter":"Orders appear here when customers place them"}</span></div>
-          : paged.map((o,i)=>(
-            <OrderCard key={o.id} order={o} active={selected?.id===o.id} delay={i*0.04} onSelect={()=>selectOrder(o)} onAction={handleAction} updating={updating}/>
-          ))}
+          {loading
+            ? <div className="vop-empty"><div className="vop-spinner"/><p>Loading orders…</p></div>
+            : paged.length===0
+              ? <div className="vop-empty"><div style={{fontSize:42,opacity:0.3}}>📦</div><p>No orders found</p><span>{search||filter!=="all"?"Try a different filter":"Orders appear here when customers place them"}</span></div>
+              : paged.map((o,i)=>(
+                  <OrderCard key={o.id} order={o} active={selected?.id===o.id} delay={i*0.04} onSelect={()=>selectOrder(o)} onAction={handleAction} updating={updating}/>
+                ))
+          }
           {totalPgs>1 && (
             <div className="vop-pag">
               <button className="vop-pag-btn" disabled={page===1} onClick={()=>setPage(p=>p-1)}>←</button>
@@ -273,54 +244,89 @@ export default function VendorOrdersPage() {
         {selected && <aside className="vop-panel-wrap"><DetailPanel order={selected} onClose={()=>setSelected(null)} onAction={handleAction} updating={updating}/></aside>}
       </div>
 
+      {/* ══ DELIVERY CONFIRMATION MODAL (no OTP) ══ */}
       {delivModal && delivOrder && (
         <div className="vop-overlay" onClick={closeDeliv}>
           <div className="vop-modal" onClick={e=>e.stopPropagation()}>
             <div className="vop-modal-head">
-              <div><h2 className="vop-modal-title">Confirm Delivery</h2><span className="vop-modal-sub">Order #{delivOrder.id} · {delivOrder.user_name}</span></div>
+              <div>
+                <h2 className="vop-modal-title">Confirm Delivery</h2>
+                <span className="vop-modal-sub">Order #{delivOrder.id} · {delivOrder.user_name}</span>
+              </div>
               <button className="vop-modal-close" onClick={closeDeliv}>✕</button>
             </div>
+
             <div className="vop-modal-body">
+              {/* Summary */}
               <div className="vop-modal-summary">
-                {[["Customer",delivOrder.user_name],["Phone",delivOrder.phone||"—"],["Address",delivOrder.address]].map(([l,v])=>(<div key={l} className="vop-ms-row"><span>{l}</span><strong>{v}</strong></div>))}
+                {[["Customer",delivOrder.user_name],["Phone",delivOrder.phone||"—"],["Address",delivOrder.address]].map(([l,v])=>(
+                  <div key={l} className="vop-ms-row"><span>{l}</span><strong>{v}</strong></div>
+                ))}
                 <div className="vop-ms-total"><span>Total</span><strong>{money(delivOrder.amount)}</strong></div>
               </div>
+
+              {/* Payment */}
               <div className="vop-modal-section">
-                <p className="vop-sec-hd">{isCODDeliv?"💵 Payment Collection":"💳 Payment Status"}</p>
+                <p className="vop-sec-hd">{isCODDeliv ? "💵 Payment Collection" : "💳 Payment Status"}</p>
                 {!isCODDeliv ? (
-                  <div className="vop-paid-banner"><span className="vop-paid-check">✓</span><div><b>Payment Confirmed</b><span>{money(delivOrder.amount)} via {delivOrder.payment_method}</span></div></div>
+                  <div className="vop-paid-banner">
+                    <span className="vop-paid-check">✓</span>
+                    <div><b>Payment Confirmed</b><span>{money(delivOrder.amount)} via {delivOrder.payment_method}</span></div>
+                  </div>
                 ) : (
                   <>
                     <div className="vop-tabs">
                       <button className={`vop-tab ${payMode==="cash"?"active":""}`} onClick={()=>setPayMode("cash")}>💵 Cash</button>
-                      <button className={`vop-tab ${payMode==="qr"?"active":""}`} onClick={()=>setPayMode("qr")}>📱 QR / UPI</button>
+                      <button className={`vop-tab ${payMode==="qr"?"active":""}`}   onClick={()=>setPayMode("qr")}>📱 QR / UPI</button>
                     </div>
-                    {payMode==="cash" && <label className="vop-cash-check"><input type="checkbox" checked={cashTick} onChange={e=>setCashTick(e.target.checked)}/><div><b>I collected {money(delivOrder.amount)} cash</b><span>Check only after receiving money</span></div></label>}
-                    {payMode==="qr" && <div className="vop-qr"><p>Show this QR to customer</p><img src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=upi://pay?pa=vendor@upi%26am=${delivOrder.amount}%26tn=Messato-${delivOrder.id}%26cu=INR`} alt="QR"/><div className="vop-qr-amt">{money(delivOrder.amount)}</div></div>}
+                    {payMode==="cash" && (
+                      <label className="vop-cash-check">
+                        <input type="checkbox" checked={cashTick} onChange={e=>setCashTick(e.target.checked)}/>
+                        <div><b>I collected {money(delivOrder.amount)} cash</b><span>Check only after receiving money</span></div>
+                      </label>
+                    )}
+                    {payMode==="qr" && (
+                      <div className="vop-qr">
+                        <p>Show this QR to customer</p>
+                        <img src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=upi://pay?pa=vendor@upi%26am=${delivOrder.amount}%26tn=Messato-${delivOrder.id}%26cu=INR`} alt="QR"/>
+                        <div className="vop-qr-amt">{money(delivOrder.amount)}</div>
+                      </div>
+                    )}
                   </>
                 )}
               </div>
+
+              {/* Delivery note — no OTP needed */}
               <div className="vop-modal-section">
-                <p className="vop-sec-hd">🔑 Delivery OTP</p>
-                <p className="vop-otp-hint">Ask customer for OTP from their Messato app</p>
-                <div className="vop-otp-row">
-                  {[0,1,2,3].map(i=>(<input key={i} ref={otpRefs[i]} className={`vop-otp-box ${otp[i]?"filled":""}`} type="text" inputMode="numeric" maxLength={1} value={otp[i]} onChange={e=>handleOtp(i,e.target.value)} onKeyDown={e=>handleOtpKey(i,e)} onFocus={e=>e.target.select()}/>))}
+                <div className="vop-no-otp-note">
+                  <span>🚚</span>
+                  <p>Once you hand over the order to the customer, tap <b>Confirm Delivered</b> below.</p>
                 </div>
-                {otpFull && <p className="vop-otp-ok">✓ OTP entered</p>}
               </div>
             </div>
+
             <div className="vop-modal-foot">
               <button className="vop-btn-ghost" onClick={closeDeliv}>Cancel</button>
-              <button className="vop-btn-green" onClick={confirmDelivery} disabled={updating||!otpFull||(isCODDeliv&&payMode==="cash"&&!cashTick)}>{updating?<span className="spin-sm"/>:"✓ Confirm Delivered"}</button>
+              <button
+                className="vop-btn-green"
+                onClick={confirmDelivery}
+                disabled={updating || (isCODDeliv && payMode==="cash" && !cashTick)}
+              >
+                {updating ? <span className="spin-sm"/> : "✓ Confirm Delivered"}
+              </button>
             </div>
           </div>
         </div>
       )}
 
+      {/* ══ CANCEL MODAL ══ */}
       {cancelModal && cancelOrder && (
         <div className="vop-overlay" onClick={()=>setCancelModal(false)}>
           <div className="vop-modal vop-modal--sm" onClick={e=>e.stopPropagation()}>
-            <div className="vop-modal-head"><h2 className="vop-modal-title">Cancel Order #{cancelOrder.id}?</h2><button className="vop-modal-close" onClick={()=>setCancelModal(false)}>✕</button></div>
+            <div className="vop-modal-head">
+              <h2 className="vop-modal-title">Cancel Order #{cancelOrder.id}?</h2>
+              <button className="vop-modal-close" onClick={()=>setCancelModal(false)}>✕</button>
+            </div>
             <div className="vop-modal-body">
               <div className="vop-warn">⚠ This cannot be undone.</div>
               <p className="vop-sec-hd" style={{marginBottom:8}}>Reason</p>
@@ -382,7 +388,7 @@ function DetailPanel({ order:o, onClose, onAction, updating }) {
   const isPaid         = o.payment_status?.toLowerCase()==="paid";
   const actions        = ACTIONS[displayStatus] || [];
   const itemSubtotal   = (o.items||[]).reduce((s,it)=>s+parseFloat(it.price||0)*parseFloat(it.quantity||0),0);
-  const itemTotal      = parseFloat(o.item_total)>0      ? parseFloat(o.item_total)      : itemSubtotal;
+  const itemTotal      = parseFloat(o.item_total)>0       ? parseFloat(o.item_total)      : itemSubtotal;
   const deliveryCharge = parseFloat(o.delivery_charge)>=0 ? parseFloat(o.delivery_charge) : 0;
   const handlingCharge = parseFloat(o.handling_charge)>=0 ? parseFloat(o.handling_charge) : 0;
   const gstAmount      = parseFloat(o.gst_amount)>=0      ? parseFloat(o.gst_amount)      : 0;
@@ -391,11 +397,20 @@ function DetailPanel({ order:o, onClose, onAction, updating }) {
   return (
     <div className="dp">
       <div className="dp-head">
-        <div><div className="dp-order-id">Order #{o.id}</div><span className="dp-status-pill" style={{color:sc.text,background:sc.bg,borderColor:sc.border}}><span style={{width:6,height:6,borderRadius:"50%",background:sc.dot,display:"inline-block",marginRight:5}}/>{displayStatus}</span></div>
+        <div>
+          <div className="dp-order-id">Order #{o.id}</div>
+          <span className="dp-status-pill" style={{color:sc.text,background:sc.bg,borderColor:sc.border}}>
+            <span style={{width:6,height:6,borderRadius:"50%",background:sc.dot,display:"inline-block",marginRight:5}}/>
+            {displayStatus}
+          </span>
+        </div>
         <button className="dp-close" onClick={onClose}>✕</button>
       </div>
       <div className={`dp-pay-strip ${isPaid?"paid":"pending"}`}>
-        <div className="dp-pay-left"><span className="dp-pay-icon">{isCOD?"💵":"💳"}</span><div><b>{isCOD?"Cash on Delivery":`${o.payment_method||"Online"} Payment`}</b><span>{isCOD?(isPaid?"Cash collected":"Collect at delivery"):"Paid online"}</span></div></div>
+        <div className="dp-pay-left">
+          <span className="dp-pay-icon">{isCOD?"💵":"💳"}</span>
+          <div><b>{isCOD?"Cash on Delivery":`${o.payment_method||"Online"} Payment`}</b><span>{isCOD?(isPaid?"Cash collected":"Collect at delivery"):"Paid online"}</span></div>
+        </div>
         <span className={`dp-pay-tag ${isPaid?"paid":"pending"}`}>{isPaid?"✓ Paid":"⏳ Pending"}</span>
       </div>
       <div className="dp-block">
