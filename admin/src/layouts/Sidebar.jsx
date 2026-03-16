@@ -50,6 +50,9 @@ const logout = () => {
   <NavLink to="/admin/bills" onClick={closeSidebar}>
     <FaGift  /> <span>Bills</span>
   </NavLink>
+   <NavLink to="/admin/earnings" onClick={closeSidebar}>
+    <FaGift  /> <span>Earnings</span>
+  </NavLink>
 
   <NavLink to="/admin/subscriptions" onClick={closeSidebar}>
     <FaGift /> <span>Subscriptions</span>

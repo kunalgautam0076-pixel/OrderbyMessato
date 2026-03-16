@@ -15,13 +15,12 @@ import AdminAuditLogs from "./pages/AdminAuditLogs";
 import AdminBills from "./pages/AdminBills";
 import VendorMenus from "./pages/VendorMenus";
 import VendorProfile from "./pages/VendorProfile";
-
+import AdminEarnings from "./pages/AdminEarning";
 /* ===== Auth Pages ===== */
 import AdminLogin from "./pages/AdminLogin";
 import AdminRegister from "./pages/AdminRegister";
 import AdminForgotPassword from "./pages/AdminForgotPassword";
 import AdminResetPassword from "./pages/AdminResetPassword";
-
 /* ===== Route Guards ===== */
 import AdminProtectedRoute from "./routes/AdminProtectedRoute";
 
@@ -94,6 +93,7 @@ function App() {
           <Route path="vendors/:vendorId/menus" element={<VendorMenus />} />
           <Route path="vendors/:id" element={<VendorProfile />} />
           <Route path="bills" element={<AdminBills />} />
+          <Route path="earnings"  element={<AdminEarnings />} /> 
         </Route>
 
         {/* 🚨 FALLBACK */}

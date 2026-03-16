@@ -392,12 +392,21 @@ router.post("/place", verifyToken, async (req, res) => {
       return res.status(400).json({ message: "Cart is empty" });
     }
 
-    const vendor_id = cart[0].vendor_id;
+    // const vendor_id = cart[0].vendor_id;
+    
 
     if (!vendor_id) {
       return res.status(400).json({ message: "Vendor not found" });
     }
+const vendorGroups = {};
 
+cart.forEach(item => {
+  if (!vendorGroups[item.vendor_id]) {
+    vendorGroups[item.vendor_id] = [];
+  }
+
+  vendorGroups[item.vendor_id].push(item);
+});
     /* ================= ADDRESS ================= */
 
     if (!address) {
@@ -474,47 +483,122 @@ router.post("/place", verifyToken, async (req, res) => {
 
     /* ================= INSERT ORDER ================= */
 
-    const [orderResult] = await connection.query(
-      `INSERT INTO orders (
-        user_id,
-        vendor_id,
-        total_amount,
-        item_total,
-        delivery_charge,
-        handling_charge,
-        gst_amount,
-        meal_time,
-        address,
-        latitude,
-        longitude,
-        order_date,
-        payment_status,
-        payment_method,
-        order_type,
-        status
-      )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        userId,
-        vendor_id,
-        total_amount,
-        itemTotal,
-        deliveryCharge,
-        handlingCharge,
-        gst,
-        meal_time,
-        address,
-        latitude,
-        longitude,
-        order_date,
-        payment_status,
-        payment_method,
-        order_type,
-        order_status
-      ]
-    );
+    // const [orderResult] = await connection.query(
+    //   `INSERT INTO orders (
+    //     user_id,
+    //     vendor_id,
+    //     total_amount,
+    //     item_total,
+    //     delivery_charge,
+    //     handling_charge,
+    //     gst_amount,
+    //     meal_time,
+    //     address,
+    //     latitude,
+    //     longitude,
+    //     order_date,
+    //     payment_status,
+    //     payment_method,
+    //     order_type,
+    //     status
+    //   )
+    //   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    //   [
+    //     userId,
+    //     vendor_id,
+    //     total_amount,
+    //     itemTotal,
+    //     deliveryCharge,
+    //     handlingCharge,
+    //     gst,
+    //     meal_time,
+    //     address,
+    //     latitude,
+    //     longitude,
+    //     order_date,
+    //     payment_status,
+    //     payment_method,
+    //     order_type,
+    //     order_status
+    //   ]
+    // );
 
-    const orderId = orderResult.insertId;
+    // const orderId = orderResult.insertId;
+    const createdOrders = [];
+
+for (const vendorId in vendorGroups) {
+
+  const vendorCart = vendorGroups[vendorId];
+
+  let itemTotal = 0;
+
+  vendorCart.forEach(item => {
+    itemTotal += Number(item.price) * Number(item.quantity);
+  });
+
+  const deliveryCharge = Number(config.delivery_charge || 0);
+  const handlingCharge = Number(config.handling_charge || 0);
+  const gst = (itemTotal * gstPercent) / 100;
+
+  const totalAmount = itemTotal + deliveryCharge + handlingCharge + gst;
+
+  const [orderResult] = await connection.query(
+    `INSERT INTO orders (
+      user_id,
+      vendor_id,
+      total_amount,
+      item_total,
+      delivery_charge,
+      handling_charge,
+      gst_amount,
+      meal_time,
+      address,
+      latitude,
+      longitude,
+      order_date,
+      payment_status,
+      payment_method,
+      order_type,
+      status
+    )
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      userId,
+      vendorId,
+      totalAmount,
+      itemTotal,
+      deliveryCharge,
+      handlingCharge,
+      gst,
+      meal_time,
+      address,
+      latitude,
+      longitude,
+      order_date,
+      payment_status,
+      payment_method,
+      order_type,
+      order_status
+    ]
+  );
+
+  const orderId = orderResult.insertId;
+
+  const orderItems = vendorCart.map(item => [
+    orderId,
+    item.id,
+    item.quantity,
+    item.price
+  ]);
+
+  await connection.query(
+    `INSERT INTO order_items (order_id, menu_id, quantity, price)
+     VALUES ?`,
+    [orderItems]
+  );
+
+  createdOrders.push(orderId);
+}
 
     /* ================= ORDER ITEMS ================= */
 
@@ -545,7 +629,7 @@ await connection.query(
     res.status(201).json({
       success: true,
       message: "Order placed successfully",
-      order_id: orderId
+      order_ids: createdOrders
     });
 
   } catch (err) {

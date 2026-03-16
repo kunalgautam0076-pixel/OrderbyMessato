@@ -4,12 +4,19 @@ import { useEffect, useRef, useState } from "react";
 import "./Globalcartpopup.css";
 
 const Globalcartpopup = ({ onOpenCart }) => {
+
   const { cart } = useCart();
   const location = useLocation();
-  // const navigate = useNavigate();
 
-  const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
-  const totalPrice = cart.reduce(
+  /* CONVERT MULTI-VENDOR CART → ARRAY */
+  const allItems = Object.values(cart).flat();
+
+  const totalItems = allItems.reduce(
+    (sum, item) => sum + item.quantity,
+    0
+  );
+
+  const totalPrice = allItems.reduce(
     (sum, item) => sum + item.quantity * item.price,
     0
   );
@@ -33,6 +40,7 @@ const Globalcartpopup = ({ onOpenCart }) => {
 
   /* BUMP ANIMATION */
   useEffect(() => {
+
     if (totalItems > prevCountRef.current) {
 
       requestAnimationFrame(() => {
@@ -67,11 +75,14 @@ const Globalcartpopup = ({ onOpenCart }) => {
       aria-live="polite"
       aria-label={`Cart: ${totalItems} items, ₹${totalPrice}`}
     >
+
       {/* LEFT */}
       <div className="gcp-left">
+
         <span className="gcp-badge">{totalItems}</span>
 
         <div className="gcp-text">
+
           <span className="gcp-label">
             {totalItems} item{totalItems !== 1 && "s"} in cart
           </span>
@@ -79,13 +90,14 @@ const Globalcartpopup = ({ onOpenCart }) => {
           <span className="gcp-price">
             ₹{totalPrice.toFixed(2)}
           </span>
+
         </div>
       </div>
 
       {/* RIGHT */}
       <button
         className="gcp-btn"
-       onClick={onOpenCart}
+        onClick={onOpenCart}
       >
         View Cart
 
@@ -102,7 +114,9 @@ const Globalcartpopup = ({ onOpenCart }) => {
             strokeLinejoin="round"
           />
         </svg>
+
       </button>
+
     </div>
   );
 };
