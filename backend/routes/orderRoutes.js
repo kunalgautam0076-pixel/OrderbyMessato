@@ -963,12 +963,7 @@ router.get("/wallet/panel", verifyToken, controller.getVendorEarningPanel);
 router.post("/wallet/withdraw", verifyToken, controller.requestWithdrawal);
 router.post('/wallet/deposit-cod',verifyToken, controller.depositCod);
 router.get('/vendor/payment-methods',verifyToken, controller.getPaymentMethods);
-// router.get("/wallet/dashboard", verifyToken, controller.getVendorFinanceDashboard);
-// router.put(
-//   "/update-status/:id",
-//   verifyToken,
-//   updateOrderStatus
-// );
+
 
 
 module.exports = router;
