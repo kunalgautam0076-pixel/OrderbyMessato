@@ -12,7 +12,7 @@ const {
   rejectWithdrawal,
   getAllWithdrawals,
   getCodSummary,
-} = require("../controllers/adminEarningController");
+} = require("../controllers/adminEarningcontroller");
 
 /* ─────────────────────────────────────────────────────
    adminEarningRoutes.js
@@ -21,27 +21,27 @@ const {
 ───────────────────────────────────────────────────── */
 
 /* ── Full dashboard panel ── */
-router.get("/panel",                   verifyToken, getAdminEarningPanel);
+router.get("/panel",verifyToken, getAdminEarningPanel);
 
 /* ── Vendor list with stats ── */
-router.get("/vendors",                 verifyToken, getVendorList);
+router.get("/vendors",verifyToken, getVendorList);
 
 /* ── Single vendor drill-down ── */
-router.get("/vendor/:vendorId",        verifyToken, getVendorDetail);
+router.get("/vendor/:vendorId",verifyToken, getVendorDetail);
 
 /* ── COD commission summary ── */
-router.get("/cod-summary",             verifyToken, getCodSummary);
+router.get("/cod-summary",verifyToken, getCodSummary);
 
 /* ── All withdrawals (with optional ?status=Pending filter) ── */
-router.get("/withdrawals",             verifyToken, getAllWithdrawals);
+router.get("/withdrawals",verifyToken, getAllWithdrawals);
 
 /* ── Approve withdrawal ── */
-router.post("/withdrawals/:id/approve",  verifyToken, approveWithdrawal);
+router.post("/withdrawals/:id/approve",verifyToken, approveWithdrawal);
 
 /* ── Complete withdrawal (paid out) ── */
-router.post("/withdrawals/:id/complete", verifyToken, completeWithdrawal);
+router.post("/withdrawals/:id/complete",verifyToken, completeWithdrawal);
 
 /* ── Reject withdrawal ── */
-router.post("/withdrawals/:id/reject",   verifyToken, rejectWithdrawal);
+router.post("/withdrawals/:id/reject",verifyToken, rejectWithdrawal);
 
 module.exports = router;
