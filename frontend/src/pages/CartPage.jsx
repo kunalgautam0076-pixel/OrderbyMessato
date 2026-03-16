@@ -76,7 +76,7 @@ const CartPage = () => {
       setLoadingSugg(false);
     };
     run();
-  }, [cart[0]?.id]);
+  }, [cart]);
 
   /* ─── merge cart + db ─── */
   const mergedCart = useMemo(() => {
