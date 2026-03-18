@@ -523,7 +523,7 @@ const WithdrawModal = ({ wallet = {}, methods = [], onClose, onSuccess }) => {
     } finally {
       setLoading(false);
     }
-  }, [amount, method, onSuccess]);
+  }, [amount, onSuccess]);
 
   const selectedMethod = methods.find((m) => m.id === method) || methods[0];
   const val = parseFloat(amount) || 0;

@@ -1,7 +1,11 @@
-/* =====================
-   WRAPPER
-===================== */
-.profile-wrapper {
+/* ═══════════════════════════════════════════
+   profile.css
+   All classes prefixed with upr- (User PRofile)
+   to prevent collision with any other page CSS
+═══════════════════════════════════════════ */
+
+/* ── WRAPPER ── */
+.upr-wrapper {
   min-height: 100vh;
   background: #f4f7fb;
   display: flex;
@@ -11,10 +15,8 @@
   box-sizing: border-box;
 }
 
-/* =====================
-   PROFILE CARD
-===================== */
-.profile-card {
+/* ── CARD ── */
+.upr-card {
   background: #ffffff;
   width: 100%;
   max-width: 820px;
@@ -24,10 +26,8 @@
   position: relative;
 }
 
-/* =====================
-   HEADER
-===================== */
-.profile-header {
+/* ── HEADER ── */
+.upr-header {
   display: flex;
   align-items: center;
   gap: 18px;
@@ -37,7 +37,7 @@
 }
 
 /* Avatar */
-.avatar-circle {
+.upr-avatar {
   width: 64px;
   height: 64px;
   background: linear-gradient(135deg, #4f8cff, #6fb1ff);
@@ -48,10 +48,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
 /* Name */
-.profile-header h3 {
+.upr-name {
   margin: 0;
   font-size: 20px;
   font-weight: 600;
@@ -59,14 +60,14 @@
 }
 
 /* Location */
-.location {
+.upr-location {
   font-size: 14px;
   color: #777;
   margin-top: 4px;
 }
 
-/* Edit Button */
-.edit-btn {
+/* Edit button */
+.upr-edit-btn {
   margin-left: auto;
   border: none;
   background: #eef3ff;
@@ -76,30 +77,27 @@
   cursor: pointer;
   font-size: 14px;
   font-weight: 500;
+  transition: background 0.15s;
 }
+.upr-edit-btn:hover { background: #dfe8ff; }
 
-.edit-btn:hover {
-  background: #dfe8ff;
-}
-
-/* =====================
-   PROFILE GRID
-===================== */
-.profile-grid {
+/* ── DETAILS GRID ── */
+.upr-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 24px;
 }
 
 /* Section titles */
-.profile-grid h4 {
+.upr-section-title {
   margin-bottom: 14px;
   font-size: 16px;
   color: #333;
+  font-weight: 600;
 }
 
 /* Labels */
-.profile-grid label {
+.upr-label {
   font-size: 12px;
   color: #666;
   margin-bottom: 4px;
@@ -107,7 +105,7 @@
 }
 
 /* Inputs */
-.profile-grid input {
+.upr-input {
   width: 100%;
   padding: 10px 12px;
   border-radius: 8px;
@@ -116,12 +114,11 @@
   font-size: 14px;
   background: #f9fafc;
   color: #333;
+  box-sizing: border-box;
 }
 
-/* =====================
-   LOGOUT LINK (RED)
-===================== */
-.logout-link {
+/* ── LOGOUT LINK ── */
+.upr-logout-link {
   margin-top: 10px;
   background: none;
   border: none;
@@ -130,16 +127,12 @@
   font-weight: 600;
   cursor: pointer;
   padding: 8px 0;
+  display: block;
 }
+.upr-logout-link:hover { text-decoration: underline; }
 
-.logout-link:hover {
-  text-decoration: underline;
-}
-
-/* =====================
-   LOGOUT MODAL
-===================== */
-.logout-backdrop {
+/* ── LOGOUT MODAL BACKDROP ── */
+.upr-backdrop {
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, 0.45);
@@ -149,18 +142,19 @@
   z-index: 999;
 }
 
-.logout-modal {
+/* ── LOGOUT MODAL ── */
+.upr-modal {
   background: #ffffff;
   width: 320px;
   border-radius: 14px;
   padding: 24px;
   text-align: center;
   position: relative;
-  animation: fadeIn 0.25s ease;
+  animation: upr-fadeIn 0.25s ease;
 }
 
 /* Close button */
-.close-btn {
+.upr-modal-close {
   position: absolute;
   top: 12px;
   right: 12px;
@@ -169,24 +163,26 @@
   font-size: 18px;
   cursor: pointer;
   color: #888;
+  line-height: 1;
 }
+.upr-modal-close:hover { color: #333; }
 
 /* Modal title */
-.logout-modal h3 {
+.upr-modal-title {
   margin: 10px 0 6px;
   font-size: 18px;
   color: #222;
 }
 
 /* Modal text */
-.logout-modal p {
+.upr-modal-text {
   font-size: 14px;
   color: #666;
   margin-bottom: 20px;
 }
 
-/* Confirm logout */
-.confirm-logout {
+/* Confirm logout button */
+.upr-confirm-logout {
   width: 100%;
   background: #e53935;
   color: #ffffff;
@@ -196,35 +192,87 @@
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
+  transition: background 0.15s;
+}
+.upr-confirm-logout:hover { background: #d32f2f; }
+
+/* ── ANIMATION ── */
+@keyframes upr-fadeIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to   { opacity: 1; transform: scale(1);    }
 }
 
-.confirm-logout:hover {
-  background: #d32f2f;
-}
-
-/* =====================
-   ANIMATION
-===================== */
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: scale(0.95);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-/* =====================
-   RESPONSIVE
-===================== */
+/* ── RESPONSIVE ── */
 @media (max-width: 700px) {
-  .profile-grid {
-    grid-template-columns: 1fr;
-  }
+  .upr-grid { grid-template-columns: 1fr; }
+  .upr-card { padding: 20px; }
+}
 
-  .profile-card {
-    padding: 20px;
-  }
+/* ── EDIT MODE INPUTS ── */
+.upr-input-active {
+  background: #fff;
+  border-color: #3b6cff;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(59,108,255,0.1);
+}
+.upr-input-active:focus {
+  border-color: #3b6cff;
+}
+
+/* ── EDIT ACTION BUTTONS ── */
+.upr-edit-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+.upr-cancel-btn {
+  border: 1.5px solid #ddd;
+  background: #fff;
+  color: #555;
+  padding: 8px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  transition: background 0.15s;
+}
+.upr-cancel-btn:hover:not(:disabled)  { background: #f5f5f5; }
+.upr-cancel-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.upr-save-btn {
+  border: none;
+  background: #3b6cff;
+  color: #fff;
+  padding: 8px 20px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  transition: background 0.15s, transform 0.1s;
+  box-shadow: 0 3px 10px rgba(59,108,255,0.35);
+}
+.upr-save-btn:hover:not(:disabled)  { background: #2a5be8; transform: translateY(-1px); }
+.upr-save-btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+
+/* ── TOAST ── */
+.upr-toast {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 9999;
+  padding: 12px 18px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 6px 24px rgba(0,0,0,0.12);
+  animation: upr-toastIn 0.3s cubic-bezier(0.34,1.56,0.64,1);
+}
+.upr-toast-success { background: #fff; border-left: 4px solid #22c55e; color: #166534; }
+.upr-toast-error   { background: #fff; border-left: 4px solid #ef4444; color: #991b1b; }
+@keyframes upr-toastIn {
+  from { opacity: 0; transform: translateY(-10px) scale(0.95); }
+  to   { opacity: 1; transform: translateY(0)     scale(1);    }
 }
