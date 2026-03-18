@@ -266,6 +266,149 @@ const deriveDateFields = (dateStr) => {
            mealType, menuScope, menu_date, latitude, longitude
    Files : images (2–4 required)
 ──────────────────────────────────────────────────────────── */
+// const addMenu = async (req, res) => {
+//   try {
+//     const vendorId = req.auth?.id;
+//     if (!vendorId) {
+//       return res.status(401).json({ message: "Vendor not logged in" });
+//     }
+
+//     const {
+//       name,
+//       description,
+//       price,
+//       cuisine,
+//       foodType,
+//       mealType,
+//       menuScope,
+//       menu_date,
+//       latitude,
+//       longitude,
+//     } = req.body;
+
+//     /* ── 1. Required field validation ── */
+//     if (!name || !name.trim()) {
+//       return res.status(400).json({ message: "Food name is required" });
+//     }
+//     if (!mealType) {
+//       return res.status(400).json({ message: "Meal type is required" });
+//     }
+//     if (!menuScope || !["Daily", "Weekly", "Monthly"].includes(menuScope)) {
+//       return res.status(400).json({ message: "Scope must be Daily, Weekly, or Monthly" });
+//     }
+//     if (!menu_date) {
+//       return res.status(400).json({ message: "Menu date is required" });
+//     }
+
+//     /* ── 2. Date must be tomorrow or later ── */
+//     const today     = new Date(); today.setHours(0, 0, 0, 0);
+//     const submitted = new Date(menu_date); submitted.setHours(0, 0, 0, 0);
+
+//     if (submitted <= today) {
+//       return res.status(403).json({
+//         message: "Menu date must be at least tomorrow. You cannot add menu for today or past dates.",
+//       });
+//     }
+
+//     /* ── 3. Meal time window check ── */
+//     const check = isMenuEditAllowed(mealType);
+//     if (!check.allowed) {
+//       return res.status(403).json({ message: check.message });
+//     }
+
+//     /* ── 4. Image upload ── */
+//     let imageUrls = [];
+//     if (req.files && req.files.length > 0) {
+//       for (const file of req.files) {
+//         const result = await cloudinary.uploader.upload(file.path);
+//         imageUrls.push(result.secure_url);
+//       }
+//     }
+//     if (imageUrls.length === 0) {
+//       return res.status(400).json({ message: "At least one image is required" });
+//     }
+
+//     /* ── 5. Auto-derive day_of_week and month_name from menu_date ── */
+//     const { dayOfWeek, monthName } = deriveDateFields(menu_date);
+
+//     //  Daily  → save dayOfWeek, no monthName
+//     //  Weekly → save dayOfWeek, no monthName  (week is already identified by menu_date)
+//     //  Monthly→ save dayOfWeek + monthName
+//     const parsedDayOfWeek = dayOfWeek;
+//     const parsedMonthName = menuScope === "Monthly" ? monthName : null;
+
+//     /* ── 6. Insert into DB ── */
+//     const sql = `
+//       INSERT INTO menu
+//         (vendor_id,
+//          name, description, price, cuisine,
+//          meal_type, food_type, menu_scope,
+//          day_of_week, month_name, menu_date,
+//          latitude, longitude, image)
+//       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+//     `;
+
+//     const values = [
+//       vendorId,
+//       name.trim(),
+//       description   || null,
+//       price         ? Number(price) : null,
+//       cuisine       || null,
+//       mealType,
+//       foodType      || "Veg",
+//       menuScope,
+//       parsedDayOfWeek,          // always saved — "Monday", "Tuesday" etc
+//       parsedMonthName,          // only for Monthly scope — "March" etc
+//       menu_date,                // always saved — "2025-03-10"
+//       latitude      ? Number(latitude)  : null,
+//       longitude     ? Number(longitude) : null,
+//       JSON.stringify(imageUrls),
+//     ];
+
+//     // Safety check — must be 14 values for 14 columns
+//     console.log("INSERT VALUES COUNT:", values.length); // must be 14
+
+//     await db.query(sql, values);
+
+//     return res.status(201).json({
+//       success : true,
+//       message : "Menu added successfully",
+//       saved   : {
+//         menuScope,
+//         menu_date,
+//         day_of_week : parsedDayOfWeek,
+//         month_name  : parsedMonthName,
+//       },
+//     });
+
+//   } catch (err) {
+//     console.error("ADD MENU ERROR:", err);
+//     return res.status(500).json({ message: "Failed to add menu. Please try again." });
+//   }
+// };
+/* ═══════════════════════════════════════════════════════════════
+   THE ACTUAL BUG
+   ═══════════════════════════════════════════════════════════════
+
+   You use:  multer-storage-cloudinary  (CloudinaryStorage)
+
+   This means multer uploads files to Cloudinary AUTOMATICALLY
+   before your route handler even runs.
+
+   By the time addMenu() executes:
+     file.path     = "https://res.cloudinary.com/..."  ← already the URL ✅
+     file.filename = "messato_offers/abc123"
+     file.buffer   = undefined  (no buffer — already on Cloudinary)
+
+   Your old addMenu then did:
+     cloudinary.uploader.upload(file.path)
+     ← tries to upload a Cloudinary HTTPS URL as if it's a local file
+     ← Cloudinary either re-uploads it OR throws → imageUrls = [] → error
+
+   THE FIX: Don't call cloudinary.uploader.upload() at all.
+   Just read file.path (or file.secure_url) — it's already the final URL.
+═══════════════════════════════════════════════════════════════ */
+
 const addMenu = async (req, res) => {
   try {
     const vendorId = req.auth?.id;
@@ -274,36 +417,24 @@ const addMenu = async (req, res) => {
     }
 
     const {
-      name,
-      description,
-      price,
-      cuisine,
-      foodType,
-      mealType,
-      menuScope,
-      menu_date,
-      latitude,
-      longitude,
+      name, description, price, cuisine,
+      foodType, mealType, menuScope, menu_date,
+      latitude, longitude,
     } = req.body;
 
     /* ── 1. Required field validation ── */
-    if (!name || !name.trim()) {
+    if (!name?.trim())
       return res.status(400).json({ message: "Food name is required" });
-    }
-    if (!mealType) {
+    if (!mealType)
       return res.status(400).json({ message: "Meal type is required" });
-    }
-    if (!menuScope || !["Daily", "Weekly", "Monthly"].includes(menuScope)) {
+    if (!menuScope || !["Daily", "Weekly", "Monthly"].includes(menuScope))
       return res.status(400).json({ message: "Scope must be Daily, Weekly, or Monthly" });
-    }
-    if (!menu_date) {
+    if (!menu_date)
       return res.status(400).json({ message: "Menu date is required" });
-    }
 
     /* ── 2. Date must be tomorrow or later ── */
     const today     = new Date(); today.setHours(0, 0, 0, 0);
     const submitted = new Date(menu_date); submitted.setHours(0, 0, 0, 0);
-
     if (submitted <= today) {
       return res.status(403).json({
         message: "Menu date must be at least tomorrow. You cannot add menu for today or past dates.",
@@ -312,36 +443,31 @@ const addMenu = async (req, res) => {
 
     /* ── 3. Meal time window check ── */
     const check = isMenuEditAllowed(mealType);
-    if (!check.allowed) {
-      return res.status(403).json({ message: check.message });
-    }
+    if (!check.allowed) return res.status(403).json({ message: check.message });
 
-    /* ── 4. Image upload ── */
-    let imageUrls = [];
-    if (req.files && req.files.length > 0) {
-      for (const file of req.files) {
-        const result = await cloudinary.uploader.upload(file.path);
-        imageUrls.push(result.secure_url);
-      }
-    }
-    if (imageUrls.length === 0) {
+    /* ── 4. Read image URLs ─────────────────────────────────────────
+       CloudinaryStorage already uploaded the files.
+       file.path  = the Cloudinary HTTPS URL  ← just use this directly
+       DO NOT call cloudinary.uploader.upload() again.
+    ─────────────────────────────────────────────────────────────── */
+    const files = req.files || [];
+
+    if (files.length === 0) {
       return res.status(400).json({ message: "At least one image is required" });
     }
 
-    /* ── 5. Auto-derive day_of_week and month_name from menu_date ── */
-    const { dayOfWeek, monthName } = deriveDateFields(menu_date);
+    // file.path is the Cloudinary URL when using multer-storage-cloudinary
+    const imageUrls = files.map(file => file.path);
 
-    //  Daily  → save dayOfWeek, no monthName
-    //  Weekly → save dayOfWeek, no monthName  (week is already identified by menu_date)
-    //  Monthly→ save dayOfWeek + monthName
+    /* ── 5. Derive day/month from date ── */
+    const { dayOfWeek, monthName } = deriveDateFields(menu_date);
     const parsedDayOfWeek = dayOfWeek;
     const parsedMonthName = menuScope === "Monthly" ? monthName : null;
 
     /* ── 6. Insert into DB ── */
     const sql = `
       INSERT INTO menu
-        (vendor_id,
-         name, description, price, cuisine,
+        (vendor_id, name, description, price, cuisine,
          meal_type, food_type, menu_scope,
          day_of_week, month_name, menu_date,
          latitude, longitude, image)
@@ -351,33 +477,31 @@ const addMenu = async (req, res) => {
     const values = [
       vendorId,
       name.trim(),
-      description   || null,
-      price         ? Number(price) : null,
-      cuisine       || null,
+      description || null,
+      price       ? Number(price) : null,
+      cuisine     || null,
       mealType,
-      foodType      || "Veg",
+      foodType    || "Veg",
       menuScope,
-      parsedDayOfWeek,          // always saved — "Monday", "Tuesday" etc
-      parsedMonthName,          // only for Monthly scope — "March" etc
-      menu_date,                // always saved — "2025-03-10"
-      latitude      ? Number(latitude)  : null,
-      longitude     ? Number(longitude) : null,
+      parsedDayOfWeek,
+      parsedMonthName,
+      menu_date,
+      latitude    ? Number(latitude)  : null,
+      longitude   ? Number(longitude) : null,
       JSON.stringify(imageUrls),
     ];
-
-    // Safety check — must be 14 values for 14 columns
-    console.log("INSERT VALUES COUNT:", values.length); // must be 14
 
     await db.query(sql, values);
 
     return res.status(201).json({
-      success : true,
-      message : "Menu added successfully",
-      saved   : {
+      success: true,
+      message: "Menu added successfully",
+      saved: {
         menuScope,
         menu_date,
-        day_of_week : parsedDayOfWeek,
-        month_name  : parsedMonthName,
+        day_of_week: parsedDayOfWeek,
+        month_name:  parsedMonthName,
+        images:      imageUrls,
       },
     });
 
@@ -388,116 +512,62 @@ const addMenu = async (req, res) => {
 };
 
 
-/* ────────────────────────────────────────────────────────────
-   GET MENU
-   GET /vendor/menu
-   Returns all menu items for the logged-in vendor
-──────────────────────────────────────────────────────────── */
-const getMenu = async (req, res) => {
-  try {
-    const vendorId = req.auth?.id;
-    if (!vendorId) {
-      return res.status(401).json({ message: "Vendor not logged in" });
-    }
+/* ═══════════════════════════════════════════════════════════════
+   SAME FIX for updateMenu
+   Replace its Cloudinary upload block with this:
+═══════════════════════════════════════════════════════════════ */
 
-    const [rows] = await db.query(
-      `SELECT * FROM menu WHERE vendor_id = ? ORDER BY menu_date ASC`,
-      [vendorId]
-    );
-
-    return res.status(200).json(rows);
-
-  } catch (err) {
-    console.error("GET MENU ERROR:", err);
-    return res.status(500).json({ message: "Failed to fetch menu" });
-  }
-};
-
-
-/* ────────────────────────────────────────────────────────────
-   UPDATE MENU
-   PUT /vendor/menu/:id
-   Re-derives day_of_week and month_name if menu_date changes
-──────────────────────────────────────────────────────────── */
 const updateMenu = async (req, res) => {
   try {
     const vendorId = req.auth?.id;
     const menuId   = req.params.id;
 
-    if (!vendorId) {
-      return res.status(401).json({ message: "Vendor not logged in" });
-    }
+    if (!vendorId) return res.status(401).json({ message: "Vendor not logged in" });
 
-    /* ── Fetch existing record ── */
     const [rows] = await db.query(
       "SELECT * FROM menu WHERE id = ? AND vendor_id = ?",
       [menuId, vendorId]
     );
 
-    if (!rows || rows.length === 0) {
-      return res.status(404).json({ message: "Menu item not found" });
-    }
+    if (!rows?.length) return res.status(404).json({ message: "Menu item not found" });
 
     const existing = rows[0];
 
-    /* ── Block edits on today or past dates ── */
+    /* Block edits on today or past dates */
     const today        = new Date(); today.setHours(0, 0, 0, 0);
     const existingDate = new Date(existing.menu_date); existingDate.setHours(0, 0, 0, 0);
-
     if (existingDate <= today) {
-      return res.status(403).json({
-        message: "Cannot edit today's or past menu items",
-      });
+      return res.status(403).json({ message: "Cannot edit today's or past menu items" });
     }
 
     const {
-      name,
-      description,
-      price,
-      cuisine,
-      foodType,
-      mealType,
-      menuScope,
-      menu_date,
-      latitude,
-      longitude,
+      name, description, price, cuisine,
+      foodType, mealType, menuScope, menu_date,
+      latitude, longitude,
     } = req.body;
 
-    /* ── If new date provided, validate it ── */
     const targetDate = menu_date || existing.menu_date;
     const submitted  = new Date(targetDate); submitted.setHours(0, 0, 0, 0);
-
     if (submitted <= today) {
-      return res.status(403).json({
-        message: "Updated date must also be tomorrow or later",
-      });
+      return res.status(403).json({ message: "Updated date must also be tomorrow or later" });
     }
 
-    /* ── Meal time window check ── */
     const targetMealType = mealType || existing.meal_type;
     const check = isMenuEditAllowed(targetMealType);
-    if (!check.allowed) {
-      return res.status(403).json({ message: check.message });
-    }
+    if (!check.allowed) return res.status(403).json({ message: check.message });
 
-    /* ── Re-derive from (possibly new) date ── */
-    const targetScope             = menuScope || existing.menu_scope;
+    const targetScope = menuScope || existing.menu_scope;
     const { dayOfWeek, monthName } = deriveDateFields(targetDate);
-
     const parsedDayOfWeek = dayOfWeek;
     const parsedMonthName = targetScope === "Monthly" ? monthName : null;
 
-    /* ── Optional new images ── */
+    /* ── Image URLs: CloudinaryStorage already uploaded them ── */
     let imageUrls = null;
     if (req.files && req.files.length > 0) {
-      imageUrls = [];
-      for (const file of req.files) {
-        const result = await cloudinary.uploader.upload(file.path);
-        imageUrls.push(result.secure_url);
-      }
+      // file.path is already the Cloudinary URL — no re-upload needed
+      imageUrls = req.files.map(file => file.path);
     }
 
-    /* ── Update ── */
     const sql = `
       UPDATE menu SET
         name        = COALESCE(?, name),
@@ -537,13 +607,13 @@ const updateMenu = async (req, res) => {
     await db.query(sql, values);
 
     return res.status(200).json({
-      success : true,
-      message : "Menu updated successfully",
-      saved   : {
-        menuScope   : targetScope,
-        menu_date   : targetDate,
-        day_of_week : parsedDayOfWeek,
-        month_name  : parsedMonthName,
+      success: true,
+      message: "Menu updated successfully",
+      saved: {
+        menuScope:   targetScope,
+        menu_date:   targetDate,
+        day_of_week: parsedDayOfWeek,
+        month_name:  parsedMonthName,
       },
     });
 
@@ -552,6 +622,174 @@ const updateMenu = async (req, res) => {
     return res.status(500).json({ message: "Failed to update menu. Please try again." });
   }
 };
+
+
+
+
+/* ────────────────────────────────────────────────────────────
+   GET MENU
+   GET /vendor/menu
+   Returns all menu items for the logged-in vendor
+──────────────────────────────────────────────────────────── */
+const getMenu = async (req, res) => {
+  try {
+    const vendorId = req.auth?.id;
+    if (!vendorId) {
+      return res.status(401).json({ message: "Vendor not logged in" });
+    }
+
+    const [rows] = await db.query(
+      `SELECT * FROM menu WHERE vendor_id = ? ORDER BY menu_date ASC`,
+      [vendorId]
+    );
+
+    return res.status(200).json(rows);
+
+  } catch (err) {
+    console.error("GET MENU ERROR:", err);
+    return res.status(500).json({ message: "Failed to fetch menu" });
+  }
+};
+
+
+/* ────────────────────────────────────────────────────────────
+   UPDATE MENU
+   PUT /vendor/menu/:id
+   Re-derives day_of_week and month_name if menu_date changes
+──────────────────────────────────────────────────────────── */
+// const updateMenu = async (req, res) => {
+//   try {
+//     const vendorId = req.auth?.id;
+//     const menuId   = req.params.id;
+
+//     if (!vendorId) {
+//       return res.status(401).json({ message: "Vendor not logged in" });
+//     }
+
+//     /* ── Fetch existing record ── */
+//     const [rows] = await db.query(
+//       "SELECT * FROM menu WHERE id = ? AND vendor_id = ?",
+//       [menuId, vendorId]
+//     );
+
+//     if (!rows || rows.length === 0) {
+//       return res.status(404).json({ message: "Menu item not found" });
+//     }
+
+//     const existing = rows[0];
+
+//     /* ── Block edits on today or past dates ── */
+//     const today        = new Date(); today.setHours(0, 0, 0, 0);
+//     const existingDate = new Date(existing.menu_date); existingDate.setHours(0, 0, 0, 0);
+
+//     if (existingDate <= today) {
+//       return res.status(403).json({
+//         message: "Cannot edit today's or past menu items",
+//       });
+//     }
+
+//     const {
+//       name,
+//       description,
+//       price,
+//       cuisine,
+//       foodType,
+//       mealType,
+//       menuScope,
+//       menu_date,
+//       latitude,
+//       longitude,
+//     } = req.body;
+
+//     /* ── If new date provided, validate it ── */
+//     const targetDate = menu_date || existing.menu_date;
+//     const submitted  = new Date(targetDate); submitted.setHours(0, 0, 0, 0);
+
+//     if (submitted <= today) {
+//       return res.status(403).json({
+//         message: "Updated date must also be tomorrow or later",
+//       });
+//     }
+
+//     /* ── Meal time window check ── */
+//     const targetMealType = mealType || existing.meal_type;
+//     const check = isMenuEditAllowed(targetMealType);
+//     if (!check.allowed) {
+//       return res.status(403).json({ message: check.message });
+//     }
+
+//     /* ── Re-derive from (possibly new) date ── */
+//     const targetScope             = menuScope || existing.menu_scope;
+//     const { dayOfWeek, monthName } = deriveDateFields(targetDate);
+
+//     const parsedDayOfWeek = dayOfWeek;
+//     const parsedMonthName = targetScope === "Monthly" ? monthName : null;
+
+//     /* ── Optional new images ── */
+//     let imageUrls = null;
+//     if (req.files && req.files.length > 0) {
+//       imageUrls = [];
+//       for (const file of req.files) {
+//         const result = await cloudinary.uploader.upload(file.path);
+//         imageUrls.push(result.secure_url);
+//       }
+//     }
+
+//     /* ── Update ── */
+//     const sql = `
+//       UPDATE menu SET
+//         name        = COALESCE(?, name),
+//         description = COALESCE(?, description),
+//         price       = COALESCE(?, price),
+//         cuisine     = COALESCE(?, cuisine),
+//         meal_type   = COALESCE(?, meal_type),
+//         food_type   = COALESCE(?, food_type),
+//         menu_scope  = ?,
+//         day_of_week = ?,
+//         month_name  = ?,
+//         menu_date   = ?,
+//         latitude    = COALESCE(?, latitude),
+//         longitude   = COALESCE(?, longitude),
+//         image       = COALESCE(?, image)
+//       WHERE id = ? AND vendor_id = ?
+//     `;
+
+//     const values = [
+//       name        || null,
+//       description || null,
+//       price       ? Number(price) : null,
+//       cuisine     || null,
+//       mealType    || null,
+//       foodType    || null,
+//       targetScope,
+//       parsedDayOfWeek,
+//       parsedMonthName,
+//       targetDate,
+//       latitude    ? Number(latitude)  : null,
+//       longitude   ? Number(longitude) : null,
+//       imageUrls   ? JSON.stringify(imageUrls) : null,
+//       menuId,
+//       vendorId,
+//     ];
+
+//     await db.query(sql, values);
+
+//     return res.status(200).json({
+//       success : true,
+//       message : "Menu updated successfully",
+//       saved   : {
+//         menuScope   : targetScope,
+//         menu_date   : targetDate,
+//         day_of_week : parsedDayOfWeek,
+//         month_name  : parsedMonthName,
+//       },
+//     });
+
+//   } catch (err) {
+//     console.error("UPDATE MENU ERROR:", err);
+//     return res.status(500).json({ message: "Failed to update menu. Please try again." });
+//   }
+// };
 
 
 /* ────────────────────────────────────────────────────────────
@@ -1536,12 +1774,90 @@ const markOrderDelivered = async (req, res) => {
   }
 };
 
-
+const rescheduleMenu = async (req, res) => {
+  try {
+    const vendorId = req.auth?.id;
+    const menuId   = req.params.id;
+ 
+    if (!vendorId) {
+      return res.status(401).json({ message: "Vendor not logged in" });
+    }
+ 
+    const { menu_date, day_of_week, month_name } = req.body;
+ 
+    /* ── 1. New date must be provided ── */
+    if (!menu_date) {
+      return res.status(400).json({ message: "New menu_date is required" });
+    }
+ 
+    /* ── 2. New date must be tomorrow or later (IST) ── */
+    // Use IST-aware comparison to avoid UTC offset bugs
+    const nowIST = new Date(
+      new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" })
+    );
+    nowIST.setHours(0, 0, 0, 0);
+ 
+    const newDate = new Date(menu_date);
+    newDate.setHours(0, 0, 0, 0);
+ 
+    if (newDate <= nowIST) {
+      return res.status(400).json({
+        message: "New date must be tomorrow or later",
+      });
+    }
+ 
+    /* ── 3. Verify item belongs to this vendor ── */
+    const [rows] = await db.query(
+      "SELECT id, menu_scope FROM menu WHERE id = ? AND vendor_id = ?",
+      [menuId, vendorId]
+    );
+ 
+    if (!rows?.length) {
+      return res.status(404).json({ message: "Menu item not found" });
+    }
+ 
+    /* ── 4. Auto-derive fields if not provided ── */
+    const targetDate = menu_date;
+    const d = new Date(targetDate);
+ 
+    const parsedDayOfWeek = day_of_week ||
+      d.toLocaleString("en-US", { weekday: "long" });
+ 
+    const scope = rows[0].menu_scope;
+    const parsedMonthName = scope === "Monthly"
+      ? (month_name || d.toLocaleString("en-US", { month: "long" }))
+      : null;
+ 
+    /* ── 5. Update ONLY the date fields ── */
+    await db.query(
+      `UPDATE menu
+       SET menu_date   = ?,
+           day_of_week = ?,
+           month_name  = ?,
+           updated_at  = NOW()
+       WHERE id = ? AND vendor_id = ?`,
+      [targetDate, parsedDayOfWeek, parsedMonthName, menuId, vendorId]
+    );
+ 
+    return res.status(200).json({
+      success:     true,
+      message:     `Menu rescheduled to ${targetDate}`,
+      menu_date:   targetDate,
+      day_of_week: parsedDayOfWeek,
+      month_name:  parsedMonthName,
+    });
+ 
+  } catch (err) {
+    console.error("RESCHEDULE MENU ERROR:", err);
+    return res.status(500).json({ message: "Failed to reschedule menu item" });
+  }
+};
 module.exports = {
   vendorSignup,
   vendorLogin,
   vendorDashboard,
   addMenu,
+  getMenu,
   getVendorMenu,
   deleteMenu,
   getVendorOrders,
@@ -1553,5 +1869,6 @@ module.exports = {
   getVendorPayments,
   getVendorEarningsDashboard,
   getVendorOrderDetails,
-  markOrderDelivered
+  markOrderDelivered,
+  rescheduleMenu 
 };

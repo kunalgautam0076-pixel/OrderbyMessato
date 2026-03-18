@@ -296,7 +296,7 @@ router.post(
 router.get(  "/menu",     verifyToken, checkVendorApproved, vendorController.getVendorMenu);
 router.put(  "/menu/:id", verifyToken, checkVendorApproved, upload.array("images", 5), vendorController.updateMenu);
 router.delete("/menu/:id", verifyToken, checkVendorApproved, vendorController.deleteMenu);
-
+router.patch("/menu/:id/reschedule",verifyToken,checkVendorApproved,vendorController.rescheduleMenu);
 /* ======================================================
    ORDERS
    ⚠️  /orders  MUST come BEFORE  /orders/:id
