@@ -216,7 +216,7 @@ if (
     return () => {
       socket.off("locationUpdated");
     };
-  }, [selectedOrder]);
+  }, [selectedOrder, truckIcon]);
 
   return (
     <div className="vendor-layout">

@@ -287,12 +287,7 @@ router.get("/dashboard", verifyToken, checkVendorApproved, vendorController.vend
 /* ======================================================
    MENU
 ====================================================== */
-router.post(
-  "/menu",
-  verifyToken, checkVendorApproved,
-  upload.array("images", 4),
-  vendorController.addMenu
-);
+router.post("/menu", verifyToken, checkVendorApproved, upload.array("images", 4), vendorController.addMenu);
 router.get(  "/menu",     verifyToken, checkVendorApproved, vendorController.getVendorMenu);
 router.put(  "/menu/:id", verifyToken, checkVendorApproved, upload.array("images", 5), vendorController.updateMenu);
 router.delete("/menu/:id", verifyToken, checkVendorApproved, vendorController.deleteMenu);
@@ -355,11 +350,22 @@ router.get("/profile", verifyToken, async (req, res) => {
   try {
     const [rows] = await db.query(
       `SELECT
-        vendor_id, shop_name, owner_name, email, mobile,
+        vendor_id, shop_name, owner_name, email, mobile, alt_mobile,
         description, profile_image, location, town, pincode,
         service_radius, pure_veg, jain_food, satvik, meal_type,
-        daily_capacity, account_holder, bank_name, account_number,
-        ifsc_code AS ifsc, branch_name AS branch
+        daily_capacity, food_type, breakfast, lunch, dinner,
+        fssai_number,
+        /* bank details */
+        account_holder, bank_name, account_number,
+        ifsc_code, branch_name,
+        /* identity numbers (masked in frontend, sent raw here) */
+        aadhaar_number, pan_number,
+        /* document file paths */
+        aadhaar_doc, pan_doc, fssai_certificate,
+        gst_certificate, shop_act_license,
+        /* misc */
+        cuisine, operating_days, special_diet, onion_garlic,
+        latitude, longitude
        FROM vendor_profiles
        WHERE vendor_id = ?
        LIMIT 1`,
