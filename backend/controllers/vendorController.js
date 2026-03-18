@@ -1255,165 +1255,146 @@ const cleanObject = (obj) => {
 const saveVendorProfile = async (req, res) => {
   try {
     const vendorId = req.auth?.id;
-
-    if (!vendorId) {
-      return res.status(401).json({ message: "Unauthorized" });
-    }
-
-    console.log("BODY 👉", req.body);
-    console.log("LAT LNG 👉", req.body.latitude, req.body.longitude);
-
-    const {
-      shopName,
-      ownerName,
-      email,
-      mobile,
-      experience,
-      description,
-      fullAddress,
-      location: detectedLocation,
-      town,
-      radius,
-      pureVeg,
-      jainFood,
-      satvik,
-      specialDiet,
-      cuisine,
-      onionGarlic,
-      operatingDays,
-      fssaiNumber,
-      accountHolder,
-      bankName,
-      accountNumber,
-      ifsc,
-      branch,
-      latitude,
-      longitude,
-      city,
-      area,
-      mealType
-    } = req.body;
-
-    /* ✅ PARSE MEAL TYPE */
-    let parsedMealType = null;
-    try {
-      parsedMealType = mealType ? JSON.parse(mealType) : null;
-    } catch {
-      parsedMealType = null;
-    }
-
-    const location = detectedLocation || fullAddress || null;
-
-    /* ================= FILES ================= */
-    const files = req.files || {};
-
-    const profileImage = files?.profileImage?.[0]?.path || null;
-    const fssaiCert   = files?.fssaiCert?.[0]?.path || null;
-    const gstCert     = files?.gstCert?.[0]?.path || null;
-    const shopAct     = files?.shopAct?.[0]?.path || null;
-    const aadhaarDoc  = files?.aadhaarDoc?.[0]?.path || null;
-    const panDoc      = files?.panDoc?.[0]?.path || null;
-
-    /* ================= PROFILE DATA ================= */
-    let profileData = {
-      vendor_id: vendorId,
-
-      shop_name: shopName || null,
-      owner_name: ownerName || null,
-      email: email || null,
-      mobile: mobile || null,
-      experience: experience || null,
-      description: description || null,
-
-      profile_image: profileImage,
-
-      location,
-      town: town || null,
-      service_radius: radius || null,
-
-      /* ✅ SAVE LAT LNG IN PROFILE TABLE */
-      latitude: latitude ? Number(latitude) : null,
-      longitude: longitude ? Number(longitude) : null,
-
-      pure_veg: pureVeg === "true" || pureVeg === true,
-      jain_food: jainFood === "true" || jainFood === true,
-      satvik: satvik === "true" || satvik === true,
-      special_diet: specialDiet === "true" || specialDiet === true,
-
-      meal_type: parsedMealType
-        ? JSON.stringify(parsedMealType)
-        : null,
-
-      cuisine: cuisine || null,
-      onion_garlic: onionGarlic || null,
-      operating_days: operatingDays || null,
-
-      fssai_number: fssaiNumber || null,
-      fssai_certificate: fssaiCert,
-      gst_certificate: gstCert,
-      shop_act_license: shopAct,
-
-      aadhaar_doc: aadhaarDoc,
-      pan_doc: panDoc,
-
-      account_holder: accountHolder || null,
-      bank_name: bankName || null,
-      account_number: accountNumber || null,
-      ifsc_code: ifsc || null,
-      branch_name: branch || null,
-    };
-
-    /* ✅ REMOVE ONLY UNDEFINED (NOT NULL) */
-    profileData = Object.fromEntries(
-      Object.entries(profileData).filter(([_, v]) => v !== undefined)
+    if (!vendorId) return res.status(401).json({ message: "Unauthorized" });
+ 
+    /* ── 1. Get current vendor status ── */
+    const [[vendor]] = await db.query(
+      "SELECT status FROM vendors WHERE vendor_id = ?",
+      [vendorId]
     );
-
-    /* ================= INSERT / UPDATE PROFILE ================= */
+    if (!vendor) return res.status(404).json({ message: "Vendor not found" });
+ 
+    const isAlreadyApproved = vendor.status === "approved";
+ 
+    /* ── 2. Parse body ── */
+    const {
+      shopName, ownerName, email, mobile,
+      experience, description, fullAddress,
+      location: detectedLocation,
+      town, radius,
+      pureVeg, jainFood, satvik, specialDiet,
+      cuisine, onionGarlic, operatingDays,
+      fssaiNumber,
+      accountHolder, bankName, accountNumber, ifsc, branch,
+      latitude, longitude, city, area, mealType,
+    } = req.body;
+ 
+    let parsedMealType = null;
+    try { parsedMealType = mealType ? JSON.parse(mealType) : null; }
+    catch { parsedMealType = null; }
+ 
+    const location = detectedLocation || fullAddress || null;
+ 
+    /* ── 3. Files ── */
+    const files       = req.files || {};
+    const profileImage = files?.profileImage?.[0]?.path || null;
+    const fssaiCert   = files?.fssaiCert?.[0]?.path    || null;
+    const gstCert     = files?.gstCert?.[0]?.path      || null;
+    const shopAct     = files?.shopAct?.[0]?.path      || null;
+    const aadhaarDoc  = files?.aadhaarDoc?.[0]?.path   || null;
+    const panDoc      = files?.panDoc?.[0]?.path       || null;
+ 
+    /* ── 4. Build profile data — remove undefined keys ── */
+    let profileData = {
+      vendor_id:    vendorId,
+      shop_name:    shopName    || null,
+      owner_name:   ownerName   || null,
+      email:        email       || null,
+      mobile:       mobile      || null,
+      experience:   experience  || null,
+      description:  description || null,
+      profile_image: profileImage,
+      location,
+      town:          town   || null,
+      service_radius: radius || null,
+      latitude:      latitude  ? Number(latitude)  : null,
+      longitude:     longitude ? Number(longitude) : null,
+      pure_veg:      pureVeg    === "true" || pureVeg    === true,
+      jain_food:     jainFood   === "true" || jainFood   === true,
+      satvik:        satvik     === "true" || satvik     === true,
+      special_diet:  specialDiet=== "true" || specialDiet=== true,
+      meal_type:     parsedMealType ? JSON.stringify(parsedMealType) : null,
+      cuisine:       cuisine      || null,
+      onion_garlic:  onionGarlic  || null,
+      operating_days: operatingDays || null,
+      fssai_number:  fssaiNumber  || null,
+      fssai_certificate: fssaiCert,
+      gst_certificate:   gstCert,
+      shop_act_license:  shopAct,
+      aadhaar_doc:   aadhaarDoc,
+      pan_doc:       panDoc,
+      account_holder:  accountHolder || null,
+      bank_name:       bankName      || null,
+      account_number:  accountNumber || null,
+      ifsc_code:       ifsc          || null,
+      branch_name:     branch        || null,
+    };
+ 
+    // Remove undefined values (keep nulls — they're intentional)
+    profileData = Object.fromEntries(
+      Object.entries(profileData).filter(([, v]) => v !== undefined)
+    );
+ 
+    /* ── 5. Upsert vendor_profiles ── */
     await db.query(
       `INSERT INTO vendor_profiles SET ?
        ON DUPLICATE KEY UPDATE ?`,
       [profileData, profileData]
     );
-
-    /* ================= UPDATE MAIN VENDOR TABLE ================= */
+ 
+    /* ── 6. Update main vendors table ── */
     await db.query(
       `UPDATE vendors SET
-        latitude = ?,
+        latitude  = ?,
         longitude = ?,
-        location = ?,
-        city = ?,
-        area = ?
+        location  = ?,
+        city      = ?,
+        area      = ?
        WHERE vendor_id = ?`,
       [
-        latitude ? Number(latitude) : null,
+        latitude  ? Number(latitude)  : null,
         longitude ? Number(longitude) : null,
         location,
         city || null,
         area || null,
-        vendorId
+        vendorId,
       ]
     );
-
-    /* ================= RESET STATUS ================= */
-    await db.query(
-      `UPDATE vendors
-       SET status = 'pending',
-           reject_reason = NULL
-       WHERE vendor_id = ?`,
-      [vendorId]
-    );
-
-    res.json({
+ 
+    /* ── 7. Status logic ────────────────────────────────
+    
+       APPROVED vendor  → keep status = 'approved'
+                          changes visible immediately
+                          admin can see the update in their panel
+                          but NO re-approval needed
+    
+       NEW / REJECTED vendor → set status = 'pending'
+                               triggers admin approval flow
+    ──────────────────────────────────────────────────── */
+    if (!isAlreadyApproved) {
+      await db.query(
+        `UPDATE vendors
+         SET status = 'pending', reject_reason = NULL
+         WHERE vendor_id = ?`,
+        [vendorId]
+      );
+    }
+    // If already approved — do nothing to status, vendor stays live
+ 
+    return res.json({
       success: true,
-      message:
-        "Profile submitted successfully. Waiting for admin approval.",
+      requiresApproval: !isAlreadyApproved,
+      message: isAlreadyApproved
+        ? "Profile updated successfully."
+        : "Profile submitted. Waiting for admin approval.",
     });
-
+ 
   } catch (err) {
     console.error("❌ SAVE VENDOR PROFILE ERROR:", err);
-    res.status(500).json({ message: err.message });
+    return res.status(500).json({ message: err.message });
   }
 };
+ 
 
 
 
