@@ -1,137 +1,150 @@
-const db              = require("../config/db");
+const Order = require("../models/orderMongoModel");
+const Vendor = require("../models/vendorMongoModel");
+const VendorProfile = require("../models/vendorProfileMongoModel");
+const WithdrawalRequest = require("../models/withdrawalRequestMongoModel");
+const VendorWalletTransaction = require("../models/vendorWalletTransactionMongoModel");
+
 const withdrawalModel = require("../models/withdrawalModel");
 const walletModel     = require("../models/walletModel");
 
 /* ─────────────────────────────────────────────────────
    adminEarningController.js
-   All admin-side earning / commission / vendor overview
+   All admin-side earning / commission / vendor overview (Mongoose Refactored)
 ───────────────────────────────────────────────────── */
 
 /* ══════════════════════════════════════════════════
    GET /admin/earnings/panel
-   Full admin dashboard — overview + vendors + withdrawals + COD
 ══════════════════════════════════════════════════ */
 const getAdminEarningPanel = async (req, res) => {
   try {
+    const overviewAgg = await Order.aggregate([
+      { $match: { status: 'Delivered' } },
+      { $group: {
+          _id: null,
+          grossTotal: { $sum: "$total_amount" },
+          totalVendorPaid: { $sum: "$vendor_earning" },
+          totalCommission: { $sum: "$admin_commission" },
+          totalOrders: { $sum: 1 }
+      }}
+    ]);
+    const overview = overviewAgg[0] || { grossTotal: 0, totalVendorPaid: 0, totalCommission: 0, totalOrders: 0 };
 
-    /* ── Platform overview ── */
-    const [[overview]] = await db.query(
-      `SELECT
-         COALESCE(SUM(total_amount),     0) AS grossTotal,
-         COALESCE(SUM(vendor_earning),   0) AS totalVendorPaid,
-         COALESCE(SUM(admin_commission), 0) AS totalCommission,
-         COUNT(*)                            AS totalOrders
-       FROM orders
-       WHERE status = 'Delivered'`
-    );
+    const codOverviewAgg = await Order.aggregate([
+      { $match: { status: 'Delivered', payment_method: 'COD' } },
+      { $group: {
+          _id: null,
+          totalCodCommission: { $sum: "$admin_commission" },
+          codPending: { $sum: { $cond: [{ $eq: ["$cod_commission_status", "Pending"] }, "$admin_commission", 0] } },
+          codCollected: { $sum: { $cond: [{ $eq: ["$cod_commission_status", "Deducted"] }, "$admin_commission", 0] } }
+      }}
+    ]);
+    const codOverview = codOverviewAgg[0] || { totalCodCommission: 0, codPending: 0, codCollected: 0 };
 
-    /* ── COD commission totals ── */
-    const [[codOverview]] = await db.query(
-      `SELECT
-         COALESCE(SUM(admin_commission), 0) AS totalCodCommission,
-         COALESCE(SUM(CASE WHEN cod_commission_status='Pending'  THEN admin_commission ELSE 0 END), 0) AS codPending,
-         COALESCE(SUM(CASE WHEN cod_commission_status='Deducted' THEN admin_commission ELSE 0 END), 0) AS codCollected
-       FROM orders
-       WHERE status = 'Delivered' AND payment_method = 'COD'`
-    );
+    const pendingWithdrawalsAgg = await WithdrawalRequest.aggregate([
+      { $match: { status: 'Pending' } },
+      { $group: {
+          _id: null,
+          pendingCount: { $sum: 1 },
+          pendingTotal: { $sum: "$amount" }
+      }}
+    ]);
+    const pendingWithdrawals = pendingWithdrawalsAgg[0] || { pendingCount: 0, pendingTotal: 0 };
 
-    /* ── Pending withdrawals total ── */
-    const [[pendingWithdrawals]] = await db.query(
-      `SELECT
-         COUNT(*)       AS pendingCount,
-         COALESCE(SUM(amount), 0) AS pendingTotal
-       FROM withdrawal_requests
-       WHERE status = 'Pending'`
-    );
+    const sixMonthsAgo = new Date();
+    sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
+    const monthlyRevenue = await Order.aggregate([
+      { $match: { status: 'Delivered', delivered_at: { $gte: sixMonthsAgo } } },
+      { $group: {
+          _id: { $dateToString: { format: "%Y-%m", date: "$delivered_at" } },
+          month: { $dateToString: { format: "%b", date: "$delivered_at" } },
+          online: { $sum: { $cond: [{ $ne: ["$payment_method", "COD"] }, "$admin_commission", 0] } },
+          cod: { $sum: { $cond: [{ $eq: ["$payment_method", "COD"] }, "$admin_commission", 0] } }
+      }},
+      { $sort: { _id: 1 } },
+      { $project: { _id: 0, monthKey: "$_id", month: 1, online: 1, cod: 1 } }
+    ]);
 
-    /* ── Monthly revenue for chart (last 6 months) ── */
-    const [monthlyRevenue] = await db.query(
-      `SELECT
-         DATE_FORMAT(delivered_at, '%b')       AS month,
-         DATE_FORMAT(delivered_at, '%Y-%m')    AS monthKey,
-         COALESCE(SUM(CASE WHEN payment_method != 'COD' THEN admin_commission ELSE 0 END), 0) AS online,
-         COALESCE(SUM(CASE WHEN payment_method  = 'COD' THEN admin_commission ELSE 0 END), 0) AS cod
-       FROM orders
-       WHERE status = 'Delivered'
-         AND delivered_at >= DATE_SUB(CURDATE(), INTERVAL 6 MONTH)
-       GROUP BY DATE_FORMAT(delivered_at, '%Y-%m'), DATE_FORMAT(delivered_at, '%b')
-       ORDER BY monthKey ASC`
-    );
+    const vendorsAgg = await Vendor.aggregate([
+      { $match: { status: 'approved' } },
+      { $lookup: {
+          from: "orders",
+          let: { vendorId: "$_id" },
+          pipeline: [
+            { $match: { $expr: { $and: [ { $eq: ["$vendor_id", "$$vendorId"] }, { $eq: ["$status", "Delivered"] } ] } } },
+            { $group: {
+                _id: null,
+                totalOrders: { $sum: 1 },
+                grossValue: { $sum: "$total_amount" },
+                vendorShare: { $sum: "$vendor_earning" },
+                commission: { $sum: "$admin_commission" },
+                codTotal: { $sum: { $cond: [{ $eq: ["$payment_method", "COD"] }, "$admin_commission", 0] } },
+                codDue: { $sum: { $cond: [{ $and: [{ $eq: ["$payment_method", "COD"] }, { $eq: ["$cod_commission_status", "Pending"] }] }, "$admin_commission", 0] } },
+                avgCommission: { $avg: "$commission_percentage" }
+            }}
+          ],
+          as: "orderStats"
+      }},
+      { $unwind: { path: "$orderStats", preserveNullAndEmptyArrays: true } },
+      { $project: {
+          id: "$_id",
+          name: "$shop_name",
+          ownerName: "$owner_name",
+          email: 1,
+          active: "$is_active",
+          orders: { $ifNull: ["$orderStats.totalOrders", 0] },
+          grossValue: { $ifNull: ["$orderStats.grossValue", 0] },
+          vendorShare: { $ifNull: ["$orderStats.vendorShare", 0] },
+          commission: { $ifNull: ["$orderStats.commission", 0] },
+          codTotal: { $ifNull: ["$orderStats.codTotal", 0] },
+          codDue: { $ifNull: ["$orderStats.codDue", 0] },
+          avgCommission: { $ifNull: ["$orderStats.avgCommission", 0] }
+      }},
+      { $sort: { vendorShare: -1 } }
+    ]);
 
-    /* ── All vendors with earning stats ── */
-    const [vendors] = await db.query(
-      `SELECT
-         v.vendor_id                             AS id,
-         v.shop_name                             AS name,
-         v.owner_name                            AS ownerName,
-         v.email,
-         v.is_active                             AS active,
-         COALESCE(o.totalOrders,     0)          AS orders,
-         COALESCE(o.grossValue,      0)          AS grossValue,
-         COALESCE(o.vendorShare,     0)          AS vendorShare,
-         COALESCE(o.commission,      0)          AS commission,
-         COALESCE(o.codTotal,        0)          AS codTotal,
-         COALESCE(o.codDue,          0)          AS codDue,
-         COALESCE(o.avgCommission,   0)          AS avgCommission
-       FROM vendors v
-       LEFT JOIN (
-         SELECT
-           vendor_id,
-           COUNT(*)                                          AS totalOrders,
-           SUM(total_amount)                                 AS grossValue,
-           SUM(vendor_earning)                               AS vendorShare,
-           SUM(admin_commission)                             AS commission,
-           SUM(CASE WHEN payment_method='COD' THEN admin_commission ELSE 0 END) AS codTotal,
-           SUM(CASE WHEN payment_method='COD' AND cod_commission_status='Pending'
-                    THEN admin_commission ELSE 0 END)        AS codDue,
-           AVG(commission_percentage)                        AS avgCommission
-         FROM orders
-         WHERE status = 'Delivered'
-         GROUP BY vendor_id
-       ) o ON o.vendor_id = v.vendor_id
-       WHERE v.status = 'approved'
-       ORDER BY COALESCE(o.vendorShare, 0) DESC`
-    );
+    const withdrawals = await WithdrawalRequest.find().sort({ created_at: -1 }).limit(100).lean();
 
-    /* ── All withdrawal requests ── */
-    const withdrawals = await withdrawalModel.getAll(100);
-
-    /* ── COD commission per vendor ── */
-    const [codSummary] = await db.query(
-      `SELECT
-         v.vendor_id                    AS vendorId,
-         v.shop_name                    AS vendorName,
-         COALESCE(SUM(o.total_amount), 0)     AS codTotal,
-         COALESCE(SUM(o.admin_commission), 0) AS commission,
-         COALESCE(SUM(CASE WHEN o.cod_commission_status='Deducted' THEN o.admin_commission ELSE 0 END), 0) AS deposited,
-         COALESCE(SUM(CASE WHEN o.cod_commission_status='Pending'  THEN o.admin_commission ELSE 0 END), 0) AS remaining
-       FROM vendors v
-       LEFT JOIN orders o ON o.vendor_id = v.vendor_id
-         AND o.status = 'Delivered'
-         AND o.payment_method = 'COD'
-       WHERE v.status = 'approved'
-       GROUP BY v.vendor_id, v.shop_name
-       HAVING codTotal > 0
-       ORDER BY remaining DESC`
-    );
+    const codSummaryAgg = await Vendor.aggregate([
+      { $match: { status: 'approved' } },
+      { $lookup: {
+          from: "orders",
+          let: { vendorId: "$_id" },
+          pipeline: [
+            { $match: { $expr: { $and: [ { $eq: ["$vendor_id", "$$vendorId"] }, { $eq: ["$status", "Delivered"] }, { $eq: ["$payment_method", "COD"] } ] } } }
+          ],
+          as: "orders"
+      }},
+      { $unwind: "$orders" },
+      { $group: {
+          _id: "$_id",
+          vendorName: { $first: "$shop_name" },
+          codTotal: { $sum: "$orders.total_amount" },
+          commission: { $sum: "$orders.admin_commission" },
+          deposited: { $sum: { $cond: [{ $eq: ["$orders.cod_commission_status", "Deducted"] }, "$orders.admin_commission", 0] } },
+          remaining: { $sum: { $cond: [{ $eq: ["$orders.cod_commission_status", "Pending"] }, "$orders.admin_commission", 0] } }
+      }},
+      { $match: { codTotal: { $gt: 0 } } },
+      { $sort: { remaining: -1 } },
+      { $project: { vendorId: "$_id", vendorName: 1, codTotal: 1, commission: 1, deposited: 1, remaining: 1, _id: 0 } }
+    ]);
 
     res.json({
       overview: {
-        grossTotal:        Number(overview.grossTotal),
-        totalVendorPaid:   Number(overview.totalVendorPaid),
-        commissionEarned:  Number(overview.totalCommission),
-        totalOrders:       Number(overview.totalOrders),
-        codCommission:     Number(codOverview.totalCodCommission),
-        codPending:        Number(codOverview.codPending),
-        codCollected:      Number(codOverview.codCollected),
-        onlineCommission:  Number(overview.totalCommission) - Number(codOverview.totalCodCommission),
-        pendingWithdrawals: Number(pendingWithdrawals.pendingTotal),
-        pendingCount:      Number(pendingWithdrawals.pendingCount),
+        grossTotal: overview.grossTotal,
+        totalVendorPaid: overview.totalVendorPaid,
+        commissionEarned: overview.totalCommission,
+        totalOrders: overview.totalOrders,
+        codCommission: codOverview.totalCodCommission,
+        codPending: codOverview.codPending,
+        codCollected: codOverview.codCollected,
+        onlineCommission: overview.totalCommission - codOverview.totalCodCommission,
+        pendingWithdrawals: pendingWithdrawals.pendingTotal,
+        pendingCount: pendingWithdrawals.pendingCount,
       },
       monthlyRevenue,
-      vendors,
+      vendors: vendorsAgg,
       withdrawals,
-      codSummary,
+      codSummary: codSummaryAgg,
     });
   } catch (err) {
     console.error("ADMIN PANEL ERROR:", err);
@@ -141,48 +154,57 @@ const getAdminEarningPanel = async (req, res) => {
 
 /* ══════════════════════════════════════════════════
    GET /admin/earnings/vendors
-   Just vendor list with stats (for table/ranking)
 ══════════════════════════════════════════════════ */
 const getVendorList = async (req, res) => {
   try {
-    const period = req.query.period || "all"; // all | month | week
-    let dateFilter = "";
-
+    const period = req.query.period || "all"; 
+    let matchCondition = { status: "Delivered" };
+    
     if (period === "month") {
-      dateFilter = "AND MONTH(o.delivered_at)=MONTH(CURDATE()) AND YEAR(o.delivered_at)=YEAR(CURDATE())";
+      const startOfMonth = new Date();
+      startOfMonth.setDate(1);
+      startOfMonth.setHours(0,0,0,0);
+      matchCondition.delivered_at = { $gte: startOfMonth };
     } else if (period === "week") {
-      dateFilter = "AND YEARWEEK(o.delivered_at,1)=YEARWEEK(CURDATE(),1)";
+      const startOfWeek = new Date();
+      startOfWeek.setDate(startOfWeek.getDate() - startOfWeek.getDay());
+      startOfWeek.setHours(0,0,0,0);
+      matchCondition.delivered_at = { $gte: startOfWeek };
     }
 
-    const [vendors] = await db.query(
-      `SELECT
-         v.vendor_id                             AS id,
-         v.shop_name                             AS name,
-         v.owner_name                            AS ownerName,
-         v.email,
-         v.is_active                             AS active,
-         COALESCE(o.totalOrders,  0)             AS orders,
-         COALESCE(o.grossValue,   0)             AS grossValue,
-         COALESCE(o.vendorShare,  0)             AS vendorShare,
-         COALESCE(o.commission,   0)             AS commission,
-         COALESCE(o.codDue,       0)             AS codDue
-       FROM vendors v
-       LEFT JOIN (
-         SELECT
-           vendor_id,
-           COUNT(*)                AS totalOrders,
-           SUM(total_amount)       AS grossValue,
-           SUM(vendor_earning)     AS vendorShare,
-           SUM(admin_commission)   AS commission,
-           SUM(CASE WHEN payment_method='COD' AND cod_commission_status='Pending'
-                    THEN admin_commission ELSE 0 END) AS codDue
-         FROM orders
-         WHERE status = 'Delivered' ${dateFilter}
-         GROUP BY vendor_id
-       ) o ON o.vendor_id = v.vendor_id
-       WHERE v.status = 'approved'
-       ORDER BY COALESCE(o.vendorShare, 0) DESC`
-    );
+    const vendors = await Vendor.aggregate([
+      { $match: { status: 'approved' } },
+      { $lookup: {
+          from: "orders",
+          let: { vendorId: "$_id" },
+          pipeline: [
+            { $match: { $expr: { $eq: ["$vendor_id", "$$vendorId"] }, ...matchCondition } },
+            { $group: {
+                _id: null,
+                totalOrders: { $sum: 1 },
+                grossValue: { $sum: "$total_amount" },
+                vendorShare: { $sum: "$vendor_earning" },
+                commission: { $sum: "$admin_commission" },
+                codDue: { $sum: { $cond: [{ $and: [{ $eq: ["$payment_method", "COD"] }, { $eq: ["$cod_commission_status", "Pending"] }] }, "$admin_commission", 0] } }
+            }}
+          ],
+          as: "o"
+      }},
+      { $unwind: { path: "$o", preserveNullAndEmptyArrays: true } },
+      { $project: {
+          id: "$_id",
+          name: "$shop_name",
+          ownerName: "$owner_name",
+          email: 1,
+          active: "$is_active",
+          orders: { $ifNull: ["$o.totalOrders", 0] },
+          grossValue: { $ifNull: ["$o.grossValue", 0] },
+          vendorShare: { $ifNull: ["$o.vendorShare", 0] },
+          commission: { $ifNull: ["$o.commission", 0] },
+          codDue: { $ifNull: ["$o.codDue", 0] }
+      }},
+      { $sort: { vendorShare: -1 } }
+    ]);
 
     res.json({ vendors });
   } catch (err) {
@@ -193,52 +215,46 @@ const getVendorList = async (req, res) => {
 
 /* ══════════════════════════════════════════════════
    GET /admin/earnings/vendor/:vendorId
-   Single vendor full detail (for admin drill-down)
 ══════════════════════════════════════════════════ */
 const getVendorDetail = async (req, res) => {
   try {
     const { vendorId } = req.params;
 
-    const [[vendor]] = await db.query(
-      `SELECT v.*, vp.bank_name, vp.account_number, vp.ifsc_code,
-              vp.account_holder, vp.branch_name
-       FROM vendors v
-       LEFT JOIN vendor_profiles vp ON vp.vendor_id = v.vendor_id
-       WHERE v.vendor_id = ?`,
-      [vendorId]
-    );
+    const vendor = await Vendor.findById(vendorId).lean();
     if (!vendor) return res.status(404).json({ message: "Vendor not found" });
 
-    const stats          = await walletModel.getEarningStats(vendorId);
-    const walletSummary  = await walletModel.getWalletSummary(vendorId);
-    const graph          = await walletModel.getGraphData(vendorId);
-    const transactions   = await walletModel.getTransactions(vendorId, 20);
-    const codDue         = await walletModel.getCodCommissionDue(vendorId);
-    const withdrawn      = await walletModel.getTotalWithdrawn(vendorId);
-    const grossData      = await walletModel.getGrossOrderValue(vendorId);
+    const profile = await VendorProfile.findOne({ vendor_id: vendorId }).lean() || {};
+
+    const stats = await walletModel.getEarningStats(vendorId);
+    const walletSummary = await walletModel.getWalletSummary(vendorId);
+    const graph = await walletModel.getGraphData(vendorId);
+    const transactions = await walletModel.getTransactions(vendorId, 20);
+    const codDue = await walletModel.getCodCommissionDue(vendorId);
+    const withdrawn = await walletModel.getTotalWithdrawn(vendorId);
+    const grossData = await walletModel.getGrossOrderValue(vendorId);
 
     res.json({
       vendor: {
-        id:         vendor.vendor_id,
-        name:       vendor.shop_name,
-        ownerName:  vendor.owner_name,
-        email:      vendor.email,
-        phone:      vendor.phone,
-        isActive:   vendor.is_active,
-        bankName:   vendor.bank_name,
-        accountNum: vendor.account_number,
-        ifsc:       vendor.ifsc_code,
-        holder:     vendor.account_holder,
+        id: vendor._id,
+        name: vendor.shop_name,
+        ownerName: vendor.owner_name,
+        email: vendor.email,
+        phone: vendor.phone,
+        isActive: vendor.is_active,
+        bankName: profile.bank_name,
+        accountNum: profile.account_number,
+        ifsc: profile.ifsc_code,
+        holder: profile.account_holder,
       },
       wallet: {
-        availableBalance:  Number(walletSummary.availableBalance),
+        availableBalance: Number(walletSummary.availableBalance),
         processingBalance: Number(walletSummary.processingBalance),
-        totalEarned:       Number(grossData.totalVendorEarning),
-        grossTotal:        Number(grossData.grossTotal),
-        totalCommission:   Number(grossData.totalCommission),
+        totalEarned: Number(grossData.totalVendorEarning),
+        grossTotal: Number(grossData.grossTotal),
+        totalCommission: Number(grossData.totalCommission),
         withdrawn,
-        codCommissionDue:  codDue,
-        totalOrders:       Number(grossData.totalOrders),
+        codCommissionDue: codDue,
+        totalOrders: Number(grossData.totalOrders),
       },
       stats,
       graph,
@@ -252,32 +268,24 @@ const getVendorDetail = async (req, res) => {
 
 /* ══════════════════════════════════════════════════
    POST /admin/withdrawals/:id/approve
-   Admin approves a withdrawal request
 ══════════════════════════════════════════════════ */
 const approveWithdrawal = async (req, res) => {
   try {
-    const adminId   = req.auth.id;
+    const adminId = req.auth.id;
     const requestId = req.params.id;
 
-    const request = await withdrawalModel.getById(requestId);
-    if (!request)
-      return res.status(404).json({ message: "Withdrawal request not found" });
-    if (request.status !== "Pending")
-      return res.status(400).json({ message: `Request is already ${request.status}` });
+    const request = await WithdrawalRequest.findById(requestId);
+    if (!request) return res.status(404).json({ message: "Withdrawal request not found" });
+    if (request.status !== "Pending") return res.status(400).json({ message: `Request is already ${request.status}` });
 
-    /* ── Approve request ── */
-    await withdrawalModel.approveRequest(requestId, adminId);
+    request.status = "Approved";
+    request.admin_id = adminId;
+    await request.save();
 
-    /* ── Update wallet transaction to Completed ── */
-    await db.query(
-      `UPDATE vendor_wallet_transactions
-       SET status = 'Completed'
-       WHERE vendor_id = ?
-         AND type = 'WITHDRAWAL'
-         AND status = 'Processing'
-       ORDER BY created_at DESC
-       LIMIT 1`,
-      [request.vendor_id]
+    await VendorWalletTransaction.findOneAndUpdate(
+      { vendor_id: request.vendor_id, type: 'WITHDRAWAL', status: 'Processing' },
+      { status: 'Completed' },
+      { sort: { created_at: -1 } }
     );
 
     res.json({ success: true, message: "Withdrawal approved successfully" });
@@ -289,17 +297,16 @@ const approveWithdrawal = async (req, res) => {
 
 /* ══════════════════════════════════════════════════
    POST /admin/withdrawals/:id/complete
-   Admin marks withdrawal as completed (paid out)
 ══════════════════════════════════════════════════ */
 const completeWithdrawal = async (req, res) => {
   try {
     const requestId = req.params.id;
+    const request = await WithdrawalRequest.findById(requestId);
+    if (!request) return res.status(404).json({ message: "Request not found" });
 
-    const request = await withdrawalModel.getById(requestId);
-    if (!request)
-      return res.status(404).json({ message: "Request not found" });
+    request.status = "Completed";
+    await request.save();
 
-    await withdrawalModel.completeRequest(requestId);
     res.json({ success: true, message: "Withdrawal marked as completed" });
   } catch (err) {
     console.error("COMPLETE WITHDRAWAL ERROR:", err);
@@ -309,30 +316,30 @@ const completeWithdrawal = async (req, res) => {
 
 /* ══════════════════════════════════════════════════
    POST /admin/withdrawals/:id/reject
-   Admin rejects a withdrawal request
 ══════════════════════════════════════════════════ */
 const rejectWithdrawal = async (req, res) => {
   try {
-    const adminId   = req.auth.id;
+    const adminId = req.auth.id;
     const requestId = req.params.id;
-    const remarks   = req.body.remarks || "Rejected by admin";
+    const remarks = req.body.remarks || "Rejected by admin";
 
-    const request = await withdrawalModel.getById(requestId);
-    if (!request)
-      return res.status(404).json({ message: "Request not found" });
+    const request = await WithdrawalRequest.findById(requestId);
+    if (!request) return res.status(404).json({ message: "Request not found" });
 
-    await withdrawalModel.rejectRequest(requestId, remarks, adminId);
+    request.status = "Rejected";
+    request.remarks = remarks;
+    request.admin_id = adminId;
+    await request.save();
 
-    /* ── Reverse the wallet debit ── */
     await walletModel.insertTransaction({
       vendor_id: request.vendor_id,
-      type:      "WITHDRAWAL",
-      amount:    request.amount,
-      credit:    request.amount,
-      debit:     0,
-      status:    "Completed",
-      notes:     `Withdrawal rejected: ${remarks}`,
-      source:    "ADMIN",
+      type: "WITHDRAWAL",
+      amount: request.amount,
+      credit: request.amount,
+      debit: 0,
+      status: "Completed",
+      notes: `Withdrawal rejected: ${remarks}`,
+      source: "ADMIN",
     });
 
     res.json({ success: true, message: "Withdrawal rejected and amount reversed" });
@@ -344,29 +351,19 @@ const rejectWithdrawal = async (req, res) => {
 
 /* ══════════════════════════════════════════════════
    GET /admin/withdrawals
-   All withdrawal requests with filters
 ══════════════════════════════════════════════════ */
 const getAllWithdrawals = async (req, res) => {
   try {
     const status = req.query.status || null;
-    let query  = `
-      SELECT wr.*,
-             v.shop_name  AS vendorName,
-             v.owner_name AS ownerName,
-             vp.bank_name, vp.account_number, vp.ifsc_code, vp.account_holder
-      FROM withdrawal_requests wr
-      JOIN vendors v ON v.vendor_id = wr.vendor_id
-      LEFT JOIN vendor_profiles vp ON vp.vendor_id = wr.vendor_id
-    `;
-    const params = [];
-    if (status) {
-      query += " WHERE wr.status = ?";
-      params.push(status);
-    }
-    query += " ORDER BY wr.created_at DESC LIMIT 100";
+    const query = status ? { status } : {};
+    
+    const withdrawals = await WithdrawalRequest.find(query)
+      .populate('vendor_id', 'shop_name owner_name')
+      .sort({ created_at: -1 })
+      .limit(100)
+      .lean();
 
-    const [rows] = await db.query(query, params);
-    res.json({ withdrawals: rows });
+    res.json({ withdrawals });
   } catch (err) {
     console.error("GET WITHDRAWALS ERROR:", err);
     res.status(500).json({ message: "Failed to load withdrawals" });
@@ -375,30 +372,35 @@ const getAllWithdrawals = async (req, res) => {
 
 /* ══════════════════════════════════════════════════
    GET /admin/earnings/cod-summary
-   COD commission summary per vendor
 ══════════════════════════════════════════════════ */
 const getCodSummary = async (req, res) => {
   try {
-    const [rows] = await db.query(
-      `SELECT
-         v.vendor_id                    AS vendorId,
-         v.shop_name                    AS vendorName,
-         v.owner_name                   AS ownerName,
-         COALESCE(SUM(o.total_amount),  0) AS codTotal,
-         COALESCE(SUM(o.admin_commission), 0) AS commission,
-         COALESCE(SUM(CASE WHEN o.cod_commission_status='Deducted' THEN o.admin_commission ELSE 0 END), 0) AS deposited,
-         COALESCE(SUM(CASE WHEN o.cod_commission_status='Pending'  THEN o.admin_commission ELSE 0 END), 0) AS remaining,
-         COUNT(o.id) AS totalCodOrders
-       FROM vendors v
-       LEFT JOIN orders o ON o.vendor_id = v.vendor_id
-         AND o.status = 'Delivered'
-         AND o.payment_method = 'COD'
-       WHERE v.status = 'approved'
-       GROUP BY v.vendor_id, v.shop_name, v.owner_name
-       HAVING codTotal > 0
-       ORDER BY remaining DESC`
-    );
-    res.json({ codSummary: rows });
+    const codSummary = await Vendor.aggregate([
+      { $match: { status: 'approved' } },
+      { $lookup: {
+          from: "orders",
+          let: { vendorId: "$_id" },
+          pipeline: [
+            { $match: { $expr: { $and: [ { $eq: ["$vendor_id", "$$vendorId"] }, { $eq: ["$status", "Delivered"] }, { $eq: ["$payment_method", "COD"] } ] } } }
+          ],
+          as: "orders"
+      }},
+      { $unwind: "$orders" },
+      { $group: {
+          _id: "$_id",
+          vendorName: { $first: "$shop_name" },
+          ownerName: { $first: "$owner_name" },
+          codTotal: { $sum: "$orders.total_amount" },
+          commission: { $sum: "$orders.admin_commission" },
+          deposited: { $sum: { $cond: [{ $eq: ["$orders.cod_commission_status", "Deducted"] }, "$orders.admin_commission", 0] } },
+          remaining: { $sum: { $cond: [{ $eq: ["$orders.cod_commission_status", "Pending"] }, "$orders.admin_commission", 0] } },
+          totalCodOrders: { $sum: 1 }
+      }},
+      { $match: { codTotal: { $gt: 0 } } },
+      { $sort: { remaining: -1 } },
+      { $project: { vendorId: "$_id", vendorName: 1, ownerName: 1, codTotal: 1, commission: 1, deposited: 1, remaining: 1, totalCodOrders: 1, _id: 0 } }
+    ]);
+    res.json({ codSummary });
   } catch (err) {
     console.error("COD SUMMARY ERROR:", err);
     res.status(500).json({ message: "Failed to load COD summary" });

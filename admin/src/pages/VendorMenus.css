@@ -10,7 +10,7 @@
 
 /* ===== SMALL CARD ===== */
 .menu-small-card {
-  background: #fff;
+  background: var(--card-bg);
   border-radius: 18px;
   overflow: hidden;
   box-shadow: 0 12px 30px rgba(0,0,0,0.08);
@@ -44,7 +44,7 @@
 }
 
 .badge {
-  background: #eef2ff;
+  background: var(--bg-color);
   color: #4338ca;
   font-size: 12px;
   padding: 4px 10px;
@@ -66,7 +66,7 @@
 }
 
 .delete-btn {
-  background: #fee2e2;
+  background: var(--bg-color);
   color: #dc2626;
   border: none;
   padding: 6px 14px;
@@ -129,7 +129,7 @@
 
 /* ===== MODAL ===== */
 .edit-modal {
-  background: #ffffff;
+  background: var(--card-bg);
   width: 480px;              /* 👈 controlled width */
   max-height: 90vh;
   border-radius: 16px;
@@ -249,7 +249,7 @@
 .btn-cancel {
   padding: 10px 22px;
   border-radius: 999px;
-  background: #f3f4f6;
+  background: var(--bg-color);
   color: #374151;
   font-weight: 500;
   border: none;
@@ -257,7 +257,7 @@
 }
 
 .btn-cancel:hover {
-  background: #e5e7eb;
+  background: var(--bg-color);
 }
 
 .btn-save {
@@ -301,7 +301,7 @@
 
 /* ===== MODAL (WIDTH REDUCED) ===== */
 .edit-modal {
-  background: #ffffff;
+  background: var(--card-bg);
   width: 420px;              /* 👈 width reduced */
   max-height: 92vh;
   border-radius: 18px;
@@ -423,7 +423,7 @@
 .btn-cancel {
   padding: 9px 22px;
   border-radius: 999px;
-  background: #f3f4f6;
+  background: var(--bg-color);
   color: #374151;
   font-weight: 500;
   border: none;
@@ -431,7 +431,7 @@
 }
 
 .btn-cancel:hover {
-  background: #e5e7eb;
+  background: var(--bg-color);
 }
 
 .btn-save {
@@ -519,7 +519,7 @@ body {
   font-size: 14px;
   border-radius: 12px;
   border: 1px solid #d6dcff;
-  background: #fff;
+  background: var(--card-bg);
 }
 
 /* PRICE INPUT SPECIAL FIX */
@@ -654,5 +654,5 @@ body.modal-open {
 }
 
 .btn-cancel:hover {
-  background: #eef2ff;
+  background: var(--bg-color);
 }

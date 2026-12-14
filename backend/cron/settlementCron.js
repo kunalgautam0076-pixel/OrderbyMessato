@@ -1,46 +1,77 @@
-const db = require("../config/db");
+const Order = require("../models/orderMongoModel");
+const VendorWalletTransaction = require("../models/vendorWalletTransactionMongoModel");
 
 const runSettlement = async () => {
   try {
     console.log("⏳ Running settlement job...");
 
+    const now = new Date();
+    
     /* ==============================
        ✅ SETTLE ORDER EARNINGS
     ============================== */
- const [result] = await db.query(`
-  UPDATE vendor_wallet_transactions vwt
-  INNER JOIN orders o 
-    ON o.id = vwt.order_id
-  SET 
-    vwt.status = 'Completed',
-    o.settlement_status = 'Settled'
-  WHERE 
-    LOWER(vwt.status) = 'processing'
-    AND LOWER(vwt.type) = 'online_earning'
-    AND o.settlement_date IS NOT NULL
-    AND o.settlement_date <= NOW()
-    AND (o.settlement_status IS NULL OR o.settlement_status != 'Settled')
-`);
+    const pendingOrders = await Order.find({
+      settlement_date: { $lte: now, $ne: null },
+      $or: [{ settlement_status: null }, { settlement_status: { $ne: 'Settled' } }]
+    });
 
-    console.log(`✅ Settlement done — Rows affected: ${result.affectedRows}`);
+    const orderIds = pendingOrders.map(o => o._id);
+
+    const result = await VendorWalletTransaction.updateMany(
+      {
+        order_id: { $in: orderIds },
+        status: { $regex: /^processing$/i },
+        type: { $regex: /^online_earning$/i }
+      },
+      {
+        $set: { status: 'Completed' }
+      }
+    );
+
+    await Order.updateMany(
+      { _id: { $in: orderIds } },
+      { $set: { settlement_status: 'Settled' } }
+    );
+
+    console.log(`✅ Settlement done — Rows affected: ${result.modifiedCount}`);
 
     /* ==============================
        🔍 DEBUG — WHAT IS STILL PENDING?
     ============================== */
-const [pending] = await db.query(`
-  SELECT 
-    vwt.id,
-    vwt.status,
-    vwt.type,
-    o.settlement_date,
-    NOW() AS nowTime,
-    TIMESTAMPDIFF(SECOND, NOW(), o.settlement_date) AS seconds_left
-  FROM vendor_wallet_transactions vwt
-  INNER JOIN orders o ON o.id = vwt.order_id
-  WHERE LOWER(vwt.status) = 'processing'
-  AND LOWER(vwt.type) = 'online_earning'
-`);
-console.log(pending);
+    const pending = await VendorWalletTransaction.aggregate([
+      {
+        $match: {
+          status: { $regex: /^processing$/i },
+          type: { $regex: /^online_earning$/i }
+        }
+      },
+      {
+        $lookup: {
+          from: "orders",
+          localField: "order_id",
+          foreignField: "_id",
+          as: "order"
+        }
+      },
+      { $unwind: "$order" },
+      {
+        $project: {
+          id: "$_id",
+          status: 1,
+          type: 1,
+          settlement_date: "$order.settlement_date",
+          nowTime: new Date(),
+          seconds_left: {
+            $divide: [
+              { $subtract: ["$order.settlement_date", new Date()] },
+              1000
+            ]
+          }
+        }
+      }
+    ]);
+    
+    console.log(pending);
 
     if (pending.length > 0) {
       console.log("⚠️ Still waiting for settlement:");

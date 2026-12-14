@@ -7,7 +7,8 @@ import {
   FaGift,
   FaCog,
   FaTimes,
-  FaClipboardList   // 🆕 Audit icon
+  FaClipboardList,   // 🆕 Audit icon
+  FaSignOutAlt
 } from "react-icons/fa";
 import "./adminLayout.css";
 
@@ -26,7 +27,7 @@ const logout = () => {
       <aside className={`sidebar ${open ? "open" : ""}`}>
         {/* ================= HEADER ================= */}
         <div className="sidebar-header">
-          <h2 className="logo">Mezato</h2>
+          <h2 className="logo">Messato</h2>
 
           <button className="close-btn" onClick={() => setOpen(false)}>
             <FaTimes />
@@ -69,7 +70,7 @@ const logout = () => {
 
         {/* ================= LOGOUT ================= */}
         <button className="sidebar-logout" onClick={logout}>
-          Logout
+          <FaSignOutAlt /> Logout
         </button>
       </aside>
 

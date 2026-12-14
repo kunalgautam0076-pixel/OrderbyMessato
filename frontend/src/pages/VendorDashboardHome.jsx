@@ -338,12 +338,26 @@ const VendorDashboardHome = () => {
   useEffect(() => {
     const token = localStorage.getItem("token");
     const role  = localStorage.getItem("role");
-    if (!token || role !== "vendor") { window.location.href = "/user-login"; return; }
-    API.get("https://messatoweb-beryl.vercel.app/api/vendor/dashboard", {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then(res => setData(res.data))
-      .catch(() => setError("Failed to load dashboard"));
+    
+    if (!token || role !== "vendor") { 
+      window.location.href = "/user-login"; 
+      return; 
+    }
+
+    API.get("/vendor/dashboard")
+      .then(res => {
+        setData(res.data);
+      })
+      .catch((err) => {
+        console.error("DASHBOARD ERROR:", err);
+        if (err.response?.status === 403) {
+          // If not approved, redirect to profile
+          alert("Your profile is still pending approval. Redirecting to profile details.");
+          window.location.href = "/vendor-dashboard/shop-profile";
+        } else {
+          setError(err.response?.data?.message || "Failed to load dashboard");
+        }
+      });
   }, []);
 
   if (error) return (

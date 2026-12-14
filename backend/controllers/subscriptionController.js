@@ -1,49 +1,21 @@
-const db = require("../config/db");
+const {
+  SubscriptionPlan,
+  UserSubscription,
+  VendorSubscription,
+} = require("../models/subscriptionMongoModel");
+const User = require("../models/userMongoModel");
+const Vendor = require("../models/vendorMongoModel");
 
-/* =================================================
-   GET ALL SUBSCRIPTION PLANS
-================================================= */
 exports.getPlans = async (req, res) => {
   try {
-    const [results] = await db.query(
-      `SELECT 
-        id,
-        type,
-        name,
-        price,
-        duration_days,
-        features,
-        status
-       FROM subscription_plans
-       ORDER BY id DESC`
-    );
-
-    const formatted = results.map(plan => {
-      let parsedFeatures = {};
-
-      if (typeof plan.features === "string") {
-        try {
-          parsedFeatures = JSON.parse(plan.features);
-        } catch {
-          parsedFeatures = {};
-        }
-      } else if (typeof plan.features === "object" && plan.features !== null) {
-        parsedFeatures = plan.features;
-      }
-
-      return { ...plan, features: parsedFeatures };
-    });
-
-    res.json(formatted);
+    const plans = await SubscriptionPlan.find().sort({ _id: -1 });
+    res.json(plans);
   } catch (err) {
     console.error("GET PLANS ERROR:", err);
     res.status(500).json({ message: "Failed to fetch plans" });
   }
 };
 
-/* =================================================
-   CREATE SUBSCRIPTION PLAN
-================================================= */
 exports.createPlan = async (req, res) => {
   try {
     const { type, name, price, duration_days, features } = req.body;
@@ -52,22 +24,19 @@ exports.createPlan = async (req, res) => {
       return res.status(400).json({ message: "All fields required" });
     }
 
-    const [result] = await db.query(
-      `INSERT INTO subscription_plans
-       (type, name, price, duration_days, features)
-       VALUES (?, ?, ?, ?, ?)`,
-      [
-        type,
-        name,
-        Number(price),
-        Number(duration_days),
-        JSON.stringify(features || {})
-      ]
-    );
+    const newPlan = new SubscriptionPlan({
+      type,
+      name,
+      price: Number(price),
+      duration_days: Number(duration_days),
+      features: features || {}
+    });
+
+    const savedPlan = await newPlan.save();
 
     res.json({
       message: "Plan created successfully",
-      planId: result.insertId
+      planId: savedPlan._id
     });
   } catch (err) {
     console.error("CREATE PLAN ERROR:", err);
@@ -75,9 +44,6 @@ exports.createPlan = async (req, res) => {
   }
 };
 
-/* =================================================
-   ASSIGN USER PLAN
-================================================= */
 exports.assignUserPlan = async (req, res) => {
   try {
     const { user_id, plan_id, start_date, end_date } = req.body;
@@ -86,18 +52,20 @@ exports.assignUserPlan = async (req, res) => {
       return res.status(400).json({ message: "User & plan required" });
     }
 
-    await db.query(
-      `UPDATE user_subscriptions SET status='expired'
-       WHERE user_id=? AND status='active'`,
-      [user_id]
+    await UserSubscription.updateMany(
+      { user_id, status: 'active' },
+      { $set: { status: 'expired' } }
     );
 
-    await db.query(
-      `INSERT INTO user_subscriptions
-       (user_id, plan_id, start_date, end_date, status)
-       VALUES (?, ?, ?, ?, 'active')`,
-      [user_id, plan_id, start_date || null, end_date || null]
-    );
+    const newSub = new UserSubscription({
+      user_id,
+      plan_id,
+      start_date: start_date || null,
+      end_date: end_date || null,
+      status: 'active'
+    });
+
+    await newSub.save();
 
     res.json({ message: "User subscription assigned successfully" });
   } catch (err) {
@@ -106,9 +74,6 @@ exports.assignUserPlan = async (req, res) => {
   }
 };
 
-/* =================================================
-   ASSIGN VENDOR PLAN
-================================================= */
 exports.assignVendorPlan = async (req, res) => {
   try {
     const { vendor_id, plan_id, start_date, end_date } = req.body;
@@ -117,22 +82,24 @@ exports.assignVendorPlan = async (req, res) => {
       return res.status(400).json({ message: "Vendor & plan required" });
     }
 
-    await db.query(
-      `UPDATE vendor_subscriptions SET status='expired'
-       WHERE vendor_id=? AND status='active'`,
-      [vendor_id]
+    await VendorSubscription.updateMany(
+      { vendor_id, status: 'active' },
+      { $set: { status: 'expired' } }
     );
 
-    const [result] = await db.query(
-      `INSERT INTO vendor_subscriptions
-       (vendor_id, plan_id, start_date, end_date, status)
-       VALUES (?, ?, ?, ?, 'active')`,
-      [vendor_id, plan_id, start_date || null, end_date || null]
-    );
+    const newSub = new VendorSubscription({
+      vendor_id,
+      plan_id,
+      start_date: start_date || null,
+      end_date: end_date || null,
+      status: 'active'
+    });
+
+    const savedSub = await newSub.save();
 
     res.json({
       message: "Vendor subscription assigned successfully",
-      id: result.insertId
+      id: savedSub._id
     });
   } catch (err) {
     console.error("ASSIGN VENDOR PLAN ERROR:", err);
@@ -140,79 +107,64 @@ exports.assignVendorPlan = async (req, res) => {
   }
 };
 
-/* =================================================
-   GET USER SUBSCRIPTIONS (ADMIN)
-================================================= */
 exports.getUserSubscriptions = async (req, res) => {
   try {
-    const [results] = await db.query(
-      `SELECT
-        us.id,
-        u.name AS user_name,
-        u.email,
-        sp.name AS plan_name,
-        us.start_date,
-        us.end_date,
-        us.status
-       FROM user_subscriptions us
-       INNER JOIN users u ON us.user_id = u.id
-       INNER JOIN subscription_plans sp ON us.plan_id = sp.id
-       ORDER BY us.id DESC`
-    );
+    const subscriptions = await UserSubscription.find()
+      .populate('user_id', 'name email')
+      .populate('plan_id', 'name')
+      .sort({ _id: -1 });
 
-    res.json(results);
+    const formatted = subscriptions.map(sub => ({
+      id: sub._id,
+      user_name: sub.user_id ? sub.user_id.name : null,
+      email: sub.user_id ? sub.user_id.email : null,
+      plan_name: sub.plan_id ? sub.plan_id.name : null,
+      start_date: sub.start_date,
+      end_date: sub.end_date,
+      status: sub.status
+    }));
+
+    res.json(formatted);
   } catch (err) {
     console.error("GET USER SUBSCRIPTIONS ERROR:", err);
     res.status(500).json({ message: "Failed to fetch user subscriptions" });
   }
 };
 
-/* =================================================
-   GET VENDOR SUBSCRIPTIONS (ADMIN)
-================================================= */
 exports.getVendorSubscriptions = async (req, res) => {
   try {
-    const [results] = await db.query(
-      `SELECT
-        vs.id,
-        v.shop_name AS vendor_name,
-        sp.name AS plan_name,
-        vs.status,
-        vs.created_at
-       FROM vendor_subscriptions vs
-       LEFT JOIN vendors v ON vs.vendor_id = v.vendor_id
-       LEFT JOIN subscription_plans sp ON vs.plan_id = sp.id
-       ORDER BY vs.id DESC`
-    );
+    const subscriptions = await VendorSubscription.find()
+      .populate('vendor_id', 'shop_name')
+      .populate('plan_id', 'name')
+      .sort({ _id: -1 });
 
-    res.json(results);
+    const formatted = subscriptions.map(sub => ({
+      id: sub._id,
+      vendor_name: sub.vendor_id ? sub.vendor_id.shop_name : null,
+      plan_name: sub.plan_id ? sub.plan_id.name : null,
+      status: sub.status,
+      created_at: sub.createdAt || sub.created_at
+    }));
+
+    res.json(formatted);
   } catch (err) {
     console.error("GET VENDOR SUBSCRIPTIONS ERROR:", err);
     res.status(500).json({ message: "Failed to fetch vendor subscriptions" });
   }
 };
 
-/* =================================================
-   UPDATE SUBSCRIPTION PLAN
-================================================= */
 exports.updatePlan = async (req, res) => {
   try {
     const { id } = req.params;
     const { name, price, duration_days, features, status } = req.body;
 
-    await db.query(
-      `UPDATE subscription_plans
-       SET name=?, price=?, duration_days=?, features=?, status=?
-       WHERE id=?`,
-      [
-        name,
-        Number(price),
-        Number(duration_days),
-        JSON.stringify(features || {}),
-        status || "active",
-        id
-      ]
-    );
+    await SubscriptionPlan.findByIdAndUpdate(id, {
+      name,
+      price: Number(price),
+      duration_days: Number(duration_days),
+      features: features || {},
+      status: status || "active"
+    });
 
     res.json({ message: "Plan updated successfully" });
   } catch (err) {
@@ -221,27 +173,17 @@ exports.updatePlan = async (req, res) => {
   }
 };
 
-/* =================================================
-   DELETE SUBSCRIPTION PLAN
-================================================= */
 exports.deletePlan = async (req, res) => {
   const { id } = req.params;
   
-
   try {
-    await conn.beginTransaction();
+    await UserSubscription.deleteMany({ plan_id: id });
+    await VendorSubscription.deleteMany({ plan_id: id });
+    await SubscriptionPlan.findByIdAndDelete(id);
 
-    await conn.query("DELETE FROM user_subscriptions WHERE plan_id=?", [id]);
-    await conn.query("DELETE FROM vendor_subscriptions WHERE plan_id=?", [id]);
-    await conn.query("DELETE FROM subscription_plans WHERE id=?", [id]);
-
-    await conn.commit();
     res.json({ message: "Plan and all related subscriptions deleted permanently" });
   } catch (err) {
-    await conn.rollback();
-    console.error(err);
+    console.error("DELETE PLAN ERROR:", err);
     res.status(500).json({ message: "Plan delete failed" });
-  } finally {
-    conn.release();
   }
 };

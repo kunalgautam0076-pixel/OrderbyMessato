@@ -15,13 +15,7 @@ import CartDrawer from "./CartDrawer";
    ROLE DETECTION
 ───────────────────────────────────────────────────── */
 const getRole = () => {
-  try {
-    const v = localStorage.getItem("vendor");
-    if (v && JSON.parse(v)?.id) return "vendor";
-    const u = localStorage.getItem("user");
-    if (u && JSON.parse(u)?.id) return "user";
-    return null;
-  } catch { return null; }
+  return localStorage.getItem("role"); // Standardized role key
 };
 
 /* ─────────────────────────────────────────────────────
@@ -42,7 +36,7 @@ const saveLocation = (data) => {
 };
 
 const reverseGeocode = async (lat, lng) => {
-  const res  = await fetch(`https://messatoweb-beryl.vercel.app/api/location/reverse-geocode?lat=${lat}&lng=${lng}`);
+  const res  = await fetch(`http://localhost:5000/api/location/reverse-geocode?lat=${lat}&lng=${lng}`);
   const data = await res.json();
   const area = data.address?.suburb || data.address?.neighbourhood || data.address?.village || "";
   const city = data.address?.city   || data.address?.town          || data.address?.state_district || "";
@@ -52,18 +46,14 @@ const reverseGeocode = async (lat, lng) => {
 /* ─────────────────────────────────────────────────────
    ROOT NAVBAR
 ───────────────────────────────────────────────────── */
-const Navbar = () => {
+const Navbar = ({ hasSidebar = false }) => {
   useLocation();
-
-  // Keep role in state so any event triggers a re-render
   const role = getRole();
 
-  // Re-check on explicit auth-changed event (same-tab login/logout)
-  // and on storage changes from other tabs
   useEffect(() => {
     const refresh = () => getRole();
     const onStorage = (e) => {
-      if (e.key === "vendor" || e.key === "user" || e.key === null) refresh();
+      if (e.key === "role" || e.key === "token" || e.key === null) refresh();
     };
     window.addEventListener("auth-changed", refresh);
     window.addEventListener("storage", onStorage);
@@ -75,7 +65,7 @@ const Navbar = () => {
 
   if (role === "vendor") {
     const vendor = (() => { try { return JSON.parse(localStorage.getItem("vendor")); } catch { return {}; } })();
-    return <VendorNavbar vendor={vendor} />;
+    return <VendorNavbar vendor={vendor} hasSidebar={hasSidebar} />;
   }
 
   const user = (() => { try { return JSON.parse(localStorage.getItem("user")); } catch { return null; } })();
@@ -164,7 +154,7 @@ const UserNavbar = ({ user }) => {
     let alive = true;
     (async () => {
       try {
-        const res  = await fetch(`https://messatoweb-beryl.vercel.app/api/notifications`, {
+        const res  = await fetch(`http://localhost:5000/api/notifications`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         const data = await res.json();
@@ -177,7 +167,7 @@ const UserNavbar = ({ user }) => {
   const markAllAsRead = async () => {
     await Promise.all(
       notifications.filter(n => !n.is_read).map(n =>
-        fetch(`https://messatoweb-beryl.vercel.app/api/notifications/${n.id}/read`, {
+        fetch(`http://localhost:5000/api/notifications/${n.id}/read`, {
           method: "PUT", headers: { Authorization: `Bearer ${token}` },
         })
       )
@@ -216,7 +206,7 @@ const UserNavbar = ({ user }) => {
   const searchAddress = async (query) => {
     if (!query.trim()) { setSuggestions([]); return; }
     try {
-      const res  = await fetch(`https://messatoweb-beryl.vercel.app/api/location/search-location?q=${encodeURIComponent(query)}`);
+      const res  = await fetch(`http://localhost:5000/api/location/search-location?q=${encodeURIComponent(query)}`);
       const data = await res.json();
       setSuggestions(data.map(i => ({ display_name: i.display_name, lat: i.lat, lng: i.lon })));
     } catch { setSuggestions([]); }
@@ -380,7 +370,7 @@ const UserNavbar = ({ user }) => {
    VENDOR NAVBAR
    Light theme · Logo · Status pill · Bell · Settings · Avatar
 ═══════════════════════════════════════════════════ */
-const VendorNavbar = ({ vendor: initialVendor }) => {
+const VendorNavbar = ({ vendor: initialVendor, hasSidebar }) => {
   const navigate = useNavigate();
   const token    = localStorage.getItem("token");
 
@@ -427,7 +417,7 @@ const VendorNavbar = ({ vendor: initialVendor }) => {
     let alive = true;
     (async () => {
       try {
-        const res  = await fetch(`https://messatoweb-beryl.vercel.app/api/vendor/notifications`, {
+        const res  = await fetch(`http://localhost:5000/api/vendor/notifications`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         const data = await res.json();
@@ -451,7 +441,7 @@ const VendorNavbar = ({ vendor: initialVendor }) => {
     setToggling(true);
     const newVal = !isActive;
     try {
-      const res = await fetch(`https://messatoweb-beryl.vercel.app/api/vendor/toggle-active`, {
+      const res = await fetch(`http://localhost:5000/api/vendor/toggle-active`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ is_active: newVal ? 1 : 0 }),
@@ -470,7 +460,7 @@ const VendorNavbar = ({ vendor: initialVendor }) => {
   const toggleMeal = async (meal) => {
     const newVal = !mealStatus[meal];
     try {
-      const res = await fetch(`https://messatoweb-beryl.vercel.app/api/vendor/toggle-meal`, {
+      const res = await fetch(`http://localhost:5000/api/vendor/toggle-meal`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ meal, value: newVal ? 1 : 0 }),
@@ -489,7 +479,7 @@ const VendorNavbar = ({ vendor: initialVendor }) => {
   const saveSettings = async () => {
     setSavingSettings(true);
     try {
-      const res = await fetch(`https://messatoweb-beryl.vercel.app/api/vendor/update-profile`, {
+      const res = await fetch(`http://localhost:5000/api/vendor/update-profile`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify(settings),
@@ -522,14 +512,16 @@ const VendorNavbar = ({ vendor: initialVendor }) => {
   return (
     <>
       {/* Light vendor navbar matching user navbar */}
-      <nav className="navbar navbar--vendor">
+      <nav className={`navbar navbar--vendor ${!hasSidebar ? "navbar--vendor-full" : ""}`}>
 
         {/* LEFT */}
         <div className="nav-left">
-          <div className="nav-logo" onClick={() => navigate("/vendor-dashboard")}>
-            Messato
-            <span className="vnd-badge">Vendor</span>
-          </div>
+          {!hasSidebar && (
+            <div className="nav-logo" onClick={() => navigate("/vendor-dashboard")}>
+              Messato
+              <span className="vnd-badge">Vendor</span>
+            </div>
+          )}
           <div className="vnd-shop-pill">
             <FaStore className="vnd-shop-icon" />
             <div className="vnd-shop-text">

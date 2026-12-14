@@ -1,12 +1,13 @@
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 
 const ProtectedRoute = ({ children, role }) => {
   const token = localStorage.getItem("token");
   const storedRole = localStorage.getItem("role");
+  const location = useLocation();
 
   // Not logged in
   if (!token) {
-    return <Navigate to="/user-login" replace />;
+    return <Navigate to="/user-login" replace state={{ from: location.pathname }} />;
   }
 
   // Role restriction (optional)

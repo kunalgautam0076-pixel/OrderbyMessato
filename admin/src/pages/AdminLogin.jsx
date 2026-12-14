@@ -14,7 +14,7 @@ const AdminLogin = () => {
 
     try {
       const res = await axios.post(
-        "https://messatoweb-beryl.vercel.app/api/admin/auth/login",
+        "http://localhost:5000/api/admin/auth/login",
         {
           email: email.trim(),
           password: password.trim(),
@@ -53,44 +53,75 @@ const AdminLogin = () => {
   return (
     <div className="auth-wrapper">
       <div className="auth-card">
-
-        {/* LEFT */}
+        
+        {/* LEFT FORM */}
         <div className="auth-left">
-          <h2>Admin Login</h2>
+          <h2>Welcome Back</h2>
+          <p className="auth-subtitle">Enter your credentials to access the admin dashboard.</p>
 
-          <form onSubmit={handleSubmit}>
-            <input
-              type="email"
-              placeholder="Email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
+          <form className="auth-form" onSubmit={handleSubmit}>
+            <div className="input-group">
+              <label>Email Address</label>
+              <input
+                type="email"
+                placeholder="admin@messato.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+            </div>
 
-            <input
-              type="password"
-              placeholder="Password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
+            <div className="input-group">
+              <label>Password</label>
+              <input
+                type="password"
+                placeholder="••••••••"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+            </div>
 
-            <button type="submit">Login</button>
+            <Link to="/admin-forgot-password" className="forgot-password-link">
+              Forgot Password?
+            </Link>
+
+            <button type="submit" className="auth-submit-btn">
+              Sign In to Dashboard
+            </button>
           </form>
 
-          <p className="auth-link">
-            New Admin? <Link to="/admin-register">Create Account</Link>
-          </p>
-
-          <p>
-            <Link to="/admin-forgot-password">Forgot Password?</Link>
-          </p>
+          <div className="auth-footer">
+            Don't have an account? 
+            <Link to="/admin-register">Create one here</Link>
+          </div>
         </div>
 
-        {/* RIGHT */}
+        {/* RIGHT BRANDING PANEL */}
         <div className="auth-right">
-          <h1>Messato</h1>
-          <p>Admin Control Panel</p>
+          <div className="brand-content">
+            <div className="brand-logo">
+              <div className="brand-icon">M</div>
+              <div className="brand-name">Messato</div>
+            </div>
+
+            <div className="brand-showcase">
+              <h1>Powerful<br/>Admin Control.</h1>
+              <p>Manage vendors, monitor earnings, process payouts, and oversee all platform operations from one central hub.</p>
+            </div>
+
+            <div className="features-list">
+              <div className="feature-item">
+                <span>✓</span> Real-time Analytics
+              </div>
+              <div className="feature-item">
+                <span>✓</span> Vendor Management
+              </div>
+              <div className="feature-item">
+                <span>✓</span> Automated Payouts
+              </div>
+            </div>
+          </div>
         </div>
 
       </div>

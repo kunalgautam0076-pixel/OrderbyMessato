@@ -1,4 +1,4 @@
-const db = require("../config/db");
+
 
 // 🔹 FIND USER BY EMAIL (MySQL)
 exports.findUserByEmail = (email, callback) => {

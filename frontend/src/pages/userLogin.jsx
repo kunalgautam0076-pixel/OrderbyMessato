@@ -2,20 +2,21 @@
 import { useState } from "react";
 import axios from "axios";
 import "../pages/userLogin.css";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import "./userSignup.css";
 
 function UserLogin() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const navigate = useNavigate();
+const location = useLocation();
 
 const handleLogin = async (e) => {
   e.preventDefault();
 
   try {
     const res = await axios.post(
-      `https://messatoweb-beryl.vercel.app/api/auth/login`,
+      `http://localhost:5000/api/auth/login`,
       { email, password },
       {
         headers: { "Content-Type": "application/json" },
@@ -39,10 +40,17 @@ const handleLogin = async (e) => {
 
     alert(res.data.message || "Login successful");
 
-    if (res.data.role === "vendor") {
+    if (res.data.role === "admin") {
+      // If it's a separate app, you might use window.location.href
+      // But if it's internal, use navigate.
+      // Based on the workspace, Admin is a separate project.
+      alert("Welcome Admin! Redirecting to Admin Panel...");
+      window.location.href = "http://localhost:5173"; 
+    } else if (res.data.role === "vendor") {
       navigate("/vendor-dashboard/home", { replace: true });
     } else {
-      navigate("/user-dashboard", { replace: true });
+      const destination = location.state?.from || "/user-dashboard";
+      navigate(destination, { replace: true });
     }
 
   } catch (err) {

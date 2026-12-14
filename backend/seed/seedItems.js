@@ -1,4 +1,4 @@
- const mysql = require("mysql2/promise");
+ 
 const { URL } = require("url");
 require("dotenv").config();
 
@@ -6,15 +6,7 @@ const { breakfastData } = require(".../data/breakfast");
 const { lunchData } = require(".../data/lunch");
 const { dinnerData } = require(".../data/dinner");
 
-const dbUrl = new URL(process.env.MYSQL_SERVICE_URL);
 
-const db = mysql.createPool({
-  host: dbUrl.hostname,
-  user: dbUrl.username,
-  password: dbUrl.password,
-  database: dbUrl.pathname.replace("/", ""),
-  ssl: { rejectUnauthorized: false },
-});
 
 const allItems = [
   ...breakfastData,

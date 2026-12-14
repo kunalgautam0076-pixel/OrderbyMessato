@@ -11,6 +11,7 @@ import {
   PointElement,
   Tooltip,
   Legend,
+  Filler,
 } from "chart.js";
 import { Line, Bar } from "react-chartjs-2";
 
@@ -30,7 +31,8 @@ ChartJS.register(
   BarElement,
   PointElement,
   Tooltip,
-  Legend
+  Legend,
+  Filler
 );
 
 /* =====================================================
@@ -147,8 +149,12 @@ const DashboardCharts = () => {
 
         {/* ORDERS */}
         <div className="chart-card">
-          <h4>Orders Overview</h4>
-          <p>Weekly orders overview</p>
+          <div className="chart-header">
+            <div>
+              <h4>Orders Overview</h4>
+              <p>Weekly orders overview</p>
+            </div>
+          </div>
 
           <div className="chart-canvas">
             <Bar

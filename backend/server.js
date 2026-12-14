@@ -16,10 +16,11 @@ const helmet = require("helmet");
 const hpp = require("hpp");
 const cron = require("node-cron");
 const fs = require("fs");
+const path = require("path");
 const { URL } = require("url");
 const { Server } = require("socket.io");
-const db = require("./config/db");
-const MySQLStore = require("express-mysql-session")(session);
+const connectDB = require("./config/mongoDb");
+const MongoStore = require("connect-mongo").default || require("connect-mongo");
 
 /* =========================
    🔹 CRON JOBS
@@ -41,21 +42,37 @@ process.on("uncaughtException", (err) => {
 });
 
 process.on("unhandledRejection", (err) => {
+  const message = err && err.message ? err.message : String(err);
+  const isDatabaseDependencyIssue =
+    message.includes("Mongo") ||
+    message.includes("bad auth") ||
+    message.includes("getaddrinfo") ||
+    message.includes("ENOTFOUND") ||
+    message.includes("ECONNREFUSED") ||
+    message.includes("ECONNRESET");
+
+  if (isDatabaseDependencyIssue) {
+    console.warn("⚠️  Database dependency unavailable; continuing without fail-fast shutdown.");
+    return;
+  }
+
   console.error("❌ UNHANDLED PROMISE REJECTION:", err);
 });
 
 /* =========================
    🔹 ENV CHECK
 ========================= */
-if (!process.env.MYSQL_SERVICE_URL) {
-  throw new Error("❌ MYSQL_SERVICE_URL is not loaded");
-}
+// No longer using MySQL
+
 
 /* =========================
    🔹 INIT APP
 ========================= */
 const app = express();
 const server = http.createServer(app);
+
+// All application data uses MongoDB Atlas.
+connectDB();
 
 /* =========================
    🔹 FILE FOLDERS
@@ -158,20 +175,21 @@ app.use(
 app.use(helmet());
 app.use(hpp());
 
-app.use(rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 200,
-}));
+if (process.env.NODE_ENV === "production") {
+  app.use(rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 200,
+  }));
 
-const loginLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 5,
-});
+  const loginLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 5,
+  });
 
-app.use("/api/auth/login", loginLimiter);
-app.use("/api/admin/auth/login", loginLimiter);
-app.use("/api/vendor/login", loginLimiter);
-
+  app.use("/api/auth/login", loginLimiter);
+  app.use("/api/admin/auth/login", loginLimiter);
+  app.use("/api/vendor/login", loginLimiter);
+}
 
 app.use((req, res, next) => {
   if (io) req.io = io;
@@ -204,19 +222,25 @@ let sessionOptions = {
   },
 };
 
-if (!IS_SERVERLESS) {
-  const dbUrl = new URL(process.env.MYSQL_SERVICE_URL);
-  const sessionStore = new MySQLStore({
-    host: dbUrl.hostname,
-    port: dbUrl.port,
-    user: dbUrl.username,
-    password: dbUrl.password,
-    database: dbUrl.pathname.replace("/", ""),
-    ssl: { rejectUnauthorized: false },
-    createDatabaseTable: true,
-    clearExpired: true,
-  });
-  sessionOptions.store = sessionStore;
+const shouldUseMongoSessionStore =
+  !IS_SERVERLESS &&
+  process.env.NODE_ENV === "production" &&
+  process.env.USE_MONGO_SESSION_STORE === "true" &&
+  !!process.env.MONGODB_URL;
+
+if (shouldUseMongoSessionStore) {
+  try {
+    sessionOptions.store = MongoStore.create({
+      mongoUrl: process.env.MONGODB_URL,
+      collectionName: "sessions",
+      ttl: 24 * 60 * 60, // 1 day
+    });
+    console.log("✅ MongoDB session store enabled");
+  } catch (err) {
+    console.warn("⚠️  MongoDB session store failed to initialize; falling back to in-memory sessions.");
+  }
+} else if (!IS_SERVERLESS) {
+  console.log("ℹ️  MongoDB session store disabled; using in-memory sessions.");
 }
 
 app.use(session(sessionOptions));
@@ -267,12 +291,18 @@ app.get("/", (req, res) => {
 /* =========================
    🔹 DB HEALTH
 ========================= */
+const mongoose = require("mongoose");
+
 app.get("/api/health/db", async (req, res) => {
   try {
-    await db.query("SELECT 1");
-    res.json({ status: "OK", db: "CONNECTED" });
+    const isConnected = mongoose.connection.readyState === 1;
+    if (isConnected) {
+      res.json({ status: "OK", db: "CONNECTED" });
+    } else {
+      res.status(503).json({ status: "FAIL", db: "DOWN" });
+    }
   } catch (err) {
-    res.status(500).json({ status: "FAIL", db: "DOWN" });
+    res.status(503).json({ status: "FAIL", db: "DOWN" });
   }
 });
 
@@ -287,11 +317,6 @@ if (IS_SERVERLESS) {
   const PORT = process.env.PORT || 5000;
   server.listen(PORT, async () => {
     console.log(`🚀 Server + Socket.IO running on port ${PORT}`);
-    try {
-      const [rows] = await db.query("SELECT NOW()");
-      console.log("🕒 DB TIME:", rows[0]);
-    } catch (err) {
-      console.error("DB TIME ERROR:", err);
-    }
+    console.log(`🕒 DB Status: ${mongoose.connection.readyState === 1 ? 'Connected' : 'Pending'}`);
   });
 }

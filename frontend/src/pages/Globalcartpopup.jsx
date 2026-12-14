@@ -23,9 +23,10 @@ const Globalcartpopup = ({ onOpenCart }) => {
     "/my-orders",
     "/checkout",
     "/payment",
-    "/order-success",
+    "/orders",
     "/landing",
   ];
+
 
   const isHiddenRoute = hideOnRoutes.some((route) =>
     location.pathname.startsWith(route)

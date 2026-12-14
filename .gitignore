@@ -1,29 +1,50 @@
+﻿# Dependencies
+node_modules/
+
+# Environment files and secrets
+.env
+.env.*
+*.env
+!*.env.example
+
+# Builds and caches
+dist/
+build/
+.vite/
+.cache/
+coverage/
+
+# Backend generated data
+backend/uploads/
+backend/bills/
+backend/database/*.db
+backend/database/*.sqlite
+backend/database/*.sqlite3
+
 # Logs
-logs
 *.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
-*.local
+# SQLite and temporary files
+*.db
+*.sqlite
+*.sqlite3
+*.tmp
+*.temp
 
-
-# Editor directories and files
-.vscode/*
-!.vscode/extensions.json
-.idea
+# OS and editor files
 .DS_Store
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?
+Thumbs.db
+.vscode/
+.idea/
 
-# encrypyted data not going in the github
-.env
-backend/.env
+# Unused migration/debug scratch scripts
+backend/clean_*.js
+backend/remove_mysql.js
+backend/scratch_test.js
+backend/fix_imports.js
+backend/scripts/fix*.js
+backend/scripts/test*.js
+backend/scripts/replaceUrl.js

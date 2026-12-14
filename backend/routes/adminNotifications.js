@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const db = require("../config/db");
+const Notification = require("../models/notificationMongoModel");
 const { verifyUser } = require("../middleware/authMiddleware");
 
 /* =========================
@@ -8,9 +8,7 @@ const { verifyUser } = require("../middleware/authMiddleware");
 ========================= */
 router.get("/", verifyUser("admin"), async (req, res) => {
   try {
-    const [rows] = await db.query(
-      "SELECT * FROM admin_notifications ORDER BY created_at DESC LIMIT 20"
-    );
+    const rows = await Notification.find().sort({ created_at: -1 }).limit(20);
     res.json(rows);
   } catch (err) {
     console.error("Notification fetch error:", err);
@@ -23,10 +21,8 @@ router.get("/", verifyUser("admin"), async (req, res) => {
 ========================= */
 router.get("/count", verifyUser("admin"), async (req, res) => {
   try {
-    const [[row]] = await db.query(
-      "SELECT COUNT(*) AS count FROM admin_notifications WHERE is_read = 0"
-    );
-    res.json({ count: row.count });
+    const count = await Notification.countDocuments({ is_read: 0 });
+    res.json({ count });
   } catch (err) {
     console.error("NOTIFICATION COUNT ERROR:", err.message);
     res.status(500).json({ message: "Notification count failed" });
@@ -38,10 +34,7 @@ router.get("/count", verifyUser("admin"), async (req, res) => {
 ========================= */
 router.put("/:id/read", verifyUser("admin"), async (req, res) => {
   try {
-    await db.query(
-      "UPDATE admin_notifications SET is_read = 1 WHERE id = ?",
-      [req.params.id]
-    );
+    await Notification.findByIdAndUpdate(req.params.id, { is_read: 1 });
     res.json({ success: true });
   } catch (err) {
     console.error("Notification read error:", err);

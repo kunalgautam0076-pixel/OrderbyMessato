@@ -1,24 +1,7 @@
 const express = require("express");
 const router = express.Router();
-const mysql = require("mysql2/promise");
-const { URL } = require("url");
-const axios = require("axios");
+const Vendor = require("../models/vendorMongoModel");
 
-// 🔥 Use native fetch (Node 18+)
-const fetch = global.fetch;
-
-/* =========================
-   🔹 DB CONNECTION
-========================= */
-const dbUrl = new URL(process.env.MYSQL_SERVICE_URL);
-const db = mysql.createPool({
-  host: dbUrl.hostname,
-  port: dbUrl.port,
-  user: dbUrl.username,
-  password: dbUrl.password,
-  database: dbUrl.pathname.replace("/", ""),
-  ssl: { rejectUnauthorized: false },
-});
 
 /* =========================
    GET NEARBY TIFFIN VENDORS
@@ -31,7 +14,6 @@ router.get("/nearby", async (req, res) => {
       return res.status(400).json({ message: "Lat & Lng required" });
     }
 
-    // ✅ convert to numbers
     lat = Number(lat);
     lng = Number(lng);
     const r = Number(radius);
@@ -40,48 +22,48 @@ router.get("/nearby", async (req, res) => {
       return res.status(400).json({ message: "Invalid coordinates" });
     }
 
-    const [rows] = await db.query(
-      `
-      SELECT
-        vendor_id,
-        shop_name,
-        rating,
-        latitude,
-        longitude,
+    // 1. Fetch all approved and active vendors with lat/lng
+    const vendors = await Vendor.find({
+      status: "approved",
+      is_active: true,
+      latitude: { $ne: null },
+      longitude: { $ne: null },
+    });
 
-        (
-          6371 * ACOS(
-            LEAST(1,
-              COS(RADIANS(?)) *
-              COS(RADIANS(latitude)) *
-              COS(RADIANS(longitude) - RADIANS(?)) +
-              SIN(RADIANS(?)) *
-              SIN(RADIANS(latitude))
-            )
-          )
-        ) AS distance
+    // 2. Haversine function
+    const getDistance = (lat1, lon1, lat2, lon2) => {
+      const R = 6371; // km
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = 
+        Math.sin(dLat/2) * Math.sin(dLat/2) +
+        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * 
+        Math.sin(dLon/2) * Math.sin(dLon/2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+      return R * c;
+    };
 
-      FROM vendors
+    // 3. Filter and sort
+    const nearby = vendors
+      .map(v => {
+        const distance = getDistance(lat, lng, v.latitude, v.longitude);
+        return {
+          vendor_id: v._id, // Use Mongo _id
+          shop_name: v.shop_name,
+          latitude: v.latitude,
+          longitude: v.longitude,
+          distance: Number(distance.toFixed(2))
+        };
+      })
+      .filter(v => v.distance <= r)
+      .sort((a, b) => a.distance - b.distance);
 
-      WHERE
-        latitude IS NOT NULL
-        AND longitude IS NOT NULL
-        AND status = 'approved'
-        AND is_active = 1
-
-      HAVING distance <= ?
-      ORDER BY distance ASC
-      `,
-      [lat, lng, lat, r]
-    );
-
-    res.json(rows);
+    res.json(nearby);
   } catch (err) {
     console.error("Nearby vendors error:", err);
     res.status(500).json({ message: "Server error" });
   }
 });
 
-
-
 module.exports = router;
+

@@ -3,7 +3,7 @@ import { io } from "socket.io-client";
 // Vercel serverless does not support WebSockets — use polling only.
 // autoConnect:false prevents spamming errors on page load;
 // call socket.connect() wherever real-time features are needed.
-const socket = io(import.meta.env.VITE_API_BASE_URL || "https://messatoweb-beryl.vercel.app", {
+const socket = io(import.meta.env.VITE_API_BASE_URL || "http://localhost:5000", {
   withCredentials: true,
   transports: ["polling"],
   autoConnect: false,

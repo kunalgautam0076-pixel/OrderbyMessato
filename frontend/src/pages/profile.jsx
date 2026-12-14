@@ -3,7 +3,7 @@ import "./profile.css";
 import { useNavigate } from "react-router-dom";
 
 /* ── tiny helpers ── */
-const BASE = "https://messatoweb-beryl.vercel.app";
+const BASE = "http://localhost:5000";
 const docUrl = (path) => (path ? `${BASE}/${path.replace(/^\//, "")}` : null);
 
 const SECTION = ({ title, icon, children }) => (

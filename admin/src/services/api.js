@@ -4,7 +4,7 @@ import axios from "axios";
    AXIOS INSTANCE
 ========================= */
 const API = axios.create({
-  baseURL: "https://messatoweb-beryl.vercel.app/api",
+  baseURL: "http://localhost:5000/api",
   headers: {
     "Content-Type": "application/json",
   },

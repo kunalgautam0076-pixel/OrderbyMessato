@@ -1,7 +1,7 @@
 import axios from "axios";
 
 const API = axios.create({
-  baseURL: "https://messatoweb-beryl.vercel.app/api",
+  baseURL: "http://localhost:5000/api",
   headers: {
     "Content-Type": "application/json",
   },
@@ -35,7 +35,7 @@ API.interceptors.response.use(
       sessionStorage.removeItem("adminToken");
 
       if (!window.location.pathname.includes("login")) {
-        window.location.href = "/login";
+        window.location.href = "/user-login";
       }
     }
 

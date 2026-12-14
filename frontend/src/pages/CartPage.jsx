@@ -4,7 +4,7 @@ import Navbar from "../components/navbar";
 import "./CartPage.css";
 import { useState, useEffect, useMemo } from "react";
 
-const API = "https://messatoweb-beryl.vercel.app";
+const API = "http://localhost:5000";
 
 const CartPage = () => {
   const navigate = useNavigate();

@@ -30,46 +30,83 @@ const AdminRegister = () => {
   return (
     <div className="auth-wrapper">
       <div className="auth-card">
-        {/* LEFT */}
+        {/* LEFT FORM */}
         <div className="auth-left">
-          <h2>Admin Register</h2>
+          <h2>Create Account</h2>
+          <p className="auth-subtitle">Register a new administrator to manage the platform.</p>
 
-          <form onSubmit={handleRegister}>
-            <input
-              placeholder="Full Name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-            />
+          <form className="auth-form" onSubmit={handleRegister}>
+            <div className="input-group">
+              <label>Full Name</label>
+              <input
+                type="text"
+                placeholder="John Doe"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+              />
+            </div>
 
-            <input
-              placeholder="Email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
+            <div className="input-group">
+              <label>Email Address</label>
+              <input
+                type="email"
+                placeholder="admin@messato.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+            </div>
 
-            <input
-              type="password"
-              placeholder="Password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
+            <div className="input-group">
+              <label>Password</label>
+              <input
+                type="password"
+                placeholder="••••••••"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+            </div>
 
-            <button type="submit">Register</button>
+            <button type="submit" className="auth-submit-btn">
+              Create Admin Account
+            </button>
           </form>
 
-          <p className="auth-link">
-            Already Admin? <Link to="/admin-login">Login</Link>
-          </p>
+          <div className="auth-footer">
+            Already have an account? 
+            <Link to="/admin-login">Sign In here</Link>
+          </div>
         </div>
 
-        {/* RIGHT */}
+        {/* RIGHT BRANDING PANEL */}
         <div className="auth-right">
-          <h1>Messato</h1>
-          <p>Create Admin Account</p>
+          <div className="brand-content">
+            <div className="brand-logo">
+              <div className="brand-icon">M</div>
+              <div className="brand-name">Messato</div>
+            </div>
+
+            <div className="brand-showcase">
+              <h1>Join The<br/>Team.</h1>
+              <p>Securely register as an administrator and help manage the Messato platform ecosystem.</p>
+            </div>
+
+            <div className="features-list">
+              <div className="feature-item">
+                <span>✓</span> Manage Users
+              </div>
+              <div className="feature-item">
+                <span>✓</span> Track Deliveries
+              </div>
+              <div className="feature-item">
+                <span>✓</span> Admin Roles
+              </div>
+            </div>
+          </div>
         </div>
+
       </div>
     </div>
   );

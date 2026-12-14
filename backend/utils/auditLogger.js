@@ -1,4 +1,4 @@
-// const db = require("../config/db");
+// 
 
 // const logAdminAction = ({
 //   adminId,
@@ -40,7 +40,7 @@
 
 
 
-const db = require("../config/db");
+
 
 const auditLog = ({ entity, action, description = "", getEntityId }) => {
   return (req, res, next) => {

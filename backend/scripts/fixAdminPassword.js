@@ -1,6 +1,6 @@
 require("dotenv").config();
 const bcrypt = require("bcryptjs");
-const db = require("../config/db");
+
 
 const hash = bcrypt.hashSync("admin123", 10);
 

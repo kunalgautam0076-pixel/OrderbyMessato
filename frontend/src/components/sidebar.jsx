@@ -16,7 +16,7 @@ const UserSidebar = () => {
       const token = localStorage.getItem("token");
 
       // 🔥 Backend logout API call
-      await fetch(`https://messatoweb-beryl.vercel.app/api/logout`, {
+      await fetch(`http://localhost:5000/api/logout`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

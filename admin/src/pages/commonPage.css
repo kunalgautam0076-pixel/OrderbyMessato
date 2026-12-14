@@ -1,6 +1,6 @@
 .page-wrapper {
   padding: 25px;
-  background: linear-gradient(135deg, #ecfeff, #ffffff);
+  background: var(--bg-color);
   min-height: 100vh;
 }
 
@@ -10,7 +10,7 @@
 }
 
 .page-header p {
-  color: #6b7280;
+  color: var(--text-muted);
   margin-bottom: 20px;
 }
 
@@ -22,7 +22,7 @@
 
 /* ===== CARD ===== */
 .card-box {
-  background: #ffffff;
+  background: var(--card-bg);
   padding: 18px;
   border-radius: 14px;
   box-shadow: 0 10px 30px rgba(0,0,0,0.06);
@@ -40,7 +40,7 @@
 }
 
 .table th {
-  background: #f9fafb;
+  background: var(--bg-color);
   font-size: 13px;
   font-weight: 600;
   padding: 14px;
@@ -50,7 +50,7 @@
 .table td {
   padding: 14px;
   font-size: 13px;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .table tr:last-child td {

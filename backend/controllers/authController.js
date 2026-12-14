@@ -1,6 +1,5 @@
-
-
-const db = require("../config/db"); // ✅ DB
+const User = require("../models/userMongoModel");
+const Vendor = require("../models/vendorMongoModel");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { validationResult } = require("express-validator");
@@ -22,30 +21,38 @@ exports.signup = async (req, res) => {
       return res.status(400).json({ message: "All fields required" });
     }
 
-    const [existing] = await db.query(
-      "SELECT id FROM users WHERE email = ?",
-      [email]
-    );
+    const normalizedEmail = email.trim().toLowerCase();
+    const existing = await User.findOne({
+      email: { $regex: `^${normalizedEmail.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, $options: "i" },
+    });
 
-    if (existing.length > 0) {
+    if (existing) {
       return res.status(400).json({ message: "User already exists" });
     }
 
     // 🔐 PASSWORD HASH
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    const [result] = await db.query(
-      "INSERT INTO users (name, email, password, role, user_number) VALUES (?, ?, ?, ?, ?)",
-      [name, email, hashedPassword, "user", user_number]
-    );
+    const newUser = new User({
+      name,
+      email: normalizedEmail,
+      password: hashedPassword,
+      role: "user",
+      user_number,
+    });
+
+    const result = await newUser.save();
 
     return res.status(201).json({
       message: "Signup successful",
-      userId: result.insertId,
+      userId: result._id,
     });
 
   } catch (err) {
     console.error("❌ SIGNUP ERROR:", err);
+    if (err?.code === 11000) {
+      return res.status(400).json({ message: "User already exists" });
+    }
     return res.status(500).json({ message: "Signup failed" });
   }
 };
@@ -63,30 +70,30 @@ exports.login = async (req, res) => {
   }
 
   try {
-    const { email, password } = req.body;
+    const email = req.body.email?.trim().toLowerCase();
+    const { password } = req.body;
 
     console.log("LOGIN TRY:", email);
 
+    if (!email || !password) {
+      return res.status(400).json({ message: "Email and password required" });
+    }
+
     /* ===============================
-       CHECK VENDOR FIRST
+       CHECK VENDOR
     =============================== */
-    const [vendors] = await db.query(
-      "SELECT * FROM vendors WHERE email = ?",
-      [email]
-    );
+    let vendor = await Vendor.findOne({ email });
 
-    if (vendors.length > 0) {
-      const vendor = vendors[0];
-
+    if (vendor) {
       const isMatch = await bcrypt.compare(password, vendor.password);
       if (!isMatch) {
         return res.status(401).json({ message: "Wrong password" });
       }
 
-      console.log("✅ LOGGED AS VENDOR");
+      console.log("✅ LOGGED AS VENDOR (MongoDB)");
 
       const token = jwt.sign(
-        { id: vendor.vendor_id, role: "vendor" },
+        { id: vendor._id, role: "vendor" }, // Use MongoDB _id
         process.env.JWT_SECRET,
         { expiresIn: process.env.JWT_EXPIRES || "7d" }
       );
@@ -95,16 +102,12 @@ exports.login = async (req, res) => {
         message: "Login successful",
         role: "vendor",
         token,
-
-        /* ⭐ IMPORTANT — send vendor key */
         vendor: {
-          id: vendor.vendor_id,
+          id: vendor._id,
           shop_name: vendor.shop_name,
           email: vendor.email,
+          status: vendor.status,
           is_active: vendor.is_active,
-          breakfast: vendor.breakfast,
-          lunch: vendor.lunch,
-          dinner: vendor.dinner,
         },
       });
     }
@@ -112,38 +115,32 @@ exports.login = async (req, res) => {
     /* ===============================
        CHECK USER
     =============================== */
-    const [users] = await db.query(
-      "SELECT * FROM users WHERE email = ?",
-      [email]
-    );
+    let user = await User.findOne({ email });
 
-    if (users.length === 0) {
-      return res.status(404).json({ message: "Account not found" });
+    if (!user) {
+      return res.status(404).json({ message: "Account not found. Please register." });
     }
-
-    const user = users[0];
 
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
       return res.status(401).json({ message: "Wrong password" });
     }
 
-    console.log("✅ LOGGED AS USER");
+    console.log("✅ LOGGED AS USER/ADMIN (MongoDB)");
+
 
     const token = jwt.sign(
-      { id: user.id, role: "user" },
+      { id: user._id, role: user.role },
       process.env.JWT_SECRET,
       { expiresIn: process.env.JWT_EXPIRES || "7d" }
     );
 
     return res.json({
       message: "Login successful",
-      role: "user",
+      role: user.role,
       token,
-
-      /* keep user for normal users */
       user: {
-        id: user.id,
+        id: user._id,
         name: user.name,
         email: user.email,
       },

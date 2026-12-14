@@ -1,55 +1,46 @@
 const express = require("express");
 const router = express.Router();
-const db = require("../config/db");
+const User = require("../models/userMongoModel");
 
 /* 🔹 GET user food preference */
-router.get("/food-type/:userId", (req, res) => {
-  const { userId } = req.params;
-
-  db.query(
-    "SELECT food_type FROM users WHERE id = ?",
-    [userId],
-    (err, results) => {
-      if (err) {
-        console.error("DB ERROR:", err);
-        return res.status(500).json({ message: "Database error" });
-      }
-
-      if (!results.length) {
-        return res.json({ food_type: "Veg" }); // default
-      }
-
-      res.json({
-        food_type: results[0].food_type
-      });
+router.get("/food-type/:userId", async (req, res) => {
+  try {
+    const { userId } = req.params;
+    const user = await User.findById(userId);
+    
+    if (!user) {
+      return res.json({ food_type: "Veg" }); // default
     }
-  );
+
+    res.json({
+      food_type: user.food_type || "Veg"
+    });
+  } catch (err) {
+    console.error("DB ERROR:", err);
+    res.status(500).json({ message: "Database error" });
+  }
 });
 
 /* 🔹 UPDATE user food preference */
-router.post("/food-preference", (req, res) => {
-  const { userId, foodPreference } = req.body;
+router.post("/food-preference", async (req, res) => {
+  try {
+    const { userId, foodPreference } = req.body;
 
-  if (!userId || !foodPreference) {
-    return res.status(400).json({
-      message: "userId and foodPreference required"
-    });
-  }
-
-  db.query(
-    "UPDATE users SET food_type = ? WHERE id = ?",
-    [foodPreference, userId],
-    (err, result) => {
-      if (err) {
-        console.error("UPDATE ERROR:", err);
-        return res.status(500).json({ message: "Update failed" });
-      }
-
-      res.json({
-        message: "Food preference updated successfully"
+    if (!userId || !foodPreference) {
+      return res.status(400).json({
+        message: "userId and foodPreference required"
       });
     }
-  );
+
+    await User.findByIdAndUpdate(userId, { food_type: foodPreference });
+
+    res.json({
+      message: "Food preference updated successfully"
+    });
+  } catch (err) {
+    console.error("UPDATE ERROR:", err);
+    res.status(500).json({ message: "Update failed" });
+  }
 });
 
 module.exports = router;

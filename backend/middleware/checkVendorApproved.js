@@ -1,4 +1,4 @@
-const db = require("../config/db");
+
 
 const checkVendorApproved = async (req, res, next) => {
   try {

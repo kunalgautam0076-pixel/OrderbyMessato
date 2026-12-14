@@ -55,7 +55,7 @@ const UserDashboard = () => {
     const fetchVendors = async () => {
       try {
         const res = await fetch(
-          `https://messatoweb-beryl.vercel.app/api/map/nearby?mealType=${activeTab}&lat=${location.lat}&lng=${location.lng}&radius=1`
+          `http://localhost:5000/api/map/nearby?mealType=${activeTab}&lat=${location.lat}&lng=${location.lng}&radius=1`
         );
         if (!res.ok) throw new Error(`HTTP error ${res.status}`);
         const data = await res.json();
@@ -80,7 +80,7 @@ const UserDashboard = () => {
       setNoLocation(false);
 
       fetch(
-        `https://messatoweb-beryl.vercel.app/api/map/nearby?lat=${location.lat}&lng=${location.lng}&radius=1`
+        `http://localhost:5000/api/map/nearby?lat=${location.lat}&lng=${location.lng}&radius=1`
       )
         .then(r => r.json())
         .then(data => setVendors(data.services || []))

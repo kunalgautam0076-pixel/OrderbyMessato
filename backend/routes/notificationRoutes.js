@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const mysql = require("mysql2/promise");
+
 const { URL } = require("url");
 require("dotenv").config();
 
@@ -9,16 +9,7 @@ const verifyToken = require("../middleware/verifytoken");
 /* =========================
    DB SETUP
 ========================= */
-const dbUrl = new URL(process.env.MYSQL_SERVICE_URL);
-
-const db = mysql.createPool({
-  host: dbUrl.hostname,
-  port: dbUrl.port,
-  user: dbUrl.username,
-  password: dbUrl.password,
-  database: dbUrl.pathname.replace("/", ""),
-  ssl: { rejectUnauthorized: false },
-});
+const Notification = require("../models/notificationMongoModel");
 
 router.get("/", verifyToken, async (req, res) => {
   try {
@@ -28,39 +19,32 @@ router.get("/", verifyToken, async (req, res) => {
 
     const userId = req.user.id;
 
-    const [rows] = await db.query(
-      `
-      SELECT 
-        id,
-        order_id,
-        message,
-        IFNULL(is_read, 0) AS is_read,
-        IFNULL(created_at, NOW()) AS created_at
-      FROM user_notifications
-      WHERE user_id = ?
-      ORDER BY created_at DESC
-      `,
-      [userId]
-    );
+    const notifications = await Notification.find({ user_id: userId })
+      .sort({ created_at: -1 });
 
-    res.json(Array.isArray(rows) ? rows : []);
+    const rows = notifications.map(n => ({
+      id: n._id,
+      order_id: n.order_id,
+      message: n.message,
+      is_read: n.is_read ? 1 : 0,
+      created_at: n.created_at || new Date()
+    }));
+
+    res.json(rows);
   } catch (err) {
     console.error("❌ Notification fetch error:", err);
     res.json([]);
   }
 });
+
 router.put("/:id/read", verifyToken, async (req, res) => {
   try {
     const userId = req.user.id;
     const { id } = req.params;
 
-    await db.query(
-      `
-      UPDATE user_notifications
-      SET is_read = 1
-      WHERE id = ? AND user_id = ?
-      `,
-      [id, userId]
+    await Notification.findOneAndUpdate(
+      { _id: id, user_id: userId },
+      { is_read: true }
     );
 
     res.json({ success: true });
@@ -69,6 +53,5 @@ router.put("/:id/read", verifyToken, async (req, res) => {
     res.status(500).json({ success: false });
   }
 });
-
 
 module.exports = router;

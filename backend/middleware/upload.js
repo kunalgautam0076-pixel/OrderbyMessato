@@ -1,12 +1,31 @@
 const multer = require("multer");
-const { CloudinaryStorage } = require("multer-storage-cloudinary");
-const cloudinary = require("../config/cloudinary");
+const path = require("path");
+const fs = require("fs");
+const os = require("os");
 
-const storage = new CloudinaryStorage({
-  cloudinary,
-  params: {
-    folder: "messato_offers",
-    allowed_formats: ["jpg", "png", "jpeg", "webp"]
+// Smart Upload Directory Logic
+const getUploadDir = () => {
+  const localDir = path.join(process.cwd(), "uploads");
+  try {
+    if (!fs.existsSync(localDir)) fs.mkdirSync(localDir, { recursive: true });
+    fs.accessSync(localDir, fs.constants.W_OK);
+    return localDir;
+  } catch {
+    const tmpDir = path.join(os.tmpdir(), "messato-uploads");
+    if (!fs.existsSync(tmpDir)) fs.mkdirSync(tmpDir, { recursive: true });
+    return tmpDir;
+  }
+};
+
+const uploadDir = getUploadDir();
+
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, uploadDir);
+  },
+  filename: (req, file, cb) => {
+    const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
+    cb(null, file.fieldname + "-" + uniqueSuffix + path.extname(file.originalname));
   }
 });
 

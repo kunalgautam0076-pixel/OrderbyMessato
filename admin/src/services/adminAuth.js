@@ -1,4 +1,4 @@
-const API = "https://messatoweb-beryl.vercel.app";
+const API = "http://localhost:5000";
 
 export const adminLogin = async (email, password) => {
   const res = await fetch(`${API}/api/admin/auth/login`, {

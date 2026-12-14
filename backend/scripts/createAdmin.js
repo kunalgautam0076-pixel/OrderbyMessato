@@ -1,5 +1,5 @@
 const bcrypt = require("bcryptjs");
-const db = require("../config/db");
+
 
 const name = "Super Admin";
 const email = "admin@messato.com";

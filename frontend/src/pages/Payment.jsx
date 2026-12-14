@@ -5,7 +5,7 @@ import ReviewModal from "../components/ReviewModal";
 import { useState } from "react";
 import "./Payment.css";
 
-const API = `https://messatoweb-beryl.vercel.app`;
+const API = `http://localhost:5000`;
 
 /* ═══════════════════════════════════════════════════════════════
    EMBEDDED CSS — light blue + white theme

@@ -357,6 +357,16 @@
 .navbar--vendor .nav-logo  { display: none; }
 .navbar--vendor .nav-center { display: none; }
 
+/* ── FULL WIDTH MODE (No Sidebar) ── */
+.navbar--vendor-full {
+  left: 0 !important;
+  width: 100% !important;
+  padding: 0 60px !important;
+}
+.navbar--vendor-full .nav-logo {
+  display: block !important;
+}
+
 /* ── LEFT ── */
 .navbar--vendor .nav-left {
   display: flex;

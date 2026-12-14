@@ -1,13 +1,13 @@
 .admin-bills {
   padding: 30px;
   min-height: 100vh;
-  background: #f8fafc;
+  background: var(--bg-color);
 }
 
 .admin-bills h2 {
   margin-bottom: 25px;
   font-weight: 600;
-  color: #1e293b;
+  color: var(--text-dark);
 }
 
 /* SUMMARY CARDS */
@@ -35,14 +35,14 @@
 
 .card h3 {
   font-size: 14px;
-  color: #64748b;
+  color: var(--text-muted);
   margin-bottom: 10px;
 }
 
 .card p {
   font-size: 22px;
   font-weight: bold;
-  color: #111827;
+  color: var(--text-dark);
 }
 
 .card.export {
@@ -70,7 +70,7 @@
 .top-bar select {
   padding: 10px 15px;
   border-radius: 10px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   outline: none;
 }
 
@@ -108,14 +108,14 @@ table {
 }
 
 thead {
-  background: #f8fafc;
+  background: var(--bg-color);
 }
 
 th {
   padding: 18px;
   text-align: left;
   font-weight: 600;
-  color: #334155;
+  color: var(--text-dark);
 }
 
 td {
@@ -131,7 +131,7 @@ tbody tr {
 }
 
 tbody tr:hover {
-  background: #f8fafc;
+  background: var(--bg-color);
   transform: scale(1.01);
 }
 
@@ -161,7 +161,7 @@ a:hover {
   padding: 9px 18px;
   border-radius: 10px;
   border: none;
-  background: linear-gradient(135deg, #22c55e, #16a34a);
+  background: var(--bg-color);
   color: white;
   font-weight: 500;
   cursor: pointer;
@@ -191,7 +191,7 @@ a:hover {
   width: 40px;
   height: 40px;
   border-radius: 12px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   background: white;
   cursor: pointer;
   font-weight: 500;
@@ -199,11 +199,11 @@ a:hover {
 }
 
 .page-btn:hover {
-  background: #eef2ff;
+  background: var(--bg-color);
 }
 
 .page-btn.active {
-  background: linear-gradient(135deg, #4f46e5, #6366f1);
+  background: var(--bg-color);
   color: white;
   border: none;
   box-shadow: 0 6px 15px rgba(79,70,229,0.4);
@@ -214,7 +214,7 @@ a:hover {
   width: 40px;
   height: 40px;
   border-radius: 12px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   background: white;
   cursor: pointer;
   font-size: 16px;
@@ -222,7 +222,7 @@ a:hover {
 }
 
 .nav-btn:hover:not(:disabled) {
-  background: #eef2ff;
+  background: var(--bg-color);
 }
 
 .nav-btn:disabled {
@@ -270,9 +270,9 @@ a:hover {
   width: 42px;
   height: 42px;
   border-radius: 12px;
-  border: 1px solid #e2e8f0;
-  background: #ffffff;   /* FIX: no more grey */
-  color: #334155;
+  border: 1px solid var(--border-color);
+  background: var(--card-bg);   /* FIX: no more grey */
+  color: var(--text-dark);
   cursor: pointer;
   font-weight: 500;
   transition: all 0.25s ease;
@@ -280,8 +280,8 @@ a:hover {
 
 /* HOVER EFFECT */
 .page-btn:hover {
-  background: #f1f5f9;
-  border-color: #cbd5e1;
+  background: var(--bg-color);
+  border-color: var(--border-color);
 }
 
 /* ACTIVE PAGE */
@@ -298,22 +298,22 @@ a:hover {
   width: 42px;
   height: 42px;
   border-radius: 12px;
-  border: 1px solid #e2e8f0;
-  background: #ffffff;   /* FIX */
-  color: #334155;
+  border: 1px solid var(--border-color);
+  background: var(--card-bg);   /* FIX */
+  color: var(--text-dark);
   cursor: pointer;
   font-size: 16px;
   transition: all 0.25s ease;
 }
 
 .nav-btn:hover:not(:disabled) {
-  background: #f1f5f9;
+  background: var(--bg-color);
 }
 
 .nav-btn:disabled {
   opacity: 0.4;
   cursor: not-allowed;
-  background: #ffffff;  /* FIX: no grey */
+  background: var(--card-bg);  /* FIX: no grey */
 }
 /* SUMMARY WRAPPER */
 .summary-cards {
@@ -328,7 +328,7 @@ a:hover {
   flex: 1;
   min-width: 200px;
   max-width: 320px; /* 👈 control size */
-  background: #ffffff;
+  background: var(--card-bg);
   border-radius: 16px;
   padding: 18px 20px; /* 👈 smaller padding */
   display: flex;
@@ -354,7 +354,7 @@ a:hover {
 /* TEXT SMALL */
 .card h3 {
   font-size: 13px;
-  color: #64748b;
+  color: var(--text-muted);
   margin-bottom: 4px;
 }
 
@@ -402,15 +402,15 @@ a:hover {
 /* GRADIENT BACKGROUNDS */
 
 .revenue-icon {
-  background: linear-gradient(135deg, #16a34a, #22c55e);
+  background: var(--bg-color);
 }
 
 .bills-icon {
-  background: linear-gradient(135deg, #4f46e5, #6366f1);
+  background: var(--bg-color);
 }
 
 .export-icon {
-  background: linear-gradient(135deg, #f59e0b, #fbbf24);
+  background: var(--bg-color);
 }
 
 /* HOVER ANIMATION */

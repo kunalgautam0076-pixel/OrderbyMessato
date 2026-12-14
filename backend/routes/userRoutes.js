@@ -1,7 +1,9 @@
 const express = require("express");
 const router = express.Router();
 const verifyToken = require("../middleware/verifytoken");
-const db = require("../config/db");
+const User = require("../models/userMongoModel");
+const Address = require("../models/addressMongoModel");
+const Review = require("../models/reviewMongoModel");
 
 /* =========================
    UPDATE USER LOCATION
@@ -16,10 +18,7 @@ router.put("/update-location", verifyToken, async (req, res) => {
       return res.status(400).json({ message: "Location is required" });
     }
 
-    await db.execute(
-      "UPDATE users SET location = ? WHERE id = ?",
-      [location, userId]
-    );
+    await User.findByIdAndUpdate(userId, { location });
 
     res.json({ message: "Location updated successfully" });
 
@@ -45,12 +44,15 @@ router.post("/add-address", verifyToken, async (req, res) => {
       return res.status(400).json({ message: "Address, lat & lng required" });
     }
 
-    await db.execute(
-      `INSERT INTO user_addresses 
-       (user_id, address, lat, lng, label) 
-       VALUES (?, ?, ?, ?, ?)`,
-      [userId, address, Number(lat), Number(lng), label || null]
-    );
+    const newAddress = new Address({
+      user_id: userId,
+      address,
+      lat: Number(lat),
+      lng: Number(lng),
+      label: label || null
+    });
+    
+    await newAddress.save();
 
     res.json({ message: "Address saved" });
 
@@ -73,18 +75,16 @@ router.get("/addresses", verifyToken, async (req, res) => {
 
     const userId = req.user.id;
 
-    const [rows] = await db.execute(
-      "SELECT * FROM user_addresses WHERE user_id = ?",
-      [userId]
-    );
+    const addresses = await Address.find({ user_id: userId });
 
-    res.json(rows);
+    res.json(addresses);
 
   } catch (err) {
     console.error("Fetch address error:", err);
     res.status(500).json({ message: "Server error" });
   }
 });
+
 router.post("/reviews", verifyToken, async (req, res) => {
   try {
     const { order_id, vendor_id, menu_id, rating, comment } = req.body;
@@ -94,19 +94,16 @@ router.post("/reviews", verifyToken, async (req, res) => {
       return res.status(400).json({ message: "Missing required fields" });
     }
 
-    await db.execute(
-      `INSERT INTO reviews 
-       (order_id, vendor_id, menu_id, user_id, rating, comment) 
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [
-        order_id,
-        vendor_id || null,
-        menu_id || null,
-        user_id,
-        rating,
-        comment || null,
-      ]
-    );
+    const newReview = new Review({
+      order_id,
+      vendor_id: vendor_id || null,
+      menu_id: menu_id || null,
+      user_id,
+      rating,
+      comment: comment || null
+    });
+
+    await newReview.save();
 
     res.json({ message: "Review added successfully" });
 
@@ -115,4 +112,5 @@ router.post("/reviews", verifyToken, async (req, res) => {
     res.status(500).json({ message: "Server error while adding review" });
   }
 });
+
 module.exports = router;

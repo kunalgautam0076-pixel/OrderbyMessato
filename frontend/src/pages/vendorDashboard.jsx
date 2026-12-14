@@ -16,22 +16,35 @@ const VendorDashboard = () => {
 
   useEffect(() => {
     const token = localStorage.getItem("token");
+    const role  = localStorage.getItem("role");
 
     if (!token) {
       navigate("/user-login");
       return;
     }
 
+    // 🔥 SMART REDIRECT: If an Admin lands here, send them home
+    if (role === "admin") {
+      alert("Welcome Admin! Redirecting to your dashboard...");
+      window.location.href = "http://localhost:5173";
+      return;
+    }
+
     const fetchVendorStatus = async () => {
       try {
         const res = await API.get("/vendor/status"); 
-        // backend se vendor details aa rahe hone chahiye
-
         setVendor(res.data);
-
       } catch (err) {
         console.error("Status fetch failed:", err);
-        navigate("/user-login");
+        if (err.response?.status === 403) {
+          alert(err.response.data?.message || "Access Denied");
+          // If they have an Admin token but role was 'vendor' in localStorage,
+          // logout and take them to login
+          localStorage.clear();
+          window.location.href = "/user-login";
+        } else {
+          navigate("/user-login");
+        }
       } finally {
         setLoading(false);
       }
@@ -50,26 +63,27 @@ const VendorDashboard = () => {
   }
 
   /* ================= CORE LOGIC ================= */
+  const status = vendor?.status?.toLowerCase();
 
-  if (vendor.status === "incomplete") {
+  if (status === "incomplete") {
     return <VendorShopProfilePage />;
   }
 
-  if (vendor.status === "pending") {
+  if (status === "pending") {
     return <UnderReviewPage />;
   }
 
-  if (vendor.status === "rejected") {
+  if (status === "rejected") {
     if (location.pathname.includes("shop-profile")) {
       return <VendorShopProfilePage />;
     }
     return <RejectedPage reason={vendor.reject_reason} />;
   }
 
-  if (vendor.status === "approved") {
+  if (status === "approved") {
     return (
       <>
-        <Navbar />
+        <Navbar hasSidebar={true} />
         <div className="vendor-dashboard-layout">
           <VendorSideMenu />
           <div className="vendor-dashboard-content">
@@ -80,7 +94,16 @@ const VendorDashboard = () => {
     );
   }
 
-  return <div>Loading...</div>;
+  return (
+    <div style={{ padding: 50 }}>
+      <h3>Account Status Issue</h3>
+      <p>ID: {vendor.vendor_id || vendor.id || 'N/A'}</p>
+      <p>Status: {vendor.status || 'Missing'}</p>
+      <button onClick={() => { localStorage.clear(); window.location.href='/user-login'; }}>
+        Logout & Try Again
+      </button>
+    </div>
+  );
 };
 
 export default VendorDashboard;

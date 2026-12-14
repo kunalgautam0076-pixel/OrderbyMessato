@@ -2,7 +2,7 @@ require("dotenv").config();
 const PDFDocument = require("pdfkit");
 const fs = require("fs");
 const path = require("path");
-const db = require("../config/db");
+
  // FIXED PATH
 
 async function generateOldBills() {

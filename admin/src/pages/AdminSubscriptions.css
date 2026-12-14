@@ -2,7 +2,7 @@
 .admin-subscription {
   padding: 24px;
   font-family: "Inter", system-ui, sans-serif;
-  background: #f4f6fb;
+  background: var(--bg-color);
   min-height: 100vh;
 }
 
@@ -14,13 +14,13 @@
 
 .admin-subscription h2 {
   margin: 30px 0 12px;
-  color: #111827;
+  color: var(--text-dark);
   font-size: 20px;
 }
 
 /* ================= FORMS ================= */
 .plan-form {
-  background: #ffffff;
+  background: var(--card-bg);
   padding: 20px;
   border-radius: 14px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.06);
@@ -56,7 +56,7 @@
 
 .plan-form button {
   grid-column: 1 / -1;
-  background: linear-gradient(135deg, #6366f1, #4f46e5);
+  background: var(--bg-color);
   color: #fff;
   border: none;
   padding: 12px;
@@ -77,14 +77,14 @@
   width: 100%;
   margin-top: 16px;
   border-collapse: collapse;
-  background: #ffffff;
+  background: var(--card-bg);
   border-radius: 14px;
   overflow: hidden;
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.06);
 }
 
 .plans-table thead {
-  background: #eef2ff;
+  background: var(--bg-color);
 }
 
 .plans-table th,
@@ -105,7 +105,7 @@
 }
 
 .plans-table tbody tr:hover {
-  background: #f9fafb;
+  background: var(--bg-color);
 }
 
 .plans-table td {
@@ -127,7 +127,7 @@
 }
 
 .status-badge.inactive {
-  background: #fee2e2;
+  background: var(--bg-color);
   color: #991b1b;
 }
 
@@ -148,7 +148,7 @@
 }
 
 .edit-btn {
-  background: #e0e7ff;
+  background: var(--bg-color);
   color: #3730a3;
 }
 
@@ -157,12 +157,12 @@
 }
 
 .delete-btn {
-  background: #fee2e2;
+  background: var(--bg-color);
   color: #991b1b;
 }
 
 .delete-btn:hover {
-  background: #fecaca;
+  background: var(--bg-color);
 }
 
 /* ================= MODAL ================= */
@@ -178,7 +178,7 @@
 }
 
 .modal-box {
-  background: #ffffff;
+  background: var(--card-bg);
   padding: 22px;
   width: 95%;
   max-width: 420px;
@@ -222,7 +222,7 @@
 }
 
 .modal-actions .cancel {
-  background: #e5e7eb;
+  background: var(--bg-color);
 }
 
 /* ================= ANIMATIONS ================= */
@@ -361,7 +361,7 @@
 
 .form-section {
   grid-column: 1 / -1;
-  background: #f9fafb;
+  background: var(--bg-color);
   padding: 12px;
   border-radius: 10px;
   border: 1px dashed #e5e7eb;
@@ -385,7 +385,7 @@
 /* ================= ROOT ================= */
 .admin-subscription {
   padding: 24px;
-  background: #f5f7fb;
+  background: var(--bg-color);
   min-height: 100vh;
   font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
 }
@@ -401,12 +401,12 @@
   font-size: 18px;
   font-weight: 600;
   margin-bottom: 14px;
-  color: #1e293b;
+  color: var(--text-dark);
 }
 
 /* ================= FORM CARD ================= */
 .plan-form {
-  background: #ffffff;
+  background: var(--card-bg);
   border-radius: 14px;
   padding: 22px;
   box-shadow: 0 8px 28px rgba(15, 23, 42, 0.06);
@@ -423,7 +423,7 @@
   padding: 0 14px;
   border-radius: 10px;
   border: 1px solid #d1d5db;
-  background: #ffffff;
+  background: var(--card-bg);
   font-size: 14px;
   color: #0f172a;
   outline: none;
@@ -431,7 +431,7 @@
 }
 
 .plan-form input::placeholder {
-  color: #94a3b8;
+  color: var(--text-muted);
 }
 
 .plan-form input:focus,
@@ -446,7 +446,7 @@
   font-size: 15px;
   font-weight: 600;
   margin: 6px 0 2px;
-  color: #334155;
+  color: var(--text-dark);
 }
 
 /* ================= BUTTON ================= */
@@ -454,7 +454,7 @@
   height: 44px;
   border-radius: 10px;
   border: none;
-  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  background: var(--bg-color);
   color: #ffffff;
   font-size: 14px;
   font-weight: 600;

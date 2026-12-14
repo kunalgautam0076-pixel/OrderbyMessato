@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const db = require("../config/db");
+
 const { verifyUser } = require("../middleware/authMiddleware");
 
 router.get("/", verifyUser("admin"), async (req, res) => {

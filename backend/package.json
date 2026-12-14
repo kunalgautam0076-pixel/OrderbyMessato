@@ -17,6 +17,7 @@
     "bcrypt": "^6.0.0",
     "bcryptjs": "^3.0.3",
     "cloudinary": "^1.41.3",
+    "connect-mongo": "^6.0.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "crypto": "^1.0.1",
@@ -29,6 +30,7 @@
     "hpp": "^0.2.3",
     "icons": "^1.0.0",
     "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.6.2",
     "multer": "^2.0.2",
     "multer-storage-cloudinary": "^4.0.0",
     "mysql2": "^3.16.3",
@@ -40,7 +42,6 @@
     "react-confetti": "^6.4.0",
     "react-hot-toast": "^2.6.0",
     "socket.io": "^4.8.3",
-    "sqlite3": "^5.1.7",
     "twilio": "^5.12.1",
     "xss-clean": "^0.1.4"
   },

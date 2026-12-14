@@ -1,80 +1,97 @@
-// import { useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
 import "./landing.css";
 import Navbar from "../components/navbar"
 import foodVideo from "../assets/3578-172488167_small.mp4"
-// import SearchBar from "../components/searchBar"
 import Footer from "../components/footer";
+import InspirationCarousel from "../components/InspirationCarousel";
+import MealTab from "../components/MealTab";
+import BreakfastTab from "../components/breakFastTab";
+import LunchTab from "../components/LunchTab";
+import DinnerTab from "../components/DinnerTab";
 
 const Landing = () => {
-  // const navigate = useNavigate();
+  const heroRef = useRef(null);
+  const discoveryRef = useRef(null);
+  const [showHero, setShowHero] = useState(true);
+  const [activeMeal, setActiveMeal] = useState("breakfast");
+
+  const openMeals = (meal) => {
+    setActiveMeal(meal);
+    setShowHero(false);
+    requestAnimationFrame(() =>
+      discoveryRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+    );
+  };
+
+  useEffect(() => {
+    const hero = heroRef.current;
+    if (!hero) return;
+
+    const handleScroll = () => {
+      const heroHeight = hero.offsetHeight;
+      if (window.scrollY >= Math.max(160, heroHeight - 180)) {
+        setShowHero(false);
+        window.removeEventListener("scroll", handleScroll);
+        requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "auto" }));
+      }
+    };
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, [showHero]);
 
   return (
-    <>
-    <Navbar/>
-    {/* <SearchBar/> */}
-    <section className="video-hero">
-      
-      {/* Background Video */}
-      <video
-        className="bg-video"
-        src={foodVideo}
-        autoPlay
-        loop
-        muted
-        playsInline
-      />
-      <div className="overlay"></div>
-      <div className="hero-content">
-        <h1>Messato</h1>
-        <h2>India’s trusted home-style tiffin service</h2>
-        <p>Fresh • Hygienic • Homemade food near you</p>
+    <div className={`landing-page ${showHero ? "" : "discovery-active"}`}>
+      <Navbar />
 
+      {showHero && (
+        <section className="video-hero" ref={heroRef}>
+          <video
+            className="bg-video"
+            src={foodVideo}
+            autoPlay
+            loop
+            muted
+            playsInline
+          />
+          <div className="overlay"></div>
+          <div className="hero-content">
+            <span className="hero-kicker">Fresh meals, delivered daily</span>
+            <h1>Homemade taste,<br />right to your door</h1>
+            <p>Discover hygienic, affordable tiffins from trusted kitchens near you.</p>
+            <div className="hero-actions">
+              <button className="hero-primary" onClick={() => openMeals("breakfast")}>
+                Explore tiffins <span aria-hidden="true">→</span>
+              </button>
+              <button className="hero-secondary" onClick={() => openMeals("breakfast")}>
+                Explore meals
+              </button>
+            </div>
+          </div>
+          <button className="scroll-down" onClick={() => openMeals("breakfast")}>
+            <span>Explore meals</span>
+            <span className="scroll-arrow">⌄</span>
+          </button>
+        </section>
+      )}
 
-     </div>
-    <div className="scroll-down">Scroll down ⌄</div>
+      <main>
+        <section className="meal-discovery landing-discovery" ref={discoveryRef}>
+          <MealTab activeTab={activeMeal} setActiveTab={setActiveMeal} />
 
-    </section>
-    <section className="how-it-works">
-       <h2>How Messato Works</h2>
+          <div className="landing-inspiration">
+            <InspirationCarousel />
+          </div>
 
-  <div className="steps">
-    <div className="step-card">
-      <span className="step-icon">📍</span>
-      <h3>Search Nearby Vendors</h3>
-      <p>Find verified tiffin vendors within 1 km of your location.</p>
+          <div className="landing-meal-content">
+            {activeMeal === "breakfast" && <BreakfastTab />}
+            {activeMeal === "lunch" && <LunchTab />}
+            {activeMeal === "dinner" && <DinnerTab />}
+          </div>
+        </section>
+      </main>
+      <Footer />
     </div>
-
-    <div className="step-card">
-      <span className="step-icon">📝</span>
-      <h3>Place Order in Advance</h3>
-      <p>Order breakfast & lunch a day before, dinner before 2 PM.</p>
-    </div>
-
-    <div className="step-card">
-      <span className="step-icon">🚚</span>
-      <h3>Get Timely Delivery</h3>
-      <p>Fresh food delivered at your selected time.</p>
-    </div>
-
-    <div className="step-card">
-      <span className="step-icon">🔐</span>
-      <h3>OTP Verification</h3>
-      <p>Secure delivery using OTP confirmation.</p>
-    </div>
-
-    <div className="step-card">
-      <span className="step-icon">♻️</span>
-      <h3>Tiffin Pickup</h3>
-      <p>Request vendor to collect tiffin after meal.</p>
-    </div>
-  </div>
-  <p className="about-mission">
-        Our mission is to provide affordable, healthy meals with reliability
-        and transparency for everyone.
-      </p>
-      </section>
-      <Footer/>
-    </>
   );
 };
 

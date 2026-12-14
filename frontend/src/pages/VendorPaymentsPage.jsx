@@ -21,7 +21,7 @@ const VendorPaymentsPage = () => {
         }
 
         const res = await axios.get(
-          `https://messatoweb-beryl.vercel.app/api/vendor/payments`,
+          `http://localhost:5000/api/vendor/payments`,
           {
             headers: {
               Authorization: `Bearer ${token}`,

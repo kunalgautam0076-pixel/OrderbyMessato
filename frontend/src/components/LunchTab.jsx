@@ -33,9 +33,12 @@ const LunchTab = () => {
 
   const { todayDate, currentMonth } = useMemo(() => {
     const t = new Date();
+    const offset = t.getTimezoneOffset() * 60000;
+    const local = new Date(t.getTime() - offset);
+    const todayStr = local.toISOString().split("T")[0];
     return {
-      todayDate:    t.toISOString().split("T")[0],           // "2026-02-27"
-      currentMonth: t.toLocaleString("default", { month: "long" }), // "February"
+      todayDate:    todayStr,
+      currentMonth: t.toLocaleString("default", { month: "long" }),
     };
   }, []);
 
@@ -73,7 +76,7 @@ const LunchTab = () => {
           weekly  → backend: menu_scope='Weekly'  (all days Mon–Sun)
           monthly → backend: menu_scope='Monthly' AND month_name = currentMonth
         */
-        const res = await axios.get(`https://messatoweb-beryl.vercel.app/api/menu/nearby`, {
+        const res = await axios.get(`http://localhost:5000/api/menu/nearby`, {
           params: {
             mealType:  "Lunch",
             lat:       userLocation.lat,

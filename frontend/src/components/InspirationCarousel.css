@@ -17,7 +17,7 @@
 /* ================= ROW ================= */
 .inspiration-row {
   display: flex;
-  gap: clamp(80px, 9vw, 120px);
+  gap: clamp(24px, 5vw, 72px);
   overflow:hidden;
   scroll-behavior: smooth;
   width: 100%;
@@ -97,6 +97,19 @@
   .inspiration-section h2 {
     font-size: 20px;
     margin-bottom: 16px;
+  }
+
+  .inspiration-row {
+    gap: 18px;
+  }
+
+  .inspiration-item {
+    min-width: 86px;
+  }
+
+  .inspiration-item img {
+    width: 82px;
+    height: 82px;
   }
 }
 

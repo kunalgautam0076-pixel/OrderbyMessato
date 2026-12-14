@@ -1,4 +1,4 @@
-const db = require("../config/db");
+
 
 const adminAuditLogger = (entityName = "admin", actionName = "access") => {
   return (req, res, next) => {

@@ -1,7 +1,10 @@
 const express = require("express");
 const router = express.Router();
-const db = require("../config/db");
+
 const { verifyUser } = require("../middleware/authMiddleware");
+const User = require("../models/userMongoModel");
+const Vendor = require("../models/vendorMongoModel");
+const Order = require("../models/orderMongoModel");
 
 /* =====================================================
    🔥 GLOBAL DEBUG (ADD ONLY – helps trace 401 issues)
@@ -19,30 +22,15 @@ router.get("/stats", verifyUser("admin"), async (req, res) => {
   console.log("✅ Admin authenticated:", req.user);
 
   try {
-    const [[users]] = await db.query(
-  "SELECT COUNT(*) AS total FROM users"
-);
+    stats.users = await User.countDocuments();
+    stats.vendors = await Vendor.countDocuments();
+    stats.orders = await Order.countDocuments({ payment_status: { $in: ['Paid', 'paid'] } });
 
-    stats.users = users?.total || 0;
-
-    const [[vendors]] = await db.query(
-      "SELECT COUNT(*) AS total FROM vendors"
-    );
-    stats.vendors = vendors?.total || 0;
-
-    const [[orders]] = await db.query(
-      "SELECT COUNT(*) AS total FROM orders WHERE payment_status IN ('Paid','paid')"
-    );
-    stats.orders = orders?.total || 0;
-
-    const [[revenue]] = await db.query(
-      `
-      SELECT COALESCE(SUM(total_amount), 0) AS revenue
-      FROM orders
-      WHERE payment_status IN ('Paid', 'paid')
-      `
-    );
-    stats.revenue = revenue?.revenue || 0;
+    const revenueResult = await Order.aggregate([
+      { $match: { payment_status: { $in: ['Paid', 'paid'] } } },
+      { $group: { _id: null, revenue: { $sum: "$total_amount" } } }
+    ]);
+    stats.revenue = revenueResult.length > 0 ? revenueResult[0].revenue : 0;
 
     return res.json(stats);
   } catch (err) {
@@ -55,24 +43,31 @@ router.get("/stats", verifyUser("admin"), async (req, res) => {
    📈 MONTHLY REVENUE (CHART)
    🔐 Admin only
 ============================= */
-router.get("/stats", verifyUser("admin"), async (req, res) => {
-  const sql = `
-    SELECT 
-      YEAR(created_at) AS year,
-      MONTH(created_at) AS month,
-      DATE_FORMAT(created_at, '%b') AS label,
-      SUM(total_amount) AS value
-    FROM orders
-    WHERE payment_status IN ('Paid', 'paid')
-    GROUP BY 
-      YEAR(created_at),
-      MONTH(created_at),
-      DATE_FORMAT(created_at, '%b')
-    ORDER BY year, month
-  `;
-
+router.get("/monthly-revenue", verifyUser("admin"), async (req, res) => {
   try {
-    const [rows] = await db.query(sql);
+    const result = await Order.aggregate([
+      { $match: { payment_status: { $in: ['Paid', 'paid'] } } },
+      {
+        $group: {
+          _id: {
+            year: { $year: "$created_at" },
+            month: { $month: "$created_at" }
+          },
+          value: { $sum: "$total_amount" }
+        }
+      },
+      { $sort: { "_id.year": 1, "_id.month": 1 } }
+    ]);
+
+    const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    
+    const rows = result.map(r => ({
+      year: r._id.year,
+      month: r._id.month,
+      label: monthNames[r._id.month - 1],
+      value: r.value
+    }));
+
     res.json(rows);
   } catch (err) {
     console.error("❌ Monthly revenue error:", err);

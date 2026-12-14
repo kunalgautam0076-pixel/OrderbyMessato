@@ -18,7 +18,7 @@ const CardDetails = () => {
 
   useEffect(() => {
     axios
-      .get(`https://messatoweb-beryl.vercel.app/api/menu/item/${id}`)
+      .get(`http://localhost:5000/api/menu/item/${id}`)
       .then((res) => setItem(res.data))
       .catch(() => setItem(null));
   }, [id]);
@@ -26,7 +26,7 @@ const CardDetails = () => {
   useEffect(() => {
     if (!item?.id) return;
     axios
-      .get(`https://messatoweb-beryl.vercel.app/api/menu/suggestions/${item.id}`)
+      .get(`http://localhost:5000/api/menu/suggestions/${item.id}`)
       .then((res) => setSuggestions(res.data || []))
       .catch(() => setSuggestions([]));
   }, [item]);
@@ -77,6 +77,10 @@ useEffect(() => {
     !item.food_type?.toLowerCase().includes("non");
 
   const handleAddToCart = () => {
+    if (!localStorage.getItem("token")) {
+      navigate("/user-login", { state: { from: `/card-details/${item.id}` } });
+      return;
+    }
     addToCart({
       id: item.id,
       vendor_id: Number(item.vendor_id),

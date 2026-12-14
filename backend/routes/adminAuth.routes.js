@@ -1,7 +1,7 @@
 const express = require("express");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
-const db = require("../config/db");
+const Admin = require("../models/adminMongoModel");
 const logAdminAction = require("../utils/auditLogger");
 
 const router = express.Router();
@@ -15,18 +15,13 @@ router.post("/login", async (req, res) => {
   try {
     console.log("LOGIN REQUEST 👉", email, password);
 
-    const [rows] = await db.query(
-      "SELECT * FROM admins WHERE email = ? LIMIT 1",
-      [email]
-    );
+    const admin = await Admin.findOne({ email });
 
-    console.log("DB RESULT 👉", rows);
+    console.log("DB RESULT 👉", admin);
 
-    if (rows.length === 0) {
+    if (!admin) {
       return res.status(401).json({ message: "Invalid credentials" });
     }
-
-    const admin = rows[0];
 
     console.log("ADMIN DATA 👉", admin);
 
@@ -39,7 +34,7 @@ router.post("/login", async (req, res) => {
     }
 
     const token = jwt.sign(
-      { id: admin.id, role: "admin" },
+      { id: admin._id, role: "admin" },
       process.env.JWT_SECRET || "messato_secret",
       { expiresIn: "1d" }
     );
@@ -54,5 +49,51 @@ router.post("/login", async (req, res) => {
   }
 });
 
+/* =====================
+   ADMIN REGISTER
+===================== */
+router.post("/register", async (req, res) => {
+  const { name, email, password } = req.body;
+
+  try {
+    console.log("REGISTER REQUEST 👉", email);
+
+    // Check if admin already exists
+    const existingAdmin = await Admin.findOne({ email });
+    if (existingAdmin) {
+      return res.status(400).json({ message: "Admin with this email already exists" });
+    }
+
+    // Hash password
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(password, salt);
+
+    // Create new admin
+    const newAdmin = await Admin.create({
+      name,
+      email,
+      password: hashedPassword
+    });
+
+    console.log("NEW ADMIN CREATED 👉", newAdmin.email);
+
+    // Generate token
+    const token = jwt.sign(
+      { id: newAdmin._id, role: "admin" },
+      process.env.JWT_SECRET || "messato_secret",
+      { expiresIn: "1d" }
+    );
+
+    return res.status(201).json({ 
+      message: "Admin registered successfully",
+      token,
+      admin: { name: newAdmin.name, email: newAdmin.email }
+    });
+
+  } catch (err) {
+    console.error("REGISTER ERROR FULL 👉", err);
+    return res.status(500).json({ message: "Server error", error: err.message });
+  }
+});
 
 module.exports = router;

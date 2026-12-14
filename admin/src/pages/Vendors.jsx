@@ -69,24 +69,12 @@ const Vendors = () => {
   }
 };
   /* =========================
-     INITIAL LOAD
-  ========================= */
- 
-  useEffect(() => {
-  const timer = setTimeout(() => {
-    fetchVendors(search);
-  }, 400);
-
-  return () => clearTimeout(timer);
-}, [search]);
-fetchVendors();
-  /* =========================
-     SEARCH WITH DEBOUNCE
+     INITIAL LOAD & SEARCH WITH DEBOUNCE
   ========================= */
   useEffect(() => {
     const timer = setTimeout(() => {
       fetchVendors(search);
-    }, 500);
+    }, 400);
 
     return () => clearTimeout(timer);
   }, [search]);

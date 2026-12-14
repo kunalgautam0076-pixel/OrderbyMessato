@@ -1,27 +1,30 @@
 const express = require("express");
 const router = express.Router();
-const db = require("../config/db");
-const { generateBill } = require("../controllers/billController");
 
+const { generateBill } = require("../controllers/billController");
+const Bill = require("../models/billMongoModel");
+const User = require("../models/userMongoModel");
+const Order = require("../models/orderMongoModel");
 
 /* =========================
    📄 GET ALL BILLS (ADMIN)
 ========================= */
 router.get("/", async (req, res) => {
   try {
-    const [rows] = await db.query(`
-      SELECT 
-        b.id,
-        b.order_id,
-        b.total_amount,
-        b.bill_url,
-        u.user_number AS phone
-      FROM bills b
-      JOIN users u ON b.user_id = u.id
-      ORDER BY b.created_at DESC
-    `);
+    const bills = await Bill.find().sort({ created_at: -1 });
+    const results = [];
+    for (const b of bills) {
+      const u = await User.findById(b.user_id);
+      results.push({
+        id: b._id,
+        order_id: b.order_id,
+        total_amount: b.total_amount,
+        bill_url: b.bill_url,
+        phone: u ? u.user_number : null
+      });
+    }
 
-    res.json(rows);
+    res.json(results);
   } catch (err) {
     console.error("Fetch Bills Error:", err);
     res.status(500).json({ message: "Server error" });
@@ -33,58 +36,18 @@ router.get("/", async (req, res) => {
 ========================= */
 router.post("/generate/:orderId", generateBill);
 
-// /* =========================
-//    📤 SEND WHATSAPP BILL
-// ========================= */
-// router.post("/:billId/send", async (req, res) => {
-//   try {
-//     const { billId } = req.params;
-
-//     const [[bill]] = await db.query(`
-//   SELECT b.*, u.user_number
-//   FROM bills b
-//   JOIN users u ON b.user_id = u.id
-//   WHERE b.id = ?
-// `, [billId]);
-
-
-//     if (!bill) {
-//       return res.status(404).json({ message: "Bill not found" });
-//     }
-
-//     await sendWhatsApp(
-//       bill.user_number,
-//       `Download Bill:/https://messatoweb-beryl.vercel.app${bill.bill_url}`
-//     );
-
-//     res.json({ success: true, message: "Bill sent on WhatsApp" });
-
-//   } catch (err) {
-//     console.error("🔥 FULL ERROR:", err);
-//     res.status(500).json({ message: err.message });
-//   }
-// });
-
-
 router.get("/summary", async (req, res) => {
   try {
-
     // Revenue from PAID orders (same as dashboard)
-    const [[revenue]] = await db.query(`
-      SELECT COALESCE(SUM(total_amount),0) as totalRevenue
-      FROM orders
-      WHERE payment_status IN ('Paid','paid','Completed','Success')
-    `);
+    const paidOrders = await Order.find({ payment_status: { $in: ['Paid', 'paid', 'Completed', 'Success'] } });
+    const totalRevenue = paidOrders.reduce((sum, order) => sum + (order.total_amount || 0), 0);
 
     // Bills count from bills table
-    const [[count]] = await db.query(`
-      SELECT COUNT(*) as totalBills
-      FROM bills
-    `);
+    const totalBills = await Bill.countDocuments();
 
     res.json({
-      totalRevenue: revenue.totalRevenue,
-      totalBills: count.totalBills
+      totalRevenue,
+      totalBills
     });
 
   } catch (err) {

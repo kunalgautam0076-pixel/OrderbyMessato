@@ -33,12 +33,17 @@ const BreakfastTab = () => {
 
   const { todayDate, currentMonth, currentDay, currentWeek } = useMemo(() => {
     const t = new Date();
+    // Use local date (YYYY-MM-DD) instead of ISO (which is UTC)
+    const offset = t.getTimezoneOffset() * 60000;
+    const local = new Date(t.getTime() - offset);
+    const todayStr = local.toISOString().split("T")[0];
+
     const getWk = (d) => {
       const j = new Date(d.getFullYear(), 0, 1);
       return Math.ceil(((d - j) / 86400000 + j.getDay() + 1) / 7);
     };
     return {
-      todayDate:    t.toISOString().split("T")[0],
+      todayDate:    todayStr,
       currentMonth: t.toLocaleString("default", { month: "long" }),
       currentDay:   t.toLocaleString("default", { weekday: "long" }),
       currentWeek:  getWk(t),
@@ -66,7 +71,7 @@ const BreakfastTab = () => {
     const fetch_ = async () => {
       setLoading(true);
       try {
-        const res = await axios.get(`https://messatoweb-beryl.vercel.app/api/menu/nearby`, {
+        const res = await axios.get(`http://localhost:5000/api/menu/nearby`, {
           params: {
             mealType: "Breakfast",
             lat: userLocation.lat,

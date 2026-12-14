@@ -68,12 +68,12 @@ function App() {
 
         <Route path="/profile" element={<Profile />} />
         <Route path="/find-tiffin" element={<TiffinDashboard />} />
-        <Route path="/my-orders" element={<MyOrders />} />
-        <Route path="/cart" element={<CartPage />} />
+        <Route path="/my-orders" element={<ProtectedRoute role="user"><MyOrders /></ProtectedRoute>} />
+        <Route path="/cart" element={<ProtectedRoute role="user"><CartPage /></ProtectedRoute>} />
         <Route path="/card-details/:id" element={<CardDetails />} />
-        <Route path="/payment" element={<Payment />} />
-        <Route path="/payment/:orderId" element={<Payment />} />
-        <Route path="/orders/:orderId" element={<OrderDetails />} />
+        <Route path="/payment" element={<ProtectedRoute role="user"><Payment /></ProtectedRoute>} />
+        <Route path="/payment/:orderId" element={<ProtectedRoute role="user"><Payment /></ProtectedRoute>} />
+        <Route path="/orders/:orderId" element={<ProtectedRoute role="user"><OrderDetails /></ProtectedRoute>} />
         <Route path="/logout" element={<Logout />} />
 
         {/* ================= VENDOR ROUTES ================= */}

@@ -30,7 +30,7 @@ const VendorAuth = () => {
   const handleVendorSignup = async () => {
     try {
       const res = await axios.post(
-        `https://messatoweb-beryl.vercel.app/api/vendor/signup`,
+        `http://localhost:5000/api/vendor/signup`,
         {
           shopName,
           ownerName,
@@ -55,7 +55,7 @@ const VendorAuth = () => {
 const handleVendorLogin = async () => {
   try {
     const res = await axios.post(
-      `https://messatoweb-beryl.vercel.app/api/vendor/login`,
+      `http://localhost:5000/api/vendor/login`,
       { email, password }
     );
 
@@ -63,18 +63,31 @@ const handleVendorLogin = async () => {
 
     // ✅ CHECK TOKEN INSTEAD OF success
     if (res.data.token) {
+      const vendor = res.data.user || res.data.vendor;
 
-      // Save token
-      localStorage.setItem("vendorToken", res.data.token);
+      // Save token and role (unify with ProtectedRoute)
+      localStorage.setItem("token", res.data.token);
+      localStorage.setItem("role", "vendor");
+      localStorage.setItem("vendor", JSON.stringify(vendor));
 
-      // Save vendor/user object
-      localStorage.setItem(
-        "vendor",
-        JSON.stringify(res.data.user || res.data.vendor)
-      );
+      // Trigger auth change event for components
+      window.dispatchEvent(new Event("auth-changed"));
 
-      // Redirect
-      navigate("/vendor-dashboard");
+      // Conditional Redirect based on role
+      if (vendor.role === "admin" || res.data.role === "admin") {
+        alert("Welcome Admin! Redirecting to Admin Panel...");
+        window.location.href = "http://localhost:5173";
+        return;
+      }
+
+      // Conditional Redirect based on status
+      if (vendor.status === "approved") {
+        navigate("/vendor-dashboard/home");
+      } else {
+        // If pending/rejected, take them to profile to see status or complete data
+        alert("Your profile is not yet approved. Please complete your profile details.");
+        navigate("/vendor-dashboard/shop-profile");
+      }
     }
 
   } catch (err) {

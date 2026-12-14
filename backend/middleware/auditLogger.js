@@ -1,4 +1,4 @@
-const db = require("../config/db");
+const AdminAudit = require("../models/adminAuditMongoModel");
 
 module.exports = (options) => {
   return async (req, res, next) => {
@@ -23,21 +23,16 @@ module.exports = (options) => {
           }
         }
 
-        await db.query(
-          `
-          INSERT INTO admin_audit_logs
-          (admin_id, entity, entity_id, action, description, ip_address)
-          VALUES (?, ?, ?, ?, ?, ?)
-          `,
-          [
-            adminId,
-            entity,
-            entityId,
-            action,
-            description,
-            req.ip
-          ]
-        );
+        const auditLog = new AdminAudit({
+          admin_id: adminId,
+          entity,
+          entity_id: entityId,
+          action,
+          description,
+          ip_address: req.ip
+        });
+
+        await auditLog.save();
       } catch (err) {
         console.error("❌ AUDIT LOG ERROR:", err.message);
       }
