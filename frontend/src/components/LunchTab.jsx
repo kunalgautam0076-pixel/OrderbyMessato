@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo } from "react";
 import axios from "axios";
 import RestaurantCard from "../components/RestaurantCard";
 import FilterBar from "../components/filterbar";
+import { API_ORIGIN } from "../utils/api";
 import "./breakFastTab.css";
 
 const getGreeting = (h) => {
@@ -76,7 +77,7 @@ const LunchTab = () => {
           weekly  → backend: menu_scope='Weekly'  (all days Mon–Sun)
           monthly → backend: menu_scope='Monthly' AND month_name = currentMonth
         */
-        const res = await axios.get(`http://localhost:5000/api/menu/nearby`, {
+        const res = await axios.get(`${API_ORIGIN}/api/menu/nearby`, {
           params: {
             mealType:  "Lunch",
             lat:       userLocation.lat,

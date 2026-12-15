@@ -44,7 +44,7 @@ const verifyUser = (roles = []) => {
 
       if (token) {
         try {
-          const decoded = jwt.verify(token, process.env.JWT_SECRET);
+          const decoded = jwt.verify(token, process.env.JWT_SECRET || "messato_secret");
 
           console.log("🔓 Decoded JWT:", decoded);
 

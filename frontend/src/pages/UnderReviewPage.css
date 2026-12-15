@@ -220,3 +220,40 @@
     opacity: 1;
   }
 }
+
+@media (max-width: 600px) {
+  .review-page {
+    padding: 84px 12px 32px;
+  }
+
+  .review-banner {
+    padding: 16px;
+  }
+
+  .review-banner-content {
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .tag-row {
+    flex-wrap: wrap;
+  }
+
+  .celebration-wrapper {
+    padding: 28px 12px;
+  }
+
+  .celebration-card {
+    width: 100%;
+    padding: 28px 18px;
+  }
+
+  .celebration-card h1 {
+    font-size: 24px;
+  }
+
+  .enter-dashboard-btn {
+    width: 100%;
+    padding: 12px 20px;
+  }
+}

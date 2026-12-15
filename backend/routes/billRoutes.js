@@ -11,7 +11,7 @@ const Order = require("../models/orderMongoModel");
 ========================= */
 router.get("/", async (req, res) => {
   try {
-    const bills = await Bill.find().sort({ created_at: -1 });
+    const bills = await Bill.find().sort({ createdAt: -1 });
     const results = [];
     for (const b of bills) {
       const u = await User.findById(b.user_id);
@@ -20,7 +20,7 @@ router.get("/", async (req, res) => {
         order_id: b.order_id,
         total_amount: b.total_amount,
         bill_url: b.bill_url,
-        phone: u ? u.user_number : null
+        phone: u ? u.user_number : b.phone || null
       });
     }
 

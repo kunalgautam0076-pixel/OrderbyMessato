@@ -210,9 +210,8 @@
 
 
 import { useEffect, useState } from "react";
-
-
 import { Plus } from "lucide-react";
+import API from "../services/api";
 import "./AdminSubscriptions.css";
 
 import {
@@ -223,10 +222,6 @@ import {
   Headphones,
   SlidersHorizontal
 } from "lucide-react";
-
-
-
-const API = "https://messatoweb-beryl.vercel.app";
 
 
 
@@ -274,8 +269,8 @@ const [selectedPlanType, setSelectedPlanType] = useState(null);
   /* ===================== HELPERS ===================== */
   const safeFetch = async (url, setter) => {
     try {
-      const res = await fetch(url);
-      const data = await res.json();
+      const res = await API.get(url);
+      const data = res.data;
       setter(Array.isArray(data) ? data : []);
     } catch (err) {
       console.error("FETCH ERROR:", url, err);
@@ -285,11 +280,11 @@ const [selectedPlanType, setSelectedPlanType] = useState(null);
 
   /* ===================== INITIAL LOAD ===================== */
   useEffect(() => {
-    safeFetch(`${API}/api/subscriptions/plans`, setPlans);
-    safeFetch(`${API}/api/admin/users/list/simple`, setUsers);
-    safeFetch(`${API}/api/admin/vendors/list/simple`, setVendors);
-    safeFetch(`${API}/api/subscriptions/user-subscriptions`, setUserSubs);
-    safeFetch(`${API}/api/subscriptions/vendor-subscriptions`, setVendorSubs);
+    safeFetch("/subscriptions/plans", setPlans);
+    safeFetch("/admin/users/list/simple", setUsers);
+    safeFetch("/admin/vendors/list/simple", setVendors);
+    safeFetch("/subscriptions/user-subscriptions", setUserSubs);
+    safeFetch("/subscriptions/vendor-subscriptions", setVendorSubs);
   }, []);
 
   /* ===================== HANDLERS ===================== */
@@ -310,29 +305,23 @@ const [selectedPlanType, setSelectedPlanType] = useState(null);
     e.preventDefault();
 
     try {
-      const res = await fetch(`${API}/api/subscriptions/plans`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          type: form.type,
-          name: form.name,
-          price: Number(form.price),
-          duration_days: Number(form.duration_days),
-          features: {
-            meals_per_day: Number(features.meals_per_day),
-            meal_type: features.meal_type,
-            delivery_time: features.delivery_time,
-            includes_weekend: features.includes_weekend === "yes",
-            support: features.support,
-            customization: features.customization === "yes"
-          }
-        })
+      await API.post("/subscriptions/plans", {
+        type: form.type,
+        name: form.name,
+        price: Number(form.price),
+        duration_days: Number(form.duration_days),
+        features: {
+          meals_per_day: Number(features.meals_per_day),
+          meal_type: features.meal_type,
+          delivery_time: features.delivery_time,
+          includes_weekend: features.includes_weekend === "yes",
+          support: features.support,
+          customization: features.customization === "yes"
+        }
       });
 
-      if (!res.ok) throw new Error();
-
       alert("✅ Plan created successfully");
-      safeFetch(`${API}/api/subscriptions/plans`, setPlans);
+      safeFetch("/subscriptions/plans", setPlans);
 
       setForm({ type: "user", name: "", price: "", duration_days: "" });
     } catch {
@@ -340,15 +329,34 @@ const [selectedPlanType, setSelectedPlanType] = useState(null);
     }
   };
 
+  /* ===================== UPDATE PLAN ===================== */
+  const handleUpdatePlan = async () => {
+    if (!editPlan) return;
+    const planId = editPlan.id || editPlan._id;
+    try {
+      await API.put(`/subscriptions/plans/${planId}`, {
+        name: editPlan.name,
+        price: Number(editPlan.price),
+        duration_days: Number(editPlan.duration_days),
+        features: editPlan.features || {},
+        status: editPlan.status || "active",
+      });
+      alert("✅ Plan updated successfully");
+      setShowModal(false);
+      setEditPlan(null);
+      safeFetch("/subscriptions/plans", setPlans);
+    } catch {
+      alert("❌ Plan update failed");
+    }
+  };
+
   /* ===================== DELETE PLAN ===================== */
   const handleDeletePlan = async (id) => {
     if (!window.confirm("Delete this plan?")) return;
 
-    await fetch(`${API}/api/subscriptions/plans/${id}`, {
-      method: "DELETE"
-    });
+    await API.delete(`/subscriptions/plans/${id}`);
 
-    safeFetch(`${API}/api/subscriptions/plans`, setPlans);
+    safeFetch("/subscriptions/plans", setPlans);
   };
 
   /* ===================== ASSIGN PLAN ===================== */
@@ -374,17 +382,11 @@ const [selectedPlanType, setSelectedPlanType] = useState(null);
           };
 
     try {
-      const res = await fetch(`${API}/api/subscriptions/${endpoint}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-
-      if (!res.ok) throw new Error();
+      await API.post(`/subscriptions/${endpoint}`, payload);
 
       alert("✅ Subscription assigned");
-      safeFetch(`${API}/api/subscriptions/user-subscriptions`, setUserSubs);
-      safeFetch(`${API}/api/subscriptions/vendor-subscriptions`, setVendorSubs);
+      safeFetch("/subscriptions/user-subscriptions", setUserSubs);
+      safeFetch("/subscriptions/vendor-subscriptions", setVendorSubs);
 
       setAssign({
         targetType: "user",
@@ -553,7 +555,7 @@ const [selectedPlanType, setSelectedPlanType] = useState(null);
           {plans
             .filter(p => p.type === assign.targetType)
             .map(p => (
-              <option key={p.id} value={p.id}>{p.name}</option>
+              <option key={p.id || p._id} value={p.id || p._id}>{p.name}</option>
             ))}
         </select>
 
@@ -592,9 +594,11 @@ const [selectedPlanType, setSelectedPlanType] = useState(null);
         <td colSpan="8">No plans found</td>
       </tr>
     ) : (
-      plans.map(plan => (
-        <tr key={plan.id}>
-          <td>{plan.id}</td>
+      plans.map(plan => {
+        const pid = plan.id || plan._id;
+        return (
+        <tr key={pid}>
+          <td>{pid}</td>
           <td>{plan.type}</td>
           <td>{plan.name}</td>
           <td>₹{plan.price}</td>
@@ -636,13 +640,14 @@ const [selectedPlanType, setSelectedPlanType] = useState(null);
 
             <button
               className="delete-btn"
-              onClick={() => handleDeletePlan(plan.id)}
+              onClick={() => handleDeletePlan(pid)}
             >
               🗑 Delete
             </button>
           </td>
         </tr>
-      ))
+        );
+      })
     )}
   </tbody>
 </table>
@@ -729,7 +734,9 @@ const [selectedPlanType, setSelectedPlanType] = useState(null);
               ...editPlan,
               features: JSON.parse(e.target.value)
             });
-          } catch {}
+          } catch {
+            // Keep editing while JSON is incomplete.
+          }
         }}
       />
 

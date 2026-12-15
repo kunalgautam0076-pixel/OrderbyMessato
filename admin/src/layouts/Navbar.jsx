@@ -3,23 +3,20 @@ import { FaMoon, FaSun, FaBell, FaUserCircle } from "react-icons/fa";
 import "./adminLayout.css";
 
 const Navbar = ({ setOpen }) => {
-  const [dark, setDark] = useState(false);
+  const [dark, setDark] = useState(() => localStorage.getItem("theme") === "dark");
 
-  /* 🌙 INIT THEME */
+  /* 🌙 SYNC THEME */
   useEffect(() => {
-    const theme = localStorage.getItem("theme");
-    if (theme === "dark") {
-      document.body.classList.add("dark");
-      setDark(true);
-    }
-  }, []);
+    document.body.classList.toggle("dark", dark);
+  }, [dark]);
 
   /* 🌙 TOGGLE */
   const toggleTheme = () => {
-    document.body.classList.toggle("dark");
-    const isDark = document.body.classList.contains("dark");
-    setDark(isDark);
-    localStorage.setItem("theme", isDark ? "dark" : "light");
+    setDark((prev) => {
+      const next = !prev;
+      localStorage.setItem("theme", next ? "dark" : "light");
+      return next;
+    });
   };
 
   return (

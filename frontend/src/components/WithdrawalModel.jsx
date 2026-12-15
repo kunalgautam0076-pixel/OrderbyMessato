@@ -3,6 +3,7 @@ import { MdCheckCircle, MdError, MdClose, MdAccountBalanceWallet } from "react-i
 import { PiHandWithdrawLight } from "react-icons/pi";
 import { RiTimeLine, RiBankLine } from "react-icons/ri";
 import { TbInfoCircle, TbShieldCheck } from "react-icons/tb";
+import { vendorApi } from "../utils/api";
 
 /* ─────────────────────────────────────────────────────
    Inline styles scoped to WithdrawModal (wm- prefix)
@@ -509,16 +510,15 @@ const WithdrawModal = ({ wallet = {}, methods = [], onClose, onSuccess }) => {
 
   const handleConfirm = useCallback(async () => {
     setLoading(true);
+    setError("");
     try {
-      // Replace with your real API call, e.g.:
-      // await vendorApi.requestWithdrawal({ amount: parseFloat(amount), methodId: method });
-      await new Promise((r) => setTimeout(r, 1400)); // simulate
-      const refNo = "WDL-" + Math.random().toString(36).slice(2, 9).toUpperCase();
+      const res = await vendorApi.requestWithdrawal(parseFloat(amount));
+      const refNo = res?.requestId ? `WDL-${String(res.requestId).slice(-7).toUpperCase()}` : "WDL-" + Math.random().toString(36).slice(2, 9).toUpperCase();
       setRef(refNo);
       setStep(3);
       onSuccess && onSuccess(parseFloat(amount));
     } catch (e) {
-      setError(e.message || "Withdrawal failed. Please try again.");
+      setError(e.response?.data?.message || e.message || "Withdrawal failed. Please try again.");
       setStep(1);
     } finally {
       setLoading(false);

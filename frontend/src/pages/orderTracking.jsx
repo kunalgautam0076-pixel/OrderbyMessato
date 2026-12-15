@@ -13,6 +13,22 @@ const mapContainerStyle = {
   height: "450px",
 };
 
+const deg2rad = (deg) => deg * (Math.PI / 180);
+
+const getDistanceFromLatLonInKm = (lat1, lon1, lat2, lon2) => {
+  const R = 6371;
+  const dLat = deg2rad(lat2 - lat1);
+  const dLon = deg2rad(lon2 - lon1);
+
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(deg2rad(lat1)) *
+      Math.cos(deg2rad(lat2)) *
+      Math.sin(dLon / 2) ** 2;
+
+  return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+};
+
 export default function OrderTracking({ orderId, vendorLat, vendorLng }) {
   /* ================= STATE ================= */
   const [vendorLocation, setVendorLocation] = useState(
@@ -26,26 +42,10 @@ export default function OrderTracking({ orderId, vendorLat, vendorLng }) {
   const [routePath, setRoutePath] = useState([]);
   const [eta, setEta] = useState(null);
 
-  const { isLoaded } = useLoadScript({
-    googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
+  const mapsApiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || "";
+  const { isLoaded, loadError } = useLoadScript({
+    googleMapsApiKey: mapsApiKey,
   });
-
-  /* ================= DISTANCE HELPERS ================= */
-  const deg2rad = (deg) => deg * (Math.PI / 180);
-
-  const getDistanceFromLatLonInKm = (lat1, lon1, lat2, lon2) => {
-    const R = 6371;
-    const dLat = deg2rad(lat2 - lat1);
-    const dLon = deg2rad(lon2 - lon1);
-
-    const a =
-      Math.sin(dLat / 2) ** 2 +
-      Math.cos(deg2rad(lat1)) *
-        Math.cos(deg2rad(lat2)) *
-        Math.sin(dLon / 2) ** 2;
-
-    return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
-  };
 
   /* ================= FETCH ORDER ================= */
   const fetchOrder = useCallback(async () => {
@@ -94,6 +94,9 @@ export default function OrderTracking({ orderId, vendorLat, vendorLng }) {
 
     const token = localStorage.getItem("token");
 
+    if (!socket.connected) {
+      socket.connect();
+    }
     socket.emit("joinOrderRoom", { orderId, token });
 
     const handleTracking = (data) => {
@@ -129,7 +132,7 @@ export default function OrderTracking({ orderId, vendorLat, vendorLng }) {
    
   }, [orderId, userLocation, fetchOrder, checkArrival]);
 
-  if (!isLoaded) return <div>Loading Map...</div>;
+  if (!isLoaded && mapsApiKey && !loadError) return <div>Loading Map...</div>;
 
   /* ================= UI ================= */
   return (
@@ -142,7 +145,7 @@ export default function OrderTracking({ orderId, vendorLat, vendorLng }) {
         </p>
       )}
 
-      {vendorLocation && userLocation && (
+      {mapsApiKey && !loadError && isLoaded && vendorLocation && userLocation && (
         <>
           <GoogleMap
             zoom={15}

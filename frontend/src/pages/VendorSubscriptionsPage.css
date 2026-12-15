@@ -1,12 +1,31 @@
 
 
+.vendor-section {
+  padding: 24px;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
 .vendor-subscriptions-section {
   margin-top: 40px;
 }
 
+.info-card,
 .subscription-card {
   background: #f3f4f6;
   padding: 16px;
-  border-radius: 8px;
+  border-radius: 10px;
   margin-bottom: 12px;
+  word-break: break-word;
+}
+
+@media (max-width: 640px) {
+  .vendor-section {
+    padding: 16px 12px;
+  }
+
+  .info-card,
+  .subscription-card {
+    padding: 14px 12px;
+  }
 }

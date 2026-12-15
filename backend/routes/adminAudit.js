@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 
 const { verifyUser } = require("../middleware/authMiddleware");
+const AdminAudit = require("../models/adminAuditMongoModel");
 
 router.get("/", verifyUser("admin"), async (req, res) => {
   const { entity } = req.query;
@@ -14,27 +15,23 @@ router.get("/", verifyUser("admin"), async (req, res) => {
   }
 
   try {
-    const [rows] = await db.query(
-      `
-      SELECT 
-        a.id,
-        a.entity,
-        a.action,
-        a.description,
-        a.ip_address,
-        a.created_at,
-        ad.email
-      FROM admin_audit_logs a
-      LEFT JOIN admins ad ON ad.id = a.admin_id
-      WHERE a.entity = ?
-      ORDER BY a.created_at DESC
-      LIMIT 200
-      `,
-      [entity]
-    );
+    const logs = await AdminAudit.find({ entity })
+      .populate("admin_id", "email")
+      .sort({ createdAt: -1 })
+      .limit(200)
+      .lean();
+
+    const rows = logs.map((a) => ({
+      id: a._id,
+      entity: a.entity,
+      action: a.action,
+      description: a.description,
+      ip_address: a.ip_address,
+      created_at: a.createdAt || a.created_at,
+      email: a.admin_id?.email || null,
+    }));
 
     res.json(rows);
-
   } catch (err) {
     console.error("AUDIT ERROR:", err);
     res.status(500).json({ message: "Audit fetch failed" });

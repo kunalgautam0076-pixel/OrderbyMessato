@@ -1,4 +1,3 @@
-import { useNavigate } from "react-router-dom";
 import { useState,useEffect } from "react";
 import "./VendorShopProfilePage.css";
 import API from "../utils/api";
@@ -60,8 +59,6 @@ const UploadBox = ({
 
 
 const VendorProfilePage = () => {
-  const navigate = useNavigate();
-
   const [step, setStep] = useState(0);
   const [uploadStatus, setUploadStatus] = useState({});
   const [errors, setErrors] = useState({});
@@ -102,7 +99,12 @@ const VendorProfilePage = () => {
     accountNumber: "",
     ifsc: "",
     bankName: "",
+    branch: "",
 
+    aadhaarNumber: "",
+    panNumber: "",
+    aadhaarDoc: null,
+    panDoc: null,
     fssaiNumber: "",
     fssaiCert: null,
     gstCert: null
@@ -320,10 +322,11 @@ const submitProfile = async () => {
     });
 
     alert(res.data.message);
-    navigate("/vendor-dashboard");
+    window.location.href = "/vendor-dashboard";
 
   } catch (err) {
     console.log("FULL ERROR 👉", err.response?.data || err);
+    alert(err.response?.data?.message || "Failed to submit profile. Please try again.");
   }
 };
 useEffect(() => {

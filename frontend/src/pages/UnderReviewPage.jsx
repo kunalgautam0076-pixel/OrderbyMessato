@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import API from "../utils/api";
 import "./UnderReviewPage.css";
 import Navbar from "../components/navbar";
@@ -10,8 +9,6 @@ const UnderReviewPage = () => {
   const [profile, setProfile] = useState(null);
   const [vendorStatus, setVendorStatus] = useState("");
   const [showCelebration, setShowCelebration] = useState(false);
-
-  const navigate = useNavigate();
 
   /* 🔁 STATUS POLLING — SAME LOGIC */
  useEffect(() => {
@@ -79,15 +76,19 @@ const UnderReviewPage = () => {
 const goToDashboard = async () => {
   try {
     const res = await API.get("/vendor/status");
+    const existingVendor = (() => {
+      try { return JSON.parse(localStorage.getItem("vendor")) || {}; }
+      catch { return {}; }
+    })();
 
     localStorage.setItem(
       "vendor",
-      JSON.stringify(res.data)
+      JSON.stringify({ ...existingVendor, ...res.data })
     );
 
     localStorage.setItem("vendorEnteredDashboard", "true");
 
-    navigate("/vendor-dashboard", { replace: true });
+    window.location.href = "/vendor-dashboard/home";
 
   } catch (err) {
     console.error(err);

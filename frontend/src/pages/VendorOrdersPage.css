@@ -198,7 +198,24 @@
 }
 @media (max-width: 980px) {
   .vop-layout.has-panel { grid-template-columns: 1fr; }
-  .vop-panel-wrap       { display: none; }
+  .vop-panel-wrap {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    background: rgba(15, 23, 42, 0.48);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 12px;
+    overflow-y: auto;
+  }
+  .vop-panel-wrap .dp {
+    width: 100%;
+    max-width: 520px;
+    max-height: 90vh;
+    overflow-y: auto;
+  }
 }
 
 /* ═══════════════════════════════════════
@@ -753,11 +770,17 @@
    RESPONSIVE
 ═══════════════════════════════════════ */
 @media (max-width:640px) {
-  .vop         { padding:16px 14px; }
-  .vop-header  { flex-direction:column; }
+  .vop         { padding:16px 12px; }
+  .vop-header  { flex-direction:column; align-items:flex-start; gap:12px; }
+  .vop-stats   { width:100%; display:grid; grid-template-columns:repeat(2, 1fr); gap:8px; }
+  .vop-toolbar { flex-wrap:wrap; gap:8px; }
+  .vop-search-box { width:100%; }
   .vop-steps   { display:none; }
   .vop-otp-box { width:54px; height:60px; font-size:24px; }
   .vop-toast   { left:14px; right:14px; bottom:16px; }
-  .vop-modal   { border-radius:18px; }
+  .vop-modal   { border-radius:18px; width:100%; max-width:calc(100vw - 24px); }
   .vop-stat    { min-width:64px; padding:8px 14px; }
+  .oc-mid      { flex-wrap:wrap; }
+  .oc-amt-block { align-items:flex-start; flex-direction:row; gap:8px; width:100%; }
+  .oc-actions  { flex-wrap:wrap; }
 }

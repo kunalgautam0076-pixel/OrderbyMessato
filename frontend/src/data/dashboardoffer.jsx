@@ -1,5 +1,6 @@
 import { useState } from "react";
 import axios from "axios";
+import { API_ORIGIN } from "../utils/api";
 
 const ImageUpload = () => {
   const [image, setImage] = useState(null);
@@ -10,7 +11,7 @@ const ImageUpload = () => {
     formData.append("image", image);
 
     const res = await axios.post(
-      `http://localhost:5000/api/upload`,
+      `${API_ORIGIN}/api/upload`,
       formData
     );
 

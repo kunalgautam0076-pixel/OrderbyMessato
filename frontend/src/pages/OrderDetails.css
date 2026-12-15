@@ -195,7 +195,16 @@
 
 @media (max-width: 600px) {
   .order-details-container {
-    padding: 14px;
+    padding: 14px 12px;
+  }
+
+  .order-details-container * {
+    overflow-wrap: anywhere;
+  }
+
+  .summary-item {
+    flex-wrap: wrap;
+    gap: 10px;
   }
 
   .summary-item img {
@@ -204,6 +213,7 @@
   }
 
   .reorder-btn {
+    width: 100%;
     font-size: 15px;
   }
 }

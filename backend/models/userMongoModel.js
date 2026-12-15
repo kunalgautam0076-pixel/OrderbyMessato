@@ -33,6 +33,14 @@ const userSchema = new mongoose.Schema(
     block_reason: {
       type: String,
       default: null
+    },
+    location: {
+      type: String,
+      default: null
+    },
+    food_type: {
+      type: String,
+      default: "Veg"
     }
   },
   { timestamps: true }

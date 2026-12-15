@@ -3,6 +3,7 @@ import { useState } from "react";
 import axios from "axios";
 import "../pages/userLogin.css";
 import { useLocation, useNavigate } from "react-router-dom";
+import { API_ORIGIN } from "../utils/api";
 import "./userSignup.css";
 
 function UserLogin() {
@@ -16,7 +17,7 @@ const handleLogin = async (e) => {
 
   try {
     const res = await axios.post(
-      `http://localhost:5000/api/auth/login`,
+      `${API_ORIGIN}/api/auth/login`,
       { email, password },
       {
         headers: { "Content-Type": "application/json" },

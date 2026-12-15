@@ -3,8 +3,9 @@ import { useCart } from "../components/useCart";
 import Navbar from "../components/navbar";
 import "./CartPage.css";
 import { useState, useEffect, useMemo } from "react";
+import { API_ORIGIN } from "../utils/api";
 
-const API = "http://localhost:5000";
+const API = API_ORIGIN;
 
 const CartPage = () => {
   const navigate = useNavigate();
@@ -91,8 +92,8 @@ const CartPage = () => {
   /* ─── add suggestion to cart ─── */
   const handleAddSuggestion = (item) => {
     addToCart({
-      id: item.id,
-      vendor_id: Number(item.vendor_id),
+      id: item.id || item._id,
+      vendor_id: item.vendor_id,
       name: item.name,
       price: Number(item.price),
       image: item.image,
@@ -218,7 +219,7 @@ const CartPage = () => {
                   </p>
                   <button
                     className="address-change-btn"
-                    onClick={() => navigate("/")}
+                    onClick={() => window.dispatchEvent(new CustomEvent("openLocationModal"))}
                   >
                     Change
                   </button>

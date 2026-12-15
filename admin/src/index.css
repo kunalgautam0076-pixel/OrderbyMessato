@@ -232,3 +232,20 @@ body {
   color: var(--text-main);
   border: 1px solid var(--border-color);
 }
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+img,
+video {
+  max-width: 100%;
+}

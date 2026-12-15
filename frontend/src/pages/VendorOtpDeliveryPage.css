@@ -66,3 +66,20 @@
   margin-top: 15px;
   font-weight: 600;
 }
+
+@media (max-width: 768px) {
+  .otp-table-page {
+    padding: 14px 10px;
+    overflow-x: auto;
+  }
+
+  .otp-table {
+    min-width: 580px;
+  }
+
+  .otp-table th,
+  .otp-table td {
+    padding: 10px 8px;
+    font-size: 13px;
+  }
+}

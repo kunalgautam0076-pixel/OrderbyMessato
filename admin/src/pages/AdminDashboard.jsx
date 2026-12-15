@@ -52,7 +52,7 @@ const DashboardCharts = () => {
       try {
         const res = await API.get(`/admin/charts/revenue?type=${type}`);
         setRevenue(res?.data || []);
-      } catch (err) {
+      } catch {
         console.warn("Revenue chart API not reachable");
         setRevenue([]);
       }
@@ -72,7 +72,7 @@ const DashboardCharts = () => {
       try {
         const res = await API.get("/admin/charts/orders");
         setOrders(res?.data || []);
-      } catch (err) {
+      } catch {
         console.warn("Orders chart API not reachable");
         setOrders([]);
       }

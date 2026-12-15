@@ -73,16 +73,22 @@ const VendorShopProfile = () => {
   useEffect(() => {
     API.get("/vendor/profile")
       .then((res) => {
-        const d = res.data;
+        const d = res.data || {};
         const meal_type =
           typeof d.meal_type === "string"
             ? JSON.parse(d.meal_type)
             : d.meal_type || { breakfast: false, lunch: false, dinner: false };
 
-        const parsed = { ...d, meal_type };
+        const parsed = {
+          ...d,
+          meal_type,
+          ifsc: d.ifsc || d.ifsc_code || "",
+          branch: d.branch || d.branch_name || "",
+          alternate_mobile: d.alternate_mobile || d.alt_mobile || "",
+        };
         setProfile(parsed);
         setDraft(parsed);
-        if (d.ifsc) setIfscFetched(true);
+        if (parsed.ifsc) setIfscFetched(true);
       })
       .catch((err) => console.log("Profile fetch error", err));
   }, []);
@@ -164,7 +170,13 @@ const VendorShopProfile = () => {
         headers: { "Content-Type": "multipart/form-data" },
       });
 
-      setProfile((prev) => ({ ...prev, ...draft }));
+      setProfile((prev) => ({
+        ...prev,
+        ...draft,
+        ifsc_code: draft.ifsc || prev?.ifsc_code,
+        branch_name: draft.branch || prev?.branch_name,
+        alt_mobile: draft.alternate_mobile || prev?.alt_mobile,
+      }));
       showToast("✓ Changes saved successfully!");
     } catch (err) {
       console.log("Save error", err?.response?.data || err);

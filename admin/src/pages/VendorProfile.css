@@ -349,18 +349,23 @@
   .vp-hero {
     flex-direction: column;
     text-align: center;
+    padding: 20px 16px;
   }
 
   .vp-content {
-    margin: 20px;
+    margin: 14px 10px;
   }
 
   .back-btn {
-    margin: 20px;
+    margin: 14px 12px;
   }
 
-  .vp-stats {
-    flex-direction: column;
+  .vp-stats,
+  .performance-grid,
+  .vp-hero-info,
+  .documents-grid,
+  .vp-bank-grid {
+    grid-template-columns: 1fr;
   }
 }
 /* ===============================
@@ -860,6 +865,18 @@
   max-width: 90%;
   max-height: 90%;
   transition: transform 0.2s ease;
+}
+
+@media (max-width: 600px) {
+  .preview-header {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+
+  .preview-actions {
+    flex-wrap: wrap;
+  }
 }
 
 /* ANIMATION */

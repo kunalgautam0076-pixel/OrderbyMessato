@@ -5,7 +5,7 @@ import {
   FaUsers,
   FaStore,
   FaGift,
-  FaCog,
+  FaShoppingCart,
   FaTimes,
   FaClipboardList,   // 🆕 Audit icon
   FaSignOutAlt
@@ -48,6 +48,10 @@ const logout = () => {
     <FaStore /> <span>Vendors</span>
   </NavLink>
 
+  <NavLink to="/admin/orders" onClick={closeSidebar}>
+    <FaShoppingCart /> <span>Orders</span>
+  </NavLink>
+
   <NavLink to="/admin/bills" onClick={closeSidebar}>
     <FaGift  /> <span>Bills</span>
   </NavLink>
@@ -61,10 +65,6 @@ const logout = () => {
 
   <NavLink to="/admin/audit-logs" onClick={closeSidebar}>
     <FaClipboardList /> <span>Audit Logs</span>
-  </NavLink>
-
-  <NavLink to="/admin/settings" onClick={closeSidebar}>
-    <FaCog /> <span>Settings</span>
   </NavLink>
 </nav>
 

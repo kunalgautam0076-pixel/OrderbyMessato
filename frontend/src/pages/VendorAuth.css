@@ -137,8 +137,16 @@
 
 /* RESPONSIVE */
 @media (max-width: 900px) {
+  .vendor-auth-page {
+    padding: 16px;
+    height: auto;
+    min-height: 100vh;
+  }
+
   .vendor-container {
     flex-direction: column;
+    width: 100%;
+    max-width: 560px;
     height: auto;
   }
 
@@ -146,5 +154,27 @@
   .vendor-right {
     width: 100%;
     transform: none !important;
+    margin-left: 0;
+    padding: 28px 22px;
+  }
+
+  .vendor-right input {
+    width: 100%;
+  }
+
+  .submit-btn {
+    margin-right: 0;
+    width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .vendor-auth-page {
+    padding: 10px;
+  }
+
+  .vendor-left,
+  .vendor-right {
+    padding: 22px 16px;
   }
 }

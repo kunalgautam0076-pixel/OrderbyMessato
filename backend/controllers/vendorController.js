@@ -1,5 +1,6 @@
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
+const mongoose = require("mongoose");
 
 const VendorCounter = require("../models/vendorCounterMongoModel");
 const Vendor = require("../models/vendorMongoModel");
@@ -8,6 +9,9 @@ const Order = require("../models/orderMongoModel");
 const Review = require("../models/reviewMongoModel");
 const VendorWalletTransaction = require("../models/vendorWalletTransactionMongoModel");
 const VendorProfile = require("../models/vendorProfileMongoModel");
+
+const getBackendBaseUrl = (req) =>
+  process.env.VITE_API_BASE_URL || (req ? `${req.protocol}://${req.get("host")}` : "http://localhost:5000");
 
 const localDate = (dateStr) => new Date(dateStr + "T00:00:00");
 
@@ -121,8 +125,8 @@ const vendorLogin = async (req, res) => {
 
     const token = jwt.sign(
       { id: vendor._id || vendor.vendor_id, role: "vendor" },
-      process.env.JWT_SECRET,
-      { expiresIn: process.env.JWT_EXPIRES }
+      process.env.JWT_SECRET || "messato_secret",
+      { expiresIn: process.env.JWT_EXPIRES || "7d" }
     );
 
     res.json({
@@ -131,6 +135,15 @@ const vendorLogin = async (req, res) => {
       vendor: {
         id: vendor._id || vendor.vendor_id,
         shopName: vendor.shop_name,
+        shop_name: vendor.shop_name,
+        owner_name: vendor.owner_name,
+        email: vendor.email,
+        phone: vendor.phone,
+        location: vendor.location,
+        is_active: vendor.is_active,
+        breakfast: vendor.breakfast,
+        lunch: vendor.lunch,
+        dinner: vendor.dinner,
         status: vendor.status,
         reject_reason: vendor.reject_reason,
       },
@@ -145,11 +158,14 @@ const vendorDashboard = async (req, res) => {
   try {
     const vendorId = req.auth.id;
     if (!vendorId) return res.status(401).json({ message: "Vendor not logged in" });
+    const vendorObjId = mongoose.Types.ObjectId.isValid(vendorId)
+      ? new mongoose.Types.ObjectId(vendorId)
+      : vendorId;
 
-    const totalOrders = await Order.countDocuments({ vendor_id: vendorId });
+    const totalOrders = await Order.countDocuments({ vendor_id: vendorObjId });
     
     const statusRows = await Order.aggregate([
-      { $match: { vendor_id: vendorId } },
+      { $match: { vendor_id: vendorObjId } },
       { $group: { _id: "$status", count: { $sum: 1 } } }
     ]);
     
@@ -162,12 +178,12 @@ const vendorDashboard = async (req, res) => {
     });
 
     const revenueRows = await Order.aggregate([
-      { $match: { vendor_id: vendorId, status: "Delivered" } },
+      { $match: { vendor_id: vendorObjId, status: "Delivered" } },
       { $group: { _id: null, revenue: { $sum: "$total_amount" } } }
     ]);
     const revenue = revenueRows.length ? revenueRows[0].revenue : 0;
 
-    const orders = await Order.find({ vendor_id: vendorId });
+    const orders = await Order.find({ vendor_id: vendorObjId });
     const ordersByTime = {};
     orders.forEach(o => {
         const day = new Date(o.created_at).toLocaleDateString("en-IN", { day:"2-digit", month:"short" });
@@ -290,7 +306,7 @@ const getMenu = async (req, res) => {
           images = [row.image];
         }
       }
-      const backendUrl = process.env.VITE_API_BASE_URL || "http://localhost:5000";
+      const backendUrl = getBackendBaseUrl(req);
       const prefixedImages = images.map(img => 
         img && !img.startsWith("http") ? `${backendUrl}${img.startsWith("/") ? "" : "/"}${img}` : img
       );
@@ -349,7 +365,7 @@ const updateMenu = async (req, res) => {
 
     let imageUrls = null;
     if (req.files && req.files.length > 0) {
-      imageUrls = req.files.map(file => file.path);
+      imageUrls = req.files.map(file => `/uploads/${file.filename}`);
     }
 
     let parsedTiffinItems = undefined;
@@ -487,6 +503,8 @@ const getVendorOrders = async (req, res) => {
           handling_charge: Number(order.handling_charge) || 0,
           gst_amount: Number(order.gst_amount) || 0,
           address: order.address,
+          latitude: order.latitude ?? null,
+          longitude: order.longitude ?? null,
           created_at: order.created_at,
           delivery_otp: order.delivery_otp,
           meal_type: order.meal_time ? order.meal_time.toLowerCase() : null,
@@ -496,6 +514,7 @@ const getVendorOrders = async (req, res) => {
         });
       }
 
+      const backendUrl = getBackendBaseUrl(req);
       for (const item of order.items || []) {
         let imageUrl = item.image || null;
         if (imageUrl) {
@@ -507,7 +526,7 @@ const getVendorOrders = async (req, res) => {
             // Keep the stored image URL when it is not JSON-encoded.
           }
           if (imageUrl && !imageUrl.startsWith("http")) {
-            imageUrl = `https://messatoweb-beryl.vercel.app/${imageUrl.replace(/^\/+/, "")}`;
+            imageUrl = `${backendUrl}/${imageUrl.replace(/^\/+/, "")}`;
           }
         }
         orderMap.get(order._id.toString()).items.push({
@@ -530,7 +549,8 @@ const updateOrderStatus = async (req, res) => {
   try {
     const vendorId = req.auth.id;
     const orderId = req.params.id;
-    let { order_status, reason, payment_type } = req.body;
+    let { order_status, reason, payment_type, cod_payment_type } = req.body;
+    const codPayMode = payment_type || cod_payment_type;
 
     const STATUS_MAP = {
       pending: "Pending",
@@ -569,30 +589,78 @@ const updateOrderStatus = async (req, res) => {
     }
 
     const updates = { status: nextStatus, reject_reason: reason || null, updated_at: new Date() };
+    if (nextStatus === "Cancelled" && reason) {
+      updates.cancel_reason = reason;
+    }
 
-    if (nextStatus === "Delivered" && order.payment_method === "COD") {
-      if (!payment_type) return res.status(400).json({ message: "Select payment method (cash / qr)" });
-      if (payment_type === "cash") {
-        updates.payment_status = 'Paid';
+    const wasCOD = order.payment_method === "COD";
+    let isCashCOD = false;
+
+    if (nextStatus === "Delivered" && wasCOD) {
+      if (!codPayMode) return res.status(400).json({ message: "Select payment method (cash / qr)" });
+      if (codPayMode === "cash") {
+        updates.payment_status = "Paid";
+        isCashCOD = true;
       }
-      if (payment_type === "qr") {
-        updates.payment_method = 'UPI';
-        updates.payment_status = 'Paid';
+      if (codPayMode === "qr") {
+        updates.payment_method = "UPI";
+        updates.payment_status = "Paid";
       }
     }
 
-    await Order.updateOne({ _id: orderId }, { $set: updates });
-
     if (nextStatus === "Delivered") {
-      const vendorEarning = Number(order.total_amount) * 0.85;
-      const txn = new VendorWalletTransaction({
+      const commissionPct = Number(order.commission_percentage || 10);
+      const totalAmount = Number(order.total_amount) || 0;
+      const adminCommission = parseFloat(((totalAmount * commissionPct) / 100).toFixed(2));
+      const vendorEarning = parseFloat((totalAmount - adminCommission).toFixed(2));
+
+      updates.vendor_earning = vendorEarning;
+      updates.admin_commission = adminCommission;
+      updates.commission_percentage = commissionPct;
+      updates.delivered_at = new Date();
+      updates.cod_commission_status = isCashCOD ? "Pending" : "NA";
+
+      await Order.updateOne({ _id: orderId }, { $set: updates });
+
+      if (isCashCOD) {
+        await VendorWalletTransaction.create({
           vendor_id: vendorId,
-          type: order.payment_method === "COD" ? "COD_COMMISSION" : "ONLINE_EARNING",
+          order_id: orderId,
+          type: "COD_COMMISSION",
+          amount: adminCommission,
+          credit: 0,
+          debit: 0,
+          status: "Pending",
+          settlement_status: "Pending",
+          notes: `COD cash — ₹${adminCommission} commission due to admin (Order #${orderId})`,
+          source: "SYSTEM",
+        });
+        await VendorWalletTransaction.create({
+          vendor_id: vendorId,
+          order_id: orderId,
+          type: "ONLINE_EARNING",
           amount: vendorEarning,
+          credit: vendorEarning,
+          debit: 0,
           status: "Completed",
-          reference_id: orderId
-      });
-      await txn.save();
+          notes: `COD cash earning 90% — Order #${orderId}`,
+          source: "SYSTEM",
+        });
+      } else {
+        await VendorWalletTransaction.create({
+          vendor_id: vendorId,
+          order_id: orderId,
+          type: "ONLINE_EARNING",
+          amount: vendorEarning,
+          credit: vendorEarning,
+          debit: 0,
+          status: "Completed",
+          notes: `Online earning 90% — Order #${orderId}`,
+          source: "SYSTEM",
+        });
+      }
+    } else {
+      await Order.updateOne({ _id: orderId }, { $set: updates });
     }
 
     if (req.io) req.io.to(`order_${orderId}`).emit("orderStatusUpdated", { orderId, status: nextStatus });
@@ -644,10 +712,11 @@ const getVendorOrderDetails = async (req, res) => {
                 images = item.image.includes(",") ? item.image.split(",") : [item.image];
                 }
             }
+            const backendUrl = getBackendBaseUrl(req);
             images = images.map(img =>
                 img.startsWith("http")
                 ? img
-                : `https://messatoweb-beryl.vercel.app/${img.replace(/^\/+/, "")}`
+                : `${backendUrl}/${img.replace(/^\/+/, "")}`
             );
             return {
                 quantity: item.quantity,
@@ -677,73 +746,117 @@ const saveVendorProfile = async (req, res) => {
     const vendorId = vendor.vendor_id;
     const isAlreadyApproved = vendor.status === "approved";
 
+    const body = req.body || {};
     const {
       shopName, ownerName, email, mobile,
+      alternateMobile, alt_mobile,
       experience, description, fullAddress,
-      location: detectedLocation, town, radius,
-      pureVeg, jainFood, satvik, specialDiet,
+      location: detectedLocation, town, pincode, zip, radius,
+      pureVeg, nonVeg, jainFood, satvik, specialDiet,
       cuisine, onionGarlic, operatingDays, fssaiNumber,
+      aadhaarNumber, panNumber,
       accountHolder, bankName, accountNumber, ifsc, branch,
-      latitude, longitude, city, area, mealType,
-    } = req.body;
+      latitude, longitude, city, area, mealType, dailyCapacity,
+    } = body;
+
+    const has = (k) => Object.prototype.hasOwnProperty.call(body, k);
+    const toBool = (v) => v === "true" || v === true || v === "1" || v === 1;
 
     let parsedMealType = null;
-    try { parsedMealType = mealType ? JSON.parse(mealType) : null; }
-    catch { parsedMealType = null; }
-
-    const location = detectedLocation || fullAddress || null;
+    if (has("mealType")) {
+      try {
+        parsedMealType = typeof mealType === "string" ? JSON.parse(mealType) : mealType;
+      } catch {
+        parsedMealType = null;
+      }
+    }
 
     const files = req.files || {};
-    const profileImage = files?.profileImage?.[0]?.filename ? `/uploads/${files.profileImage[0].filename}` : null;
-    const fssaiCert = files?.fssaiCert?.[0]?.filename ? `/uploads/${files.fssaiCert[0].filename}` : null;
-    const gstCert = files?.gstCert?.[0]?.filename ? `/uploads/${files.gstCert[0].filename}` : null;
-    const shopAct = files?.shopAct?.[0]?.filename ? `/uploads/${files.shopAct[0].filename}` : null;
-    const aadhaarDoc = files?.aadhaarDoc?.[0]?.filename ? `/uploads/${files.aadhaarDoc[0].filename}` : null;
-    const panDoc = files?.panDoc?.[0]?.filename ? `/uploads/${files.panDoc[0].filename}` : null;
+    const profileImage = files?.profileImage?.[0]?.filename ? `/uploads/${files.profileImage[0].filename}` : undefined;
+    const fssaiCert = files?.fssaiCert?.[0]?.filename ? `/uploads/${files.fssaiCert[0].filename}` : undefined;
+    const gstCert = files?.gstCert?.[0]?.filename ? `/uploads/${files.gstCert[0].filename}` : undefined;
+    const shopAct = (files?.shopAct?.[0]?.filename || files?.ownerId?.[0]?.filename)
+      ? `/uploads/${(files?.shopAct?.[0]?.filename || files?.ownerId?.[0]?.filename)}`
+      : undefined;
+    const aadhaarDoc = files?.aadhaarDoc?.[0]?.filename ? `/uploads/${files.aadhaarDoc[0].filename}` : undefined;
+    const panDoc = files?.panDoc?.[0]?.filename ? `/uploads/${files.panDoc[0].filename}` : undefined;
 
-    let profileData = {
-      shop_name: shopName || null, owner_name: ownerName || null,
-      email: email || null, mobile: mobile || null,
-      experience: experience || null, description: description || null,
-      profile_image: profileImage, location, town: town || null,
-      service_radius: radius || null,
-      latitude: latitude ? Number(latitude) : null,
-      longitude: longitude ? Number(longitude) : null,
-      pure_veg: pureVeg === "true" || pureVeg === true,
-      jain_food: jainFood === "true" || jainFood === true,
-      satvik: satvik === "true" || satvik === true,
-      special_diet: specialDiet === "true" || specialDiet === true,
-      meal_type: parsedMealType ? JSON.stringify(parsedMealType) : null,
-      cuisine: cuisine || null, onion_garlic: onionGarlic || null,
-      operating_days: operatingDays || null, fssai_number: fssaiNumber || null,
-      fssai_certificate: fssaiCert, gst_certificate: gstCert,
-      shop_act_license: shopAct, aadhaar_doc: aadhaarDoc, pan_doc: panDoc,
-      account_holder: accountHolder || null, bank_name: bankName || null,
-      account_number: accountNumber || null, ifsc_code: ifsc || null,
-      branch_name: branch || null,
-    };
+    const profileData = { vendor_id: vendorId };
+    if (has("shopName")) profileData.shop_name = shopName || null;
+    if (has("ownerName")) profileData.owner_name = ownerName || null;
+    if (has("email")) profileData.email = email || null;
+    if (has("mobile")) profileData.mobile = mobile || null;
+    if (has("alternateMobile") || has("alt_mobile")) {
+      profileData.alt_mobile = alternateMobile ?? alt_mobile ?? null;
+    }
+    if (has("experience")) profileData.experience = experience || null;
+    if (has("description")) profileData.description = description || null;
+    if (has("location") || has("fullAddress")) {
+      profileData.location = detectedLocation || fullAddress || null;
+    }
+    if (has("town")) profileData.town = town || null;
+    if (has("pincode") || has("zip")) profileData.pincode = pincode || zip || null;
+    if (has("radius")) profileData.service_radius = radius || null;
+    if (has("dailyCapacity")) profileData.daily_capacity = dailyCapacity ? Number(dailyCapacity) : null;
+    if (has("latitude") && latitude !== "") profileData.latitude = Number(latitude);
+    if (has("longitude") && longitude !== "") profileData.longitude = Number(longitude);
+    if (has("pureVeg")) profileData.pure_veg = toBool(pureVeg);
+    if (has("nonVeg")) profileData.non_veg = toBool(nonVeg);
+    if (has("jainFood")) profileData.jain_food = toBool(jainFood);
+    if (has("satvik")) profileData.satvik = toBool(satvik);
+    if (has("specialDiet")) profileData.special_diet = toBool(specialDiet);
+    if (parsedMealType) {
+      profileData.meal_type = JSON.stringify(parsedMealType);
+      profileData.breakfast = !!parsedMealType.breakfast;
+      profileData.lunch = !!parsedMealType.lunch;
+      profileData.dinner = !!parsedMealType.dinner;
+    }
+    if (has("cuisine")) profileData.cuisine = cuisine || null;
+    if (has("onionGarlic")) profileData.onion_garlic = onionGarlic || null;
+    if (has("operatingDays")) profileData.operating_days = operatingDays || null;
+    if (has("fssaiNumber")) profileData.fssai_number = fssaiNumber || null;
+    if (has("aadhaarNumber")) profileData.aadhaar_number = aadhaarNumber || null;
+    if (has("panNumber")) profileData.pan_number = panNumber || null;
+    if (has("accountHolder")) profileData.account_holder = accountHolder || null;
+    if (has("bankName")) profileData.bank_name = bankName || null;
+    if (has("accountNumber")) profileData.account_number = accountNumber || null;
+    if (has("ifsc")) profileData.ifsc_code = ifsc || null;
+    if (has("branch")) profileData.branch_name = branch || null;
 
-    profileData = Object.fromEntries(
-      Object.entries(profileData).filter(([, v]) => v !== undefined)
-    );
+    if (profileImage) profileData.profile_image = profileImage;
+    if (fssaiCert) profileData.fssai_certificate = fssaiCert;
+    if (gstCert) profileData.gst_certificate = gstCert;
+    if (shopAct) profileData.shop_act_license = shopAct;
+    if (aadhaarDoc) profileData.aadhaar_doc = aadhaarDoc;
+    if (panDoc) profileData.pan_doc = panDoc;
 
     await VendorProfile.findOneAndUpdate(
-        { vendor_id: vendorId },
-        { $set: profileData },
-        { upsert: true }
+      { vendor_id: vendorId },
+      { $set: profileData },
+      { upsert: true }
     );
 
-    await Vendor.updateOne(
-        { vendor_id: vendorId },
-        { $set: { 
-            latitude: latitude ? Number(latitude) : null,
-            longitude: longitude ? Number(longitude) : null,
-            location, city: city || null, area: area || null 
-        } }
-    );
-
+    const vendorUpdates = {};
+    if (has("shopName") && shopName) vendorUpdates.shop_name = shopName;
+    if (has("ownerName") && ownerName) vendorUpdates.owner_name = ownerName;
+    if (has("mobile") && mobile) vendorUpdates.phone = mobile;
+    if (has("latitude") && latitude !== "") vendorUpdates.latitude = Number(latitude);
+    if (has("longitude") && longitude !== "") vendorUpdates.longitude = Number(longitude);
+    if (has("location") || has("fullAddress")) vendorUpdates.location = detectedLocation || fullAddress || null;
+    if (has("city") || has("town")) vendorUpdates.city = city || town || null;
+    if (has("area")) vendorUpdates.area = area || null;
+    if (parsedMealType) {
+      vendorUpdates.breakfast = !!parsedMealType.breakfast;
+      vendorUpdates.lunch = !!parsedMealType.lunch;
+      vendorUpdates.dinner = !!parsedMealType.dinner;
+    }
     if (!isAlreadyApproved) {
-        await Vendor.updateOne({ vendor_id: vendorId }, { $set: { status: 'pending', reject_reason: null } });
+      vendorUpdates.status = "pending";
+      vendorUpdates.reject_reason = null;
+    }
+
+    if (Object.keys(vendorUpdates).length > 0) {
+      await Vendor.findByIdAndUpdate(mongoVendorId, { $set: vendorUpdates });
     }
 
     return res.json({
@@ -793,16 +906,18 @@ const getVendorReports = async (req, res) => {
 const getVendorPayments = async (req, res) => {
   try {
     const vendorId = req.auth.id;
-    const payments = await Order.find({ vendor_id: vendorId }).sort({ created_at: -1 });
+    const payments = await Order.find({ vendor_id: vendorId })
+      .populate("user_id", "name")
+      .sort({ created_at: -1 });
     
     const formatted = payments.map(p => ({
-        payment_id: p.razorpay_payment_id || p.razorpay_order_id,
+        payment_id: p.razorpay_payment_id || p.razorpay_order_id || p._id,
         order_id: p._id,
-        customer_name: undefined,
+        customer_name: p.user_id?.name || "Customer",
         amount: p.total_amount,
         vendor_earning: p.vendor_earning,
         payment_method: p.payment_method,
-        payment_mode: p.payment_mode,
+        payment_mode: p.payment_method === "COD" ? "Cash on Delivery" : "Online",
         payment_status: p.payment_status,
         delivery_status: p.status,
         txn_id: p.razorpay_payment_id,
@@ -926,22 +1041,90 @@ const toggleVendorActive = async (req, res) => {
     const vendorId = req.auth?.id;
     if (!vendorId) return res.status(401).json({ message: "Vendor not logged in" });
 
-    const vendor = await Vendor.findOne({ vendor_id: vendorId });
+    const vendor = await Vendor.findById(vendorId);
     if (!vendor) return res.status(404).json({ message: "Vendor not found" });
 
-    const newStatus = vendor.is_active ? 0 : 1;
+    const newStatus = typeof req.body?.is_active !== "undefined"
+      ? Boolean(req.body.is_active)
+      : !vendor.is_active;
 
-    await Vendor.updateOne({ vendor_id: vendorId }, { $set: { is_active: newStatus } });
+    await Vendor.findByIdAndUpdate(vendorId, { $set: { is_active: newStatus } });
 
     return res.status(200).json({ 
       success: true, 
-      isActive: !!newStatus,
+      isActive: newStatus,
       message: `Vendor is now ${newStatus ? 'Online' : 'Offline'}`
     });
 
   } catch (err) {
     console.error("TOGGLE ACTIVE ERROR:", err);
     return res.status(500).json({ message: "Failed to toggle status" });
+  }
+};
+
+const toggleVendorMeal = async (req, res) => {
+  try {
+    const vendorId = req.auth?.id;
+    const { meal, value } = req.body;
+    if (!["breakfast", "lunch", "dinner"].includes(meal)) {
+      return res.status(400).json({ message: "Invalid meal type" });
+    }
+    const boolVal = Boolean(value);
+    const vendor = await Vendor.findByIdAndUpdate(
+      vendorId,
+      { $set: { [meal]: boolVal } },
+      { new: true }
+    );
+    if (!vendor) return res.status(404).json({ message: "Vendor not found" });
+
+    await VendorProfile.findOneAndUpdate(
+      { vendor_id: vendor.vendor_id },
+      { $set: { [meal]: boolVal } }
+    );
+
+    res.json({ success: true, [meal]: boolVal });
+  } catch (err) {
+    console.error("TOGGLE MEAL ERROR:", err);
+    res.status(500).json({ message: "Failed to toggle meal" });
+  }
+};
+
+const updateVendorQuickProfile = async (req, res) => {
+  try {
+    const vendorId = req.auth?.id;
+    const { shop_name, owner_name, phone, location, city, area } = req.body;
+    const vendorUpdates = {};
+    if (shop_name !== undefined) vendorUpdates.shop_name = shop_name;
+    if (owner_name !== undefined) vendorUpdates.owner_name = owner_name;
+    if (phone !== undefined) vendorUpdates.phone = phone;
+    if (location !== undefined) vendorUpdates.location = location;
+    if (city !== undefined) vendorUpdates.city = city;
+    if (area !== undefined) vendorUpdates.area = area;
+
+    const vendor = await Vendor.findByIdAndUpdate(
+      vendorId,
+      { $set: vendorUpdates },
+      { new: true }
+    );
+    if (!vendor) return res.status(404).json({ message: "Vendor not found" });
+
+    const profileUpdates = {};
+    if (shop_name !== undefined) profileUpdates.shop_name = shop_name;
+    if (owner_name !== undefined) profileUpdates.owner_name = owner_name;
+    if (phone !== undefined) profileUpdates.mobile = phone;
+    if (location !== undefined) profileUpdates.location = location;
+    if (city !== undefined) profileUpdates.town = city;
+    if (Object.keys(profileUpdates).length > 0) {
+      await VendorProfile.findOneAndUpdate(
+        { vendor_id: vendor.vendor_id },
+        { $set: profileUpdates }
+      );
+    }
+
+    res.json({ success: true, message: "Settings updated" });
+  } catch (err) {
+    console.error("QUICK PROFILE UPDATE ERROR:", err);
+    res.status(500).json({ message: "Failed to update settings" });
   }
 };
 
@@ -965,5 +1148,7 @@ module.exports = {
   markOrderDelivered,
   rescheduleMenu,
   addWeeklyMenu,
-  toggleVendorActive
+  toggleVendorActive,
+  toggleVendorMeal,
+  updateVendorQuickProfile
 };

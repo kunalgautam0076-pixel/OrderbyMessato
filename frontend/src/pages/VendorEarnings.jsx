@@ -536,10 +536,11 @@ const VendorEarnings = () => {
                     </thead>
                     <tbody>
                       {codPendingOrders.map((o) => {
+                        const oid = o.orderId || o._id || o.id;
                         const { date } = fmtDateTime(o.delivered_at || o.created_at);
                         return (
-                          <tr key={o.orderId}>
-                            <td><span className="ve-txn-ref">ORD-{o.orderId}</span></td>
+                          <tr key={oid}>
+                            <td><span className="ve-txn-ref">ORD-{oid}</span></td>
                             <td className="ve-txn-balance">₹ {fmt(o.total_amount)}</td>
                             <td className="ve-txn-credit">₹ {fmt(o.vendor_earning)}</td>
                             <td style={{ color: "#d97706", fontWeight: 700, fontFamily: "'Sora',sans-serif" }}>

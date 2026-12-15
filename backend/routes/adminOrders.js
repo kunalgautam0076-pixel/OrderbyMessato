@@ -1,26 +1,31 @@
 const express = require("express");
 const router = express.Router();
 const Order = require("../models/orderMongoModel");
+const { verifyUser } = require("../middleware/authMiddleware");
 
 /* ===============================
    📦 GET ORDERS (ADMIN DASHBOARD)
-   ✅ ONLY:
-   - PAYMENT SUCCESS
-   - VENDOR ACCEPTED
 =============================== */
-router.get("/", async (req, res) => {
+router.get("/", verifyUser("admin"), async (req, res) => {
   let { status, from, to, search, page = 1, limit = 10 } = req.query;
-  page = parseInt(page);
-  limit = parseInt(limit);
+  page = parseInt(page) || 1;
+  limit = parseInt(limit) || 10;
   const skip = (page - 1) * limit;
 
-  let match = {
-    payment_status: "Paid",
-    status: { $in: ["Preparing", "Accepted", "Delivered"] }
-  };
+  let match = {};
 
-  if (status) match.status = status;
-  if (from && to) match.created_at = { $gte: new Date(from), $lte: new Date(to) };
+  if (status) {
+    match.status = { $regex: new RegExp(`^${status}$`, "i") };
+  }
+  if (from || to) {
+    match.created_at = {};
+    if (from) match.created_at.$gte = new Date(from);
+    if (to) {
+      const toEnd = new Date(to);
+      toEnd.setHours(23, 59, 59, 999);
+      match.created_at.$lte = toEnd;
+    }
+  }
 
   try {
     let ordersQuery = Order.find(match)
@@ -33,9 +38,9 @@ router.get("/", async (req, res) => {
     if (search) {
       const regex = new RegExp(search, "i");
       data = data.filter(o => 
-        regex.test(o._id) || 
-        (o.user_id && regex.test(o.user_id.name)) || 
-        (o.vendor_id && regex.test(o.vendor_id.shop_name))
+        regex.test(String(o._id)) || 
+        (o.user_id && regex.test(o.user_id.name || "")) || 
+        (o.vendor_id && regex.test(o.vendor_id.shop_name || ""))
       );
     }
     

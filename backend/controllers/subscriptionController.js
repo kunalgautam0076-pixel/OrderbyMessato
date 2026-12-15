@@ -8,8 +8,8 @@ const Vendor = require("../models/vendorMongoModel");
 
 exports.getPlans = async (req, res) => {
   try {
-    const plans = await SubscriptionPlan.find().sort({ _id: -1 });
-    res.json(plans);
+    const plans = await SubscriptionPlan.find().sort({ _id: -1 }).lean();
+    res.json(plans.map((p) => ({ ...p, id: p._id })));
   } catch (err) {
     console.error("GET PLANS ERROR:", err);
     res.status(500).json({ message: "Failed to fetch plans" });
@@ -142,6 +142,8 @@ exports.getVendorSubscriptions = async (req, res) => {
       id: sub._id,
       vendor_name: sub.vendor_id ? sub.vendor_id.shop_name : null,
       plan_name: sub.plan_id ? sub.plan_id.name : null,
+      start_date: sub.start_date,
+      end_date: sub.end_date,
       status: sub.status,
       created_at: sub.createdAt || sub.created_at
     }));

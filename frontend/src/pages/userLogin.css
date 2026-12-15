@@ -1,6 +1,7 @@
 /* FULL PAGE */
 .login-page {
-  height: 100vh;
+  min-height: 100vh;
+  padding: 16px;
   background: #7a7a7a;
   display: flex;
   align-items: center;
@@ -10,8 +11,9 @@
 
 /* CARD */
 .login-card {
-  width: 900px;
-  height: 480px;
+  width: 100%;
+  max-width: 900px;
+  min-height: 480px;
   background: #ffffff;
   display: flex;
   border-radius: 20px;
@@ -117,17 +119,31 @@
 @media (max-width: 900px) {
   .login-card {
     flex-direction: column;
-    width: 90%;
+    width: 100%;
+    max-width: 500px;
     height: auto;
+    min-height: unset;
   }
 
   .login-left,
   .login-right {
     width: 100%;
+    padding: 28px 22px;
   }
 
   .login-left {
     text-align: center;
     align-items: center;
+  }
+}
+
+@media (max-width: 480px) {
+  .login-page {
+    padding: 10px;
+  }
+
+  .login-left,
+  .login-right {
+    padding: 22px 16px;
   }
 }

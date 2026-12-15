@@ -3,6 +3,7 @@ import { useEffect, useState, useRef } from "react";
 import axios from "axios";
 import { useCart } from "../components/useCart";
 import Navbar from "../components/navbar";
+import { API_ORIGIN } from "../utils/api";
 import "./CardDetails.css";
 
 const CardDetails = () => {
@@ -18,15 +19,16 @@ const CardDetails = () => {
 
   useEffect(() => {
     axios
-      .get(`http://localhost:5000/api/menu/item/${id}`)
+      .get(`${API_ORIGIN}/api/menu/item/${id}`)
       .then((res) => setItem(res.data))
       .catch(() => setItem(null));
   }, [id]);
 
   useEffect(() => {
-    if (!item?.id) return;
+    const itemId = item?.id || item?._id;
+    if (!itemId) return;
     axios
-      .get(`http://localhost:5000/api/menu/suggestions/${item.id}`)
+      .get(`${API_ORIGIN}/api/menu/suggestions/${itemId}`)
       .then((res) => setSuggestions(res.data || []))
       .catch(() => setSuggestions([]));
   }, [item]);
@@ -70,7 +72,8 @@ useEffect(() => {
     }
   })();
 
-  const cartItem = cart.find((c) => c.id === item.id);
+  const itemId = item.id || item._id;
+  const cartItem = cart.find((c) => c.id === itemId);
   const vendorName = item.shop_name || item.restaurant_name || "Tiffin Service";
   const mealTime = item.meal_type || item.time || "Anytime";
   const isVeg = item.food_type?.toLowerCase().includes("veg") &&
@@ -78,12 +81,12 @@ useEffect(() => {
 
   const handleAddToCart = () => {
     if (!localStorage.getItem("token")) {
-      navigate("/user-login", { state: { from: `/card-details/${item.id}` } });
+      navigate("/user-login", { state: { from: `/card-details/${itemId}` } });
       return;
     }
     addToCart({
-      id: item.id,
-      vendor_id: Number(item.vendor_id),
+      id: itemId,
+      vendor_id: item.vendor_id,
       name: item.name,
       price: Number(item.price),
       image: images[0],
@@ -178,9 +181,9 @@ useEffect(() => {
               </button>
             ) : (
               <div className="pdp-qty-control">
-                <button onClick={() => updateQty(item.id, "dec")}>−</button>
+                <button onClick={() => updateQty(itemId, "dec")}>−</button>
                 <span>{cartItem.quantity}</span>
-                <button onClick={() => updateQty(item.id, "inc")}>+</button>
+                <button onClick={() => updateQty(itemId, "inc")}>+</button>
               </div>
             )}
 

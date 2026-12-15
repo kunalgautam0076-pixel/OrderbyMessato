@@ -1,4 +1,6 @@
-const API = "http://localhost:5000";
+import { API_ORIGIN } from "./api";
+
+const API = API_ORIGIN;
 
 export const adminLogin = async (email, password) => {
   const res = await fetch(`${API}/api/admin/auth/login`, {

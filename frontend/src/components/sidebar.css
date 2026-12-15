@@ -33,3 +33,33 @@
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: 30px;
 }
+
+@media (max-width: 900px) {
+  .dashboard {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    width: 100%;
+    padding: 16px;
+  }
+
+  .logo {
+    margin-bottom: 14px;
+    font-size: 1.35rem;
+  }
+
+  .sidebar nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+  }
+
+  .sidebar a,
+  .sidebar .logout {
+    margin-bottom: 0;
+    padding: 10px 14px;
+    font-size: 0.9rem;
+  }
+}

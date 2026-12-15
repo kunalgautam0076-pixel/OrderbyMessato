@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useParams } from "react-router-dom";
-import API from "../services/api";
+import API, { API_ORIGIN } from "../services/api";
 import "./VendorMenus.css";
 
 const VendorMenus = () => {
@@ -14,11 +14,7 @@ const VendorMenus = () => {
   /* =====================
      FETCH MENUS
   ===================== */
-  useEffect(() => {
-    fetchMenus();
-  }, [vendorId]);
-
-  const fetchMenus = async () => {
+  const fetchMenus = useCallback(async () => {
     try {
       const res = await API.get(`/admin/vendors/${vendorId}/menus`);
 
@@ -27,7 +23,7 @@ const VendorMenus = () => {
 
         try {
           const parsed = menu.image ? JSON.parse(menu.image) : [];
-          firstImage = parsed[0] || null;
+          firstImage = Array.isArray(parsed) ? parsed[0] || null : parsed;
         } catch {
           firstImage = menu.image;
         }
@@ -44,7 +40,11 @@ const VendorMenus = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [vendorId]);
+
+  useEffect(() => {
+    fetchMenus();
+  }, [fetchMenus]);
 
   /* =====================
      MODAL BODY LOCK
@@ -138,7 +138,7 @@ const VendorMenus = () => {
                 menu.image
                   ? menu.image.startsWith("http")
                     ? menu.image
-                    : `https://messatoweb-beryl.vercel.app/${menu.image}`
+                    : `${API_ORIGIN}${menu.image.startsWith("/") ? "" : "/"}${menu.image}`
                   : "https://via.placeholder.com/300x200?text=No+Image"
               }
               alt={menu.name}
@@ -181,7 +181,7 @@ const VendorMenus = () => {
                   editingMenu.image
                     ? editingMenu.image.startsWith("http")
                       ? editingMenu.image
-                      : `https://messatoweb-beryl.vercel.app/${editingMenu.image}`
+                      : `${API_ORIGIN}${editingMenu.image.startsWith("/") ? "" : "/"}${editingMenu.image}`
                     : "https://via.placeholder.com/600x300?text=No+Image"
                 }
                 alt={editingMenu.name}
@@ -283,11 +283,11 @@ const VendorMenus = () => {
               <label className="available-check">
                 <input
                   type="checkbox"
-                  checked={editingMenu.is_available === 1}
+                  checked={Boolean(editingMenu.is_available)}
                   onChange={(e) =>
                     updateEdit(
                       "is_available",
-                      e.target.checked ? 1 : 0
+                      e.target.checked
                     )
                   }
                 />

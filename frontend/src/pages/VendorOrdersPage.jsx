@@ -129,10 +129,11 @@ export default function VendorOrdersPage() {
 
   useEffect(() => {
     fetchOrders();
+    if (!socket.connected) socket.connect();
     socket.on("orderStatusUpdated", ({ orderId, status }) => {
-      const id = Number(orderId);
-      setOrders(prev => prev.map(o => o.id===id ? {...o, order_status:status} : o));
-      setSelected(prev => prev?.id===id ? {...prev, order_status:status, status} : prev);
+      const id = String(orderId);
+      setOrders(prev => prev.map(o => String(o.id) === id ? {...o, order_status:status} : o));
+      setSelected(prev => prev && String(prev.id) === id ? {...prev, order_status:status, status} : prev);
     });
     return () => socket.off("orderStatusUpdated");
   }, [fetchOrders]);

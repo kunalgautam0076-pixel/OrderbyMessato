@@ -1,11 +1,12 @@
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useCart } from "../components/useCart";
 import Navbar from "../components/navbar";
 import ReviewModal from "../components/ReviewModal";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { API_ORIGIN } from "../utils/api";
 import "./Payment.css";
 
-const API = `http://localhost:5000`;
+const API = API_ORIGIN;
 
 /* ═══════════════════════════════════════════════════════════════
    EMBEDDED CSS — light blue + white theme
@@ -67,6 +68,7 @@ const IcoTag = () => (
 ══════════════════════════════════════════════════════════ */
 const PaymentPage = () => {
   const { state }    = useLocation();
+  const { orderId: paramOrderId } = useParams();
   const navigate     = useNavigate();
   const { clearCart } = useCart();
 
@@ -74,18 +76,69 @@ const PaymentPage = () => {
 
   const [paymentMode, setPaymentMode] = useState(null);
   const [loading,     setLoading]     = useState(false);
-  const [orderId,     setOrderId]     = useState(null);
+  const [orderId,     setOrderId]     = useState(paramOrderId || null);
+  const [fetchedState, setFetchedState] = useState(null);
+  const [loadingOrder, setLoadingOrder] = useState(!state && Boolean(paramOrderId));
   const [showReview,  setShowReview]  = useState(false);
   const [payFailed,   setPayFailed]   = useState(false);
   const [coupon,      setCoupon]      = useState("");
   const [couponOk,    setCouponOk]    = useState(false);
   const [success,     setSuccess]     = useState(false);
 
-  if (!state) {
+  useEffect(() => {
+    if (state || !paramOrderId) return;
+    let alive = true;
+    (async () => {
+      try {
+        setLoadingOrder(true);
+        const res = await fetch(`${API}/api/orders/${paramOrderId}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!res.ok) throw new Error("Failed to load order");
+        const order = await res.json();
+        if (!alive) return;
+        setOrderId(order.id || order._id);
+        setFetchedState({
+          bill: {
+            itemTotal: Number(order.item_total || order.total_amount || 0),
+            deliveryCharge: Number(order.delivery_charge || 0),
+            handlingCharge: Number(order.handling_charge || 0),
+            gst: Number(order.gst_amount || 0),
+            grandTotal: Number(order.total_amount || 0),
+          },
+          mergedCart: (order.items || []).map((it) => ({
+            id: it.menu_id || it._id,
+            menu_id: it.menu_id,
+            vendor_id: order.vendor_id,
+            vendor_name: order.vendor_name,
+            name: it.name,
+            price: Number(it.price || 0),
+            quantity: Number(it.quantity || 1),
+            image: it.image,
+          })),
+          address: order.address,
+          meal_time: order.meal_time,
+        });
+      } catch (err) {
+        console.error(err);
+      } finally {
+        if (alive) setLoadingOrder(false);
+      }
+    })();
+    return () => { alive = false; };
+  }, [state, paramOrderId, token]);
+
+  const activeState = state || fetchedState;
+
+  if (loadingOrder) {
+    return <p style={{ padding: "60px 20px", textAlign: "center", color: "#64748b" }}>Loading payment details…</p>;
+  }
+
+  if (!activeState) {
     return <p style={{ padding: "60px 20px", textAlign: "center", color: "#64748b" }}>Invalid access.</p>;
   }
 
-  const { bill, mergedCart, address, meal_time } = state;
+  const { bill, mergedCart, address, meal_time } = activeState;
   const vendorId = mergedCart?.[0]?.vendor_id ?? null;
   const menuId   = mergedCart?.[0]?.menu_id ?? mergedCart?.[0]?.id ?? null;
 
@@ -181,13 +234,6 @@ const PaymentPage = () => {
   const handleCOD = async () => {
     const id = await createOrder();
     if (!id) return;
-    try {
-      await fetch(`${API}/api/orders/status/${id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ order_status: "preparing" }),
-      });
-    } catch (e) { console.error(e); }
     onPaymentSuccess(id);
   };
 

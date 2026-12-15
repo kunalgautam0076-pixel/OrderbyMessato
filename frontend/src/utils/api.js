@@ -1,7 +1,9 @@
 import axios from "axios";
 
+export const API_ORIGIN = import.meta.env.VITE_API_BASE_URL || "http://localhost:5000";
+
 const API = axios.create({
-  baseURL: "http://localhost:5000/api",
+  baseURL: `${API_ORIGIN}/api`,
   headers: {
     "Content-Type": "application/json",
   },
@@ -32,6 +34,10 @@ API.interceptors.response.use(
       console.warn("⚠️ Session expired. Please login again.");
 
       localStorage.removeItem("token");
+      localStorage.removeItem("role");
+      localStorage.removeItem("user");
+      localStorage.removeItem("vendor");
+      localStorage.removeItem("isLoggedIn");
       sessionStorage.removeItem("adminToken");
 
       if (!window.location.pathname.includes("login")) {

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
+import { API_ORIGIN } from "../utils/api";
 
 const UserSignup = () => {
   const navigate = useNavigate();
@@ -30,7 +31,7 @@ const UserSignup = () => {
     }
 
     const res = await fetch(
-      `http://localhost:5000/api/send-otp`,
+      `${API_ORIGIN}/api/send-otp`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -53,7 +54,7 @@ const UserSignup = () => {
   ========================= */
   const verifyOtp = async () => {
     const res = await fetch(
-      `http://localhost:5000/api/verify-otp`,
+      `${API_ORIGIN}/api/verify-otp`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -91,7 +92,7 @@ const UserSignup = () => {
         }
 
         const res = await fetch(
-          `http://localhost:5000/api/auth/signup`,
+          `${API_ORIGIN}/api/auth/signup`,
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -115,9 +116,13 @@ const UserSignup = () => {
       }
 
       if (role === "vendor") {
+        if (password !== confirmPassword) {
+          alert("Passwords do not match");
+          return;
+        }
 
         const res = await axios.post(
-          `http://localhost:5000/api/vendor/signup`,
+          `${API_ORIGIN}/api/vendor/signup`,
           {
             shopName,
             ownerName,

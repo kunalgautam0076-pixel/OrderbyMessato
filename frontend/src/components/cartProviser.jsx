@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { CartContext } from "./CartContext";
 import GlobalCartPopup from "../pages/Globalcartpopup";
+import CartDrawer from "./CartDrawer";
 
 /* ── helper: strip ghost/stale items ─────────────────── */
 const sanitizeCart = (raw) => {
@@ -22,32 +23,42 @@ const sanitizeCart = (raw) => {
   }
 };
 
-const CartProvider = ({ children }) => {
-  /* ── per-user cart key ── */
-  const getCartKey = () => {
-    if (typeof window === "undefined") return "cart_guest";
-    try {
-      const user = JSON.parse(localStorage.getItem("user"));
-      return user?.id ? `cart_${user.id}` : "cart_guest";
-    } catch {
-      return "cart_guest";
-    }
-  };
+const getCartKey = () => {
+  if (typeof window === "undefined") return "cart_guest";
+  try {
+    const user = JSON.parse(localStorage.getItem("user"));
+    return user?.id ? `cart_${user.id}` : "cart_guest";
+  } catch {
+    return "cart_guest";
+  }
+};
 
-  const cartKey = getCartKey();
+const CartProvider = ({ children }) => {
+  const [cartKey, setCartKey] = useState(getCartKey);
 
   /* ── CART STATE — sanitized on every init ── */
   const [cart, setCart] = useState(() => {
     if (typeof window === "undefined") return [];
-    const raw = localStorage.getItem(cartKey);
+    const raw = localStorage.getItem(getCartKey());
     const clean = sanitizeCart(raw);
-    // write clean version back immediately so ghost items don't survive reload
-    localStorage.setItem(cartKey, JSON.stringify(clean));
+    localStorage.setItem(getCartKey(), JSON.stringify(clean));
     return clean;
   });
 
   /* ── DRAWER STATE ── */
   const [cartOpen, setCartOpen] = useState(false);
+
+  /* ── REFRESH CART ON AUTH CHANGE ── */
+  useEffect(() => {
+    const handleAuthChanged = () => {
+      const nextKey = getCartKey();
+      setCartKey(nextKey);
+      const clean = sanitizeCart(localStorage.getItem(nextKey));
+      setCart(clean);
+    };
+    window.addEventListener("auth-changed", handleAuthChanged);
+    return () => window.removeEventListener("auth-changed", handleAuthChanged);
+  }, []);
 
   /* ── SYNC TO LOCALSTORAGE ── */
   useEffect(() => {
@@ -70,7 +81,7 @@ const CartProvider = ({ children }) => {
         ...prev,
         {
           ...item,
-          quantity: 1,
+          quantity: item.quantity && item.quantity > 0 ? item.quantity : 1,
           meal_time: item.meal_time ?? "",
         },
       ];
@@ -106,6 +117,7 @@ const CartProvider = ({ children }) => {
     <CartContext.Provider
       value={{
         cart,
+        setCart,
         addToCart,
         updateQty,
         clearCart,
@@ -113,7 +125,8 @@ const CartProvider = ({ children }) => {
         setCartOpen,
       }}
     >
-      <GlobalCartPopup />
+      <GlobalCartPopup onOpenCart={() => setCartOpen(true)} />
+      <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} />
       {children}
     </CartContext.Provider>
   );

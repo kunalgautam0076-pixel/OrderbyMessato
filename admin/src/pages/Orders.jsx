@@ -317,7 +317,7 @@
 
 
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import API from "../services/api";
 
 import "./Orders.css";
@@ -351,7 +351,7 @@ const Orders = () => {
   /* =========================
      FETCH ORDERS
   ========================= */
-  const fetchOrders = async (pageNo = page) => {
+  const fetchOrders = useCallback(async (pageNo = 1) => {
     try {
       const res = await API.get("/admin/orders", {
         params: {
@@ -370,11 +370,14 @@ const Orders = () => {
     } catch (err) {
       console.error("❌ Orders fetch error", err);
     }
-  };
+  }, [statusFilter, fromDate, toDate, search]);
 
   useEffect(() => {
-    fetchOrders(1);
-  }, []);
+    const load = async () => {
+      await fetchOrders(1);
+    };
+    load();
+  }, [fetchOrders]);
 
   /* =========================
      UPDATE STATUS
@@ -410,13 +413,15 @@ const Orders = () => {
     const diff = currentX.current - startX.current;
     card.style.transform = "translateX(0)";
 
+    const statusLower = (order.status || "").toLowerCase();
+
     // 👉 swipe right
-    if (diff > 80 && order.status === "pending") {
+    if (diff > 80 && statusLower === "pending") {
       updateStatus(order.id, "accept");
     }
 
     // 👉 swipe left
-    if (diff < -80 && order.status === "pending") {
+    if (diff < -80 && statusLower === "pending") {
       setCancelId(order.id);
     }
   };
@@ -501,7 +506,7 @@ const Orders = () => {
                 <td className={`status ${o.status}`}>{o.status}</td>
                 <td>{o.cancel_reason || "-"}</td>
                 <td>
-                  {o.status === "pending" && (
+                  {(o.status || "").toLowerCase() === "pending" && (
                     <>
                       <button className="accept" onClick={() => updateStatus(o.id, "accept")}>
                         Accept
@@ -512,7 +517,7 @@ const Orders = () => {
                     </>
                   )}
 
-                  {o.status === "accepted" && (
+                  {(o.status || "").toLowerCase() === "accepted" && (
                     <button className="deliver" onClick={() => updateStatus(o.id, "deliver")}>
                       Deliver
                     </button>

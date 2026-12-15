@@ -39,6 +39,11 @@ const orderSchema = new mongoose.Schema(
     },
 
     address:       { type: String },
+    latitude:      { type: Number, default: null },
+    longitude:     { type: Number, default: null },
+    order_date:    { type: String },
+    order_type:    { type: String, default: "One-Time" },
+    refund_id:     { type: String },
     delivery_otp:  { type: String },
     meal_time:     { type: String },
     delivery_time: { type: Date },

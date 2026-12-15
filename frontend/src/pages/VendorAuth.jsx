@@ -1,7 +1,8 @@
 import { useState } from "react";
 import axios from "axios";
-import "./vendorAuth.css";
+import "./VendorAuth.css";
 import { useNavigate } from "react-router-dom";
+import { API_ORIGIN } from "../utils/api";
 
 const VendorAuth = () => {
   const navigate = useNavigate();
@@ -30,7 +31,7 @@ const VendorAuth = () => {
   const handleVendorSignup = async () => {
     try {
       const res = await axios.post(
-        `http://localhost:5000/api/vendor/signup`,
+        `${API_ORIGIN}/api/vendor/signup`,
         {
           shopName,
           ownerName,
@@ -55,7 +56,7 @@ const VendorAuth = () => {
 const handleVendorLogin = async () => {
   try {
     const res = await axios.post(
-      `http://localhost:5000/api/vendor/login`,
+      `${API_ORIGIN}/api/vendor/login`,
       { email, password }
     );
 

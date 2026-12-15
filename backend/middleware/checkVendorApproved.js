@@ -1,17 +1,16 @@
 
 
+const Vendor = require("../models/vendorMongoModel");
+
 const checkVendorApproved = async (req, res, next) => {
   try {
-    const [rows] = await db.query(
-      "SELECT status FROM vendors WHERE vendor_id=?",
-      [req.auth.id]
-    );
+    const vendor = await Vendor.findById(req.auth.id).select("status").lean();
 
-    if (!rows.length) {
+    if (!vendor) {
       return res.status(404).json({ message: "Vendor not found" });
     }
 
-    const status = rows[0].status;
+    const status = vendor.status;
 
     if (status !== "approved") {
       return res.status(403).json({

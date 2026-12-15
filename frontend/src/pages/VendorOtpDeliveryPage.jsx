@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from "react";
+import API from "../utils/api";
 import "./VendorOtpDeliveryPage.css";
 
 const VendorOtpDeliveryPage = () => {
@@ -9,9 +10,9 @@ const VendorOtpDeliveryPage = () => {
 
   // 🔹 FETCH ALL ORDERS WAITING FOR OTP
   useEffect(() => {
-    fetch(`http://localhost:5000/api/orders/pending-otp`)
-      .then((res) => res.json())
-      .then((data) => setOrders(data));
+    API.get("/orders/pending-otp")
+      .then((res) => setOrders(Array.isArray(res.data) ? res.data : []))
+      .catch(() => setOrders([]));
   }, []);
 
   // 🔹 VERIFY OTP
@@ -23,23 +24,21 @@ const VendorOtpDeliveryPage = () => {
       return;
     }
 
-    const res = await fetch(`http://localhost:5000/api/orders/verify-otp`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ orderId, otp })
-    });
+    try {
+      const res = await API.post("/orders/verify-otp", { orderId, otp });
+      setMessage(res.data.message);
 
-    const data = await res.json();
-    setMessage(data.message);
-
-    // Refresh table
-    setOrders((prev) =>
-      prev.map((o) =>
-        o.id === orderId
-          ? { ...o, delivery_status: "Delivered" }
-          : o
-      )
-    );
+      // Refresh table
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.id === orderId
+            ? { ...o, delivery_status: "Delivered" }
+            : o
+        )
+      );
+    } catch (err) {
+      setMessage(err.response?.data?.message || "Invalid OTP");
+    }
   };
 
   return (

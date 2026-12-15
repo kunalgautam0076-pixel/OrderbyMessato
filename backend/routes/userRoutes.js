@@ -6,6 +6,49 @@ const Address = require("../models/addressMongoModel");
 const Review = require("../models/reviewMongoModel");
 
 /* =========================
+   GET & UPDATE USER PROFILE
+========================= */
+router.get("/profile", verifyToken, async (req, res) => {
+  try {
+    const user = await User.findById(req.auth.id).select("-password").lean();
+    if (!user) return res.status(404).json({ message: "User not found" });
+    res.json({
+      id: user._id,
+      name: user.name,
+      email: user.email,
+      user_number: user.user_number,
+      location: user.location,
+      food_type: user.food_type || "Veg",
+    });
+  } catch (err) {
+    console.error("Get user profile error:", err);
+    res.status(500).json({ message: "Failed to fetch profile" });
+  }
+});
+
+router.put("/profile", verifyToken, async (req, res) => {
+  try {
+    const { name, user_number, location, food_type } = req.body;
+    const updates = {};
+    if (name !== undefined) updates.name = name;
+    if (user_number !== undefined) updates.user_number = user_number;
+    if (location !== undefined) updates.location = location;
+    if (food_type !== undefined) updates.food_type = food_type;
+
+    const updated = await User.findByIdAndUpdate(
+      req.auth.id,
+      { $set: updates },
+      { new: true }
+    ).select("-password").lean();
+
+    res.json({ success: true, user: updated });
+  } catch (err) {
+    console.error("Update user profile error:", err);
+    res.status(500).json({ message: "Failed to update profile" });
+  }
+});
+
+/* =========================
    UPDATE USER LOCATION
 ========================= */
 router.put("/update-location", verifyToken, async (req, res) => {

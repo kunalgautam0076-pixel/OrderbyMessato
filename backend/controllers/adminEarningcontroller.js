@@ -102,7 +102,16 @@ const getAdminEarningPanel = async (req, res) => {
       { $sort: { vendorShare: -1 } }
     ]);
 
-    const withdrawals = await WithdrawalRequest.find().sort({ created_at: -1 }).limit(100).lean();
+    const rawWithdrawals = await WithdrawalRequest.find()
+      .populate("vendor_id", "shop_name owner_name")
+      .sort({ created_at: -1 })
+      .limit(100)
+      .lean();
+    const withdrawals = rawWithdrawals.map((w) => ({
+      ...w,
+      id: w._id,
+      vendorName: w.vendor_id?.shop_name || "Vendor",
+    }));
 
     const codSummaryAgg = await Vendor.aggregate([
       { $match: { status: 'approved' } },
@@ -223,7 +232,7 @@ const getVendorDetail = async (req, res) => {
     const vendor = await Vendor.findById(vendorId).lean();
     if (!vendor) return res.status(404).json({ message: "Vendor not found" });
 
-    const profile = await VendorProfile.findOne({ vendor_id: vendorId }).lean() || {};
+    const profile = await VendorProfile.findOne({ vendor_id: vendor.vendor_id }).lean() || {};
 
     const stats = await walletModel.getEarningStats(vendorId);
     const walletSummary = await walletModel.getWalletSummary(vendorId);
@@ -357,11 +366,17 @@ const getAllWithdrawals = async (req, res) => {
     const status = req.query.status || null;
     const query = status ? { status } : {};
     
-    const withdrawals = await WithdrawalRequest.find(query)
+    const rawWithdrawals = await WithdrawalRequest.find(query)
       .populate('vendor_id', 'shop_name owner_name')
       .sort({ created_at: -1 })
       .limit(100)
       .lean();
+
+    const withdrawals = rawWithdrawals.map((w) => ({
+      ...w,
+      id: w._id,
+      vendorName: w.vendor_id?.shop_name || "Vendor",
+    }));
 
     res.json({ withdrawals });
   } catch (err) {

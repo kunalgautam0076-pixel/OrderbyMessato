@@ -3,7 +3,7 @@
   import { FaWhatsapp, FaFilePdf } from "react-icons/fa";
 
   import { CSVLink } from "react-csv";
-  import API from "../services/api";
+  import API, { API_ORIGIN } from "../services/api";
   import "./AdminBills.css";
 
   const ITEMS_PER_PAGE = 6;
@@ -41,10 +41,7 @@
 
   const fetchSummary = async () => {
     try {
-      const token = localStorage.getItem("adminToken");
-      const res = await API.get("/admin/bills/summary", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await API.get("/admin/bills/summary");
 
       setSummary({
         totalRevenue: res.data.totalRevenue || 0,
@@ -59,10 +56,7 @@
     const fetchBills = async () => {
       try {
         setLoading(true);
-        const token = localStorage.getItem("adminToken");
-        const res = await API.get("/admin/bills", {
-          headers: { Authorization: `Bearer ${token}` },
-        });
+        const res = await API.get("/admin/bills");
         setBills(res.data || []);
       } catch (err) {
         console.error("Fetch bills error", err);
@@ -78,13 +72,16 @@
     }
 
     const phone = bill.phone.replace(/\D/g, "");
+    const billLink = bill.bill_url?.startsWith("http")
+      ? bill.bill_url
+      : `${API_ORIGIN}${bill.bill_url?.startsWith("/") ? "" : "/"}${bill.bill_url}`;
     const message = `🧾 Your Messato Bill
 
   Order ID: ${bill.order_id}
   Amount: ₹${bill.total_amount}
 
   Download Bill:
-  https://messatoweb-beryl.vercel.app/${bill.bill_url}`;
+  ${billLink}`;
 
     const whatsappURL = `https://wa.me/91${phone}?text=${encodeURIComponent(message)}`;
     window.open(whatsappURL, "_blank");
@@ -214,7 +211,7 @@
       href={
         b.bill_url?.startsWith("http")
           ? b.bill_url
-          : `https://messatoweb-beryl.vercel.app${b.bill_url}`
+          : `${API_ORIGIN}${b.bill_url?.startsWith("/") ? "" : "/"}${b.bill_url}`
       }
       target="_blank"
       rel="noopener noreferrer"

@@ -8,7 +8,25 @@ const { verifyUser } = require("../middleware/authMiddleware");
 
 const Menu = require("../models/menuMongoModel");
 const Vendor = require("../models/vendorMongoModel");
+const Review = require("../models/reviewMongoModel");
 
+const formatMenuImages = (rawImage, req) => {
+  const backendUrl = process.env.VITE_API_BASE_URL || (req ? `${req.protocol}://${req.get("host")}` : "http://localhost:5000");
+  let images = [];
+  if (rawImage) {
+    try {
+      const parsed = JSON.parse(rawImage);
+      images = Array.isArray(parsed) ? parsed : [rawImage];
+    } catch {
+      images = String(rawImage).includes(",") ? String(rawImage).split(",").map((s) => s.trim()) : [rawImage];
+    }
+  }
+  return images.filter(Boolean).map((img) => {
+    if (img.startsWith("http")) return img;
+    const cleanPath = img.replace(/^.*(uploads|bills)/, "$1").replace(/\\/g, "/");
+    return `${backendUrl}/${cleanPath.replace(/^\/+/, "")}`;
+  });
+};
 
 /* =========================
    GET SINGLE MENU ITEM BY ID
@@ -27,15 +45,25 @@ router.get("/item/:id", async (req, res) => {
       return res.status(404).json({ message: "Item not found" });
     }
 
-    const vendor = await Vendor.findById(item.vendor_id);
+    const vendor = mongoose.Types.ObjectId.isValid(item.vendor_id)
+      ? await Vendor.findById(item.vendor_id)
+      : await Vendor.findOne({ vendor_id: Number(item.vendor_id) });
 
-    // Mock rating for now as we haven't migrated reviews yet
-    const rating = 0;
-    const total_reviews = 0;
+    const reviews = await Review.find({ menu_id: id }).select("rating").lean().catch(() => []);
+    const total_reviews = reviews.length;
+    const rating = total_reviews
+      ? Number((reviews.reduce((sum, r) => sum + Number(r.rating || 0), 0) / total_reviews).toFixed(1))
+      : 0;
+
+    const prefixedImages = formatMenuImages(item.image, req);
 
     res.json({
       ...item.toObject(),
+      id: item._id,
+      image: prefixedImages[0] || null,
+      images: prefixedImages,
       shop_name: vendor?.shop_name || "Unknown Shop",
+      location: vendor?.location || null,
       latitude: vendor?.latitude,
       longitude: vendor?.longitude,
       rating,
@@ -215,25 +243,9 @@ router.get("/nearby", async (req, res) => {
     const menuItems = await Menu.find(query);
 
     // 3. Format and join with vendor info
-    const backendUrl = process.env.VITE_API_BASE_URL || "http://localhost:5000";
-    
     const formatted = menuItems.map(m => {
-      const v = nearbyVendors.find(vend => vend._id.toString() === m.vendor_id);
-      
-      let images = [];
-      try {
-        images = m.image ? JSON.parse(m.image) : [];
-        if (!Array.isArray(images)) images = [m.image];
-      } catch {
-        images = m.image ? [m.image] : [];
-      }
-
-      const prefixedImages = images.map(img => {
-        if (!img) return img;
-        if (img.startsWith("http")) return img;
-        const cleanPath = img.replace(/^.*(uploads|bills)/, "$1").replace(/\\/g, "/");
-        return `${backendUrl}/${cleanPath.replace(/^\/+/, "")}`;
-      });
+      const v = nearbyVendors.find(vend => vend._id.toString() === m.vendor_id || String(vend.vendor_id) === m.vendor_id);
+      const prefixedImages = formatMenuImages(m.image, req);
 
       return {
         ...m.toObject(),
@@ -245,8 +257,8 @@ router.get("/nearby", async (req, res) => {
         town: v?.area,
         vid: v?._id,
         distance: v?.distance,
-        rating: 0, // Mock
-        total_reviews: 0 // Mock
+        rating: 0,
+        total_reviews: 0
       };
     });
 
@@ -293,15 +305,7 @@ router.get("/suggestions/:id", async (req, res) => {
 
     /* SAME IMAGE LOGIC USED IN OTHER ROUTES */
     const formattedRows = rows.map(item => {
-      let images = [];
-
-      try {
-        images = item.image ? JSON.parse(item.image) : [];
-        if (!Array.isArray(images)) images = [item.image];
-      } catch {
-        images = item.image ? [item.image] : [];
-      }
-
+      const images = formatMenuImages(item.image, req);
       return {
         ...item,
         image: images[0] || null, // first image for cards
@@ -372,29 +376,15 @@ router.post("/cart-details", async (req, res) => {
     const items = await Menu.find({ _id: { $in: validIds } });
 
     // Join with vendor info
-    const backendUrl = process.env.VITE_API_BASE_URL || "http://localhost:5000";
-    
     const formattedItems = await Promise.all(items.map(async (item) => {
-      const v = await Vendor.findById(item.vendor_id);
-      
-      let images = [];
-      try {
-        images = item.image ? JSON.parse(item.image) : [];
-        if (!Array.isArray(images)) images = [item.image];
-      } catch {
-        images = item.image ? [item.image] : [];
-      }
-
-      const prefixedImages = images.map(img => {
-        if (!img) return img;
-        if (img.startsWith("http")) return img;
-        const cleanPath = img.replace(/^.*(uploads|bills)/, "$1").replace(/\\/g, "/");
-        return `${backendUrl}/${cleanPath.replace(/^\/+/, "")}`;
-      });
+      const v = mongoose.Types.ObjectId.isValid(item.vendor_id)
+        ? await Vendor.findById(item.vendor_id)
+        : await Vendor.findOne({ vendor_id: Number(item.vendor_id) });
+      const prefixedImages = formatMenuImages(item.image, req);
 
       return {
         ...item.toObject(),
-        id: item._id, // compatibility
+        id: item._id,
         vendor_name: v?.shop_name,
         area: v?.location,
         image: prefixedImages[0] || null,

@@ -2,6 +2,7 @@
 import { useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
+import { API_ORIGIN } from "../utils/api";
 
 const AuthTabs = ({ role }) => {
   const [tab, setTab] = useState("login");
@@ -22,20 +23,21 @@ const AuthTabs = ({ role }) => {
 
   try {
     const res = await axios.post(
-      `http://localhost:5000/api/auth/login`,
+      `${API_ORIGIN}/api/auth/login`,
       {
         email,
         password
       }
     );
 
-    // 🔥 STORE USER (IMPORTANT FOR PROFILE PAGE)
     localStorage.setItem("user", JSON.stringify(res.data.user));
+    localStorage.setItem("role", res.data.role || "user");
+    localStorage.setItem("isLoggedIn", "true");
 
-    // (Optional) store token if you are using JWT
     if (res.data.token) {
       localStorage.setItem("token", res.data.token);
     }
+    window.dispatchEvent(new Event("auth-changed"));
 
     alert(res.data.message);
     navigate("/user-dashboard");
@@ -50,7 +52,7 @@ const AuthTabs = ({ role }) => {
   const handleSignup = async () => {
     try {
       const res = await axios.post(
-        `http://localhost:5000/api/auth/signup`,
+        `${API_ORIGIN}/api/auth/signup`,
         {
           name,
           email,

@@ -98,12 +98,14 @@
   border-radius: 18px;
   padding: 10px 0;
   box-shadow: 0 10px 30px rgba(0,0,0,0.05);
-  overflow: hidden;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   animation: fadeIn 0.6s ease;
 }
 
-table {
+.table-wrapper table {
   width: 100%;
+  min-width: 680px;
   border-collapse: collapse;
 }
 
@@ -376,12 +378,22 @@ a:hover {
 
 /* RESPONSIVE */
 @media (max-width: 768px) {
+  .admin-bills {
+    padding: 16px 12px;
+  }
+
   .summary-cards {
     flex-direction: column;
   }
 
   .card {
     max-width: 100%;
+  }
+
+  .top-bar input,
+  .top-bar select,
+  .top-bar button {
+    width: 100%;
   }
 }
 /* ICON BOX */

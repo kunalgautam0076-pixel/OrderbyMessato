@@ -125,6 +125,7 @@ router.post(
       { name: "profileImage", maxCount: 1 },
       { name: "fssaiCert", maxCount: 1 },
       { name: "gstCert", maxCount: 1 },
+      { name: "shopAct", maxCount: 1 },
       { name: "aadhaarDoc", maxCount: 1 },
       { name: "panDoc", maxCount: 1 },
       { name: "ownerId", maxCount: 1 }
@@ -156,7 +157,7 @@ router.get("/profile", verifyToken, async (req, res) => {
       return res.json(null);
     }
     
-    const backendUrl = process.env.VITE_API_BASE_URL || "http://localhost:5000";
+    const backendUrl = process.env.VITE_API_BASE_URL || `${req.protocol}://${req.get("host")}`;
     const prefix = (url) => (url && !url.startsWith("http") ? `${backendUrl}${url.startsWith("/") ? "" : "/"}${url}` : url);
 
     const p = profile.toObject ? profile.toObject() : profile;
@@ -196,8 +197,10 @@ router.get("/reverse-geocode", async (req, res) => {
 });
 
 /* ======================================================
-   TOGGLE ACTIVE STATUS
+   TOGGLE ACTIVE STATUS & QUICK SETTINGS
 ====================================================== */
 router.put("/toggle-active", verifyToken, vendorController.toggleVendorActive);
+router.put("/toggle-meal", verifyToken, vendorController.toggleVendorMeal);
+router.put("/update-profile", verifyToken, vendorController.updateVendorQuickProfile);
 
 module.exports = router;

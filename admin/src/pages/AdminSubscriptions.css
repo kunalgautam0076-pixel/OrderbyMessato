@@ -489,8 +489,17 @@
 }
 
 @media (max-width: 480px) {
+  .admin-subscription {
+    padding: 14px 12px;
+  }
+
+  .admin-subscription h1 {
+    font-size: 22px;
+  }
+
   .plan-form {
     grid-template-columns: 1fr;
+    padding: 14px;
   }
 
   .primary-btn {

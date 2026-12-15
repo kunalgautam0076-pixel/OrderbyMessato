@@ -20,14 +20,7 @@ const VendorPaymentsPage = () => {
           return;
         }
 
-        const res = await axios.get(
-          `http://localhost:5000/api/vendor/payments`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          }
-        );
+        const res = await axios.get("/vendor/payments");
 
         setPaymentsData(Array.isArray(res.data) ? res.data : []);
       } catch (err) {
@@ -35,8 +28,8 @@ const VendorPaymentsPage = () => {
 
         if (err.response?.status === 401) {
           alert("Session expired. Please login again.");
-          localStorage.removeItem("vendorToken");
-          window.location.href = "/vendor/login";
+          localStorage.removeItem("token");
+          window.location.href = "/user-login";
         }
       } finally {
         setLoading(false);

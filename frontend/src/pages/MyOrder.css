@@ -311,10 +311,30 @@
 
 /* MOBILE FRIENDLY */
 @media (max-width: 600px) {
+  .my-orders-page,
+  .orders-page,
+  .orders-container {
+    padding: 14px 12px;
+  }
+
+  .order-card {
+    padding: 14px;
+  }
+
+  .order-header,
+  .order-top {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .order-id {
+    overflow-wrap: anywhere;
+  }
+
   .action {
     flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
+    align-items: stretch;
+    gap: 8px;
   }
 
   .track-btn {

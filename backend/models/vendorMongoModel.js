@@ -14,15 +14,17 @@ const vendorSchema = new mongoose.Schema(
 
     phone: { type: String, required: true },
     location: { type: String },
+    city: { type: String },
+    area: { type: String },
     latitude: { type: Number },
     longitude: { type: Number },
     status: {
       type: String,
       enum: ["pending", "approved", "rejected", "incomplete"],
-
-      default: "pending",
+      default: "incomplete",
     },
     reject_reason: { type: String },
+    resubmitted: { type: Number, default: 0 },
     is_active: {
       type: Boolean,
       default: true,

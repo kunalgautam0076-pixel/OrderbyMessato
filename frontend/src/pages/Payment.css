@@ -394,3 +394,20 @@
     .pay-grid { grid-template-columns: 1fr; }
     .pay-right { order: -1; }
   }
+
+  @media (max-width: 480px) {
+    .pay-wrap,
+    .pay-page {
+      padding: 12px 10px;
+    }
+
+    .pay-card,
+    .pay-left,
+    .pay-right {
+      padding: 14px 12px;
+    }
+
+    .pay-btn {
+      width: 100%;
+    }
+  }

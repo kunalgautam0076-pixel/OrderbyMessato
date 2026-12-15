@@ -171,10 +171,13 @@
   border-radius: 12px;
   padding: 14px;
   box-shadow: 0 8px 28px rgba(0,0,0,0.06);
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .audit-table {
   width: 100%;
+  min-width: 600px;
   border-collapse: collapse;
   font-size: 13px;
 }
@@ -224,4 +227,25 @@
   padding: 16px;
   text-align: center;
   color: var(--text-muted);
+}
+
+@media (max-width: 640px) {
+  .audit-container {
+    padding: 14px 12px;
+  }
+
+  .audit-header {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .audit-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .audit-card {
+    padding: 14px 12px;
+  }
 }

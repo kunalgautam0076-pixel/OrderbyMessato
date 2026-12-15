@@ -8,7 +8,7 @@ const { verifyUser } = require("../middleware/authMiddleware");
 ========================= */
 router.get("/", verifyUser("admin"), async (req, res) => {
   try {
-    const rows = await Notification.find().sort({ created_at: -1 }).limit(20);
+    const rows = await Notification.find().sort({ createdAt: -1 }).limit(20);
     res.json(rows);
   } catch (err) {
     console.error("Notification fetch error:", err);
@@ -21,7 +21,7 @@ router.get("/", verifyUser("admin"), async (req, res) => {
 ========================= */
 router.get("/count", verifyUser("admin"), async (req, res) => {
   try {
-    const count = await Notification.countDocuments({ is_read: 0 });
+    const count = await Notification.countDocuments({ is_read: false });
     res.json({ count });
   } catch (err) {
     console.error("NOTIFICATION COUNT ERROR:", err.message);
@@ -34,7 +34,7 @@ router.get("/count", verifyUser("admin"), async (req, res) => {
 ========================= */
 router.put("/:id/read", verifyUser("admin"), async (req, res) => {
   try {
-    await Notification.findByIdAndUpdate(req.params.id, { is_read: 1 });
+    await Notification.findByIdAndUpdate(req.params.id, { is_read: true });
     res.json({ success: true });
   } catch (err) {
     console.error("Notification read error:", err);

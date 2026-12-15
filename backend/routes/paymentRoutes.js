@@ -106,8 +106,6 @@ router.post("/create-order", async (req, res) => {
 // VERIFY PAYMENT
 // ============================
 router.post("/verify", async (req, res) => {
-  const session = await mongoose.startSession();
-  
   try {
     const {
       razorpay_order_id,
@@ -126,18 +124,13 @@ router.post("/verify", async (req, res) => {
 
     console.log("🔍 VERIFY HIT FOR ORDER:", order_id);
 
-    session.startTransaction();
-
-    const order = await Order.findById(order_id).session(session);
+    const order = await Order.findById(order_id);
 
     if (!order) {
-      await session.abortTransaction();
-      session.endSession();
       return res.status(404).json({ message: "Order not found" });
     }
 
     /* ================= SIGNATURE VERIFY ================= */
-
     const body = `${razorpay_order_id}|${razorpay_payment_id}`;
 
     const expectedSignature = crypto
@@ -146,44 +139,34 @@ router.post("/verify", async (req, res) => {
       .digest("hex");
 
     if (expectedSignature !== razorpay_signature) {
-      await session.abortTransaction();
-      session.endSession();
       return res.status(400).json({ message: "Payment verification failed" });
     }
 
     /* ================= UPDATE PAYMENT ================= */
-
     if (order.payment_status !== "Paid") {
       order.payment_status = "Paid";
-      order.status = "Preparing";
+      if (!["Preparing", "Out for Delivery", "Arriving", "Delivered"].includes(order.status)) {
+        order.status = "Preparing";
+      }
       order.razorpay_payment_id = razorpay_payment_id;
-      await order.save({ session });
-    } else if (order.status !== "Preparing") {
+      await order.save();
+    } else if (order.status === "Pending" || order.status === "Accepted") {
       order.status = "Preparing";
-      await order.save({ session });
+      await order.save();
     }
 
-    /* ================= CHECK EXISTING BILL ================= */
-
-    const existingBill = await Bill.findOne({ order_id }).session(session);
-
-    let invoiceUrl = null;
-
-    /* ================= GENERATE BILL ================= */
+    /* ================= CHECK / GENERATE BILL ================= */
+    const existingBill = await Bill.findOne({ order_id });
+    const backendUrl = process.env.VITE_API_BASE_URL || `${req.protocol}://${req.get("host")}`;
+    let invoiceUrl = `${backendUrl}/bills/bill_${order_id}.pdf`;
 
     if (!existingBill) {
       try {
         await generateBillAuto(order_id);
-        invoiceUrl = `https://messatoweb-beryl.vercel.app/bills/bill_${order_id}.pdf`;
       } catch (billErr) {
         console.error("⚠️ BILL GENERATION FAILED:", billErr.message);
       }
-    } else {
-      invoiceUrl = `https://messatoweb-beryl.vercel.app/bills/bill_${order_id}.pdf`;
     }
-
-    await session.commitTransaction();
-    session.endSession();
 
     res.json({
       message: "✅ Payment verified & order moved to Preparing",
@@ -191,8 +174,6 @@ router.post("/verify", async (req, res) => {
     });
 
   } catch (err) {
-    await session.abortTransaction();
-    session.endSession();
     console.error("❌ VERIFY ERROR:", err.message);
 
     res.status(500).json({
@@ -203,29 +184,38 @@ router.post("/verify", async (req, res) => {
 });
 
 router.post("/payment-failed", async (req, res) => {
-  const { order_id } = req.body;
+  try {
+    const { order_id } = req.body;
 
-  await Order.findOneAndUpdate(
-    { _id: order_id, payment_status: 'Pending' },
-    { payment_status: 'Failed' }
-  );
+    await Order.findOneAndUpdate(
+      { _id: order_id, payment_status: 'Pending' },
+      { payment_status: 'Failed' }
+    );
 
-  res.json({ message: "Payment marked as failed" });
+    res.json({ message: "Payment marked as failed" });
+  } catch (err) {
+    res.status(500).json({ message: "Failed to mark payment failed" });
+  }
 });
 
 router.post("/refund", async (req, res) => {
-  const { payment_id, order_id, amount } = req.body;
+  try {
+    const { payment_id, order_id, amount } = req.body;
 
-  const refund = await razorpay.payments.refund(payment_id, {
-    amount: amount * 100,
-  });
+    const refund = await razorpay.payments.refund(payment_id, {
+      amount: Math.round(Number(amount) * 100),
+    });
 
-  await Order.findByIdAndUpdate(order_id, {
-    payment_status: 'Refunded',
-    refund_id: refund.id
-  });
+    await Order.findByIdAndUpdate(order_id, {
+      payment_status: 'Refunded',
+      refund_id: refund.id
+    });
 
-  res.json({ success: true });
+    res.json({ success: true });
+  } catch (err) {
+    console.error("REFUND ERROR:", err);
+    res.status(500).json({ message: "Refund failed", error: err.message });
+  }
 });
 
 module.exports = router;

@@ -20,14 +20,14 @@ router.get("/", verifyToken, async (req, res) => {
     const userId = req.user.id;
 
     const notifications = await Notification.find({ user_id: userId })
-      .sort({ created_at: -1 });
+      .sort({ createdAt: -1 });
 
     const rows = notifications.map(n => ({
       id: n._id,
       order_id: n.order_id,
       message: n.message,
       is_read: n.is_read ? 1 : 0,
-      created_at: n.created_at || new Date()
+      created_at: n.createdAt || n.created_at || new Date()
     }));
 
     res.json(rows);

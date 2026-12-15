@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import "./Globalcartpopup.css";
 
 const Globalcartpopup = ({ onOpenCart }) => {
-  const { cart } = useCart();
+  const { cart, setCartOpen } = useCart();
   const location = useLocation();
-  // const navigate = useNavigate();
+  const handleOpen = onOpenCart || (() => setCartOpen(true));
 
   const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
   const totalPrice = cart.reduce(
@@ -86,7 +86,7 @@ const Globalcartpopup = ({ onOpenCart }) => {
       {/* RIGHT */}
       <button
         className="gcp-btn"
-       onClick={onOpenCart}
+       onClick={handleOpen}
       >
         View Cart
 

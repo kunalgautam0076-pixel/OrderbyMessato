@@ -38,19 +38,26 @@ router.get("/my-orders", verifyToken, async (req, res) => {
   try {
     const userId = req.auth.id;
 
-    const orders = await Order.find({ user_id: userId }).sort({ _id: -1 }).lean();
+    const orders = await Order.find({ user_id: userId })
+      .populate("vendor_id", "shop_name")
+      .sort({ _id: -1 })
+      .lean();
+
+    const backendUrl = process.env.VITE_API_BASE_URL || `${req.protocol}://${req.get("host")}`;
 
     for (const order of orders) {
       order.id = order._id.toString();
+      if (order.vendor_id && typeof order.vendor_id === "object") {
+        order.vendor_name = order.vendor_id.shop_name;
+        order.vendor_id = order.vendor_id._id;
+      }
 
-      // Assuming order items might be embedded or we need to lookup manually if it's a separate model
-      // But usually in Mongo, order items are embedded. If they are an array of objects with menu_id:
-      // We will emulate the join
-      
       const populatedItems = [];
       if (order.items && Array.isArray(order.items)) {
         for (const item of order.items) {
-          const menuData = await Menu.findById(item.menu_id).lean();
+          const menuData = item.menu_id && mongoose.Types.ObjectId.isValid(item.menu_id)
+            ? await Menu.findById(item.menu_id).lean()
+            : null;
           if (menuData) {
             let images = [];
             if (menuData.image) {
@@ -61,8 +68,7 @@ router.get("/my-orders", verifyToken, async (req, res) => {
                 images = menuData.image.includes(",") ? menuData.image.split(",") : [menuData.image];
               }
             }
-            
-            const backendUrl = process.env.VITE_API_BASE_URL || "http://localhost:5000";
+
             images = images.map(img => {
               if (!img) return img;
               if (img.startsWith("http")) return img;
@@ -77,10 +83,15 @@ router.get("/my-orders", verifyToken, async (req, res) => {
               images
             });
           } else {
+            let imgUrl = item.image || null;
+            if (imgUrl && !imgUrl.startsWith("http")) {
+              const cleanPath = imgUrl.replace(/^.*(uploads|bills)/, "$1").replace(/\\/g, "/");
+              imgUrl = `${backendUrl}/${cleanPath.replace(/^\/+/, "")}`;
+            }
             populatedItems.push({
               ...item,
               name: item.name || "Menu item",
-              image: item.image || null,
+              image: imgUrl,
             });
           }
         }
@@ -152,7 +163,13 @@ router.post("/place", verifyToken, async (req, res) => {
       return res.status(400).json({ message: "Cart is empty" });
     }
 
-    const vendor_id = cart[0].vendor_id;
+    let vendor_id = cart[0].vendor_id;
+    if (!vendor_id || !mongoose.Types.ObjectId.isValid(vendor_id)) {
+      if (cart[0].id && mongoose.Types.ObjectId.isValid(cart[0].id)) {
+        const firstMenu = await Menu.findById(cart[0].id).select("vendor_id").lean();
+        if (firstMenu?.vendor_id) vendor_id = firstMenu.vendor_id;
+      }
+    }
     if (!vendor_id) {
       return res.status(400).json({ message: "Vendor not found" });
     }
@@ -221,7 +238,7 @@ router.post("/place", verifyToken, async (req, res) => {
 
     /* ================= STATUS LOGIC ================= */
     let payment_status = "Pending";
-    let order_status = "Preparing"; 
+    let order_status = "Pending";
 
     /* ================= INSERT ORDER ================= */
     const orderItems = await Promise.all(cart.map(async item => {
@@ -329,6 +346,57 @@ router.put("/cancel/:id", verifyToken, async (req, res) => {
 });
 
 /* =========================
+   OTP DELIVERY ROUTES
+========================= */
+router.get("/pending-otp", verifyToken, async (req, res) => {
+  try {
+    const query = req.auth.role === "vendor"
+      ? { vendor_id: req.auth.id, status: { $in: ["Out for Delivery", "Arriving", "Delivered"] } }
+      : { status: { $in: ["Out for Delivery", "Arriving"] } };
+    const orders = await Order.find(query)
+      .populate("user_id", "name user_number")
+      .sort({ created_at: -1 })
+      .lean();
+    res.json(
+      orders.map((o) => ({
+        id: o._id,
+        user_name: o.user_id?.name || "Customer",
+        user_phone: o.user_id?.user_number || "-",
+        delivery_status: o.status,
+      }))
+    );
+  } catch (err) {
+    console.error("PENDING OTP ERROR:", err);
+    res.status(500).json({ message: "Failed to fetch OTP orders" });
+  }
+});
+
+router.post("/verify-otp", verifyToken, async (req, res) => {
+  try {
+    const { orderId, otp } = req.body;
+    if (!orderId || !otp) {
+      return res.status(400).json({ message: "Order ID and OTP required" });
+    }
+    const order = await Order.findById(orderId);
+    if (!order) return res.status(404).json({ message: "Order not found" });
+
+    if (order.delivery_otp && String(order.delivery_otp) !== String(otp).trim()) {
+      return res.status(400).json({ message: "Invalid OTP" });
+    }
+
+    order.status = "Delivered";
+    order.delivered_at = new Date();
+    if (order.payment_method === "COD") order.payment_status = "Paid";
+    await order.save();
+
+    res.json({ success: true, message: "OTP verified & order delivered" });
+  } catch (err) {
+    console.error("VERIFY OTP ERROR:", err);
+    res.status(500).json({ message: "Failed to verify OTP" });
+  }
+});
+
+/* =========================
    GET ORDER DETAILS BY ID
 ========================= */
 router.get("/:id", verifyToken, async (req, res) => {
@@ -368,7 +436,10 @@ router.get("/:id", verifyToken, async (req, res) => {
 
     const bill = await Bill.findOne({ order_id: orderId }).lean();
     if (bill) {
-      order.bill_url = bill.bill_url;
+      const backendUrl = process.env.VITE_API_BASE_URL || `${req.protocol}://${req.get("host")}`;
+      order.bill_url = bill.bill_url?.startsWith("http")
+        ? bill.bill_url
+        : `${backendUrl}${bill.bill_url?.startsWith("/") ? "" : "/"}${bill.bill_url}`;
     }
 
     const formatTime = (date) => {
@@ -388,8 +459,11 @@ router.get("/:id", verifyToken, async (req, res) => {
 
     const populatedItems = [];
     if (order.items && Array.isArray(order.items)) {
+      const backendUrl = process.env.VITE_API_BASE_URL || `${req.protocol}://${req.get("host")}`;
       for (const item of order.items) {
-        const menuData = await Menu.findById(item.menu_id).lean();
+        const menuData = item.menu_id && mongoose.Types.ObjectId.isValid(item.menu_id)
+          ? await Menu.findById(item.menu_id).lean()
+          : null;
         if (menuData) {
           let images = [];
           if (menuData.image) {
@@ -400,7 +474,6 @@ router.get("/:id", verifyToken, async (req, res) => {
               images = menuData.image.includes(",") ? menuData.image.split(",") : [menuData.image];
             }
           }
-          const backendUrl = process.env.VITE_API_BASE_URL || "http://localhost:5000";
           images = images.map(img => {
             if (!img) return img;
             if (img.startsWith("http")) return img;
@@ -413,6 +486,17 @@ router.get("/:id", verifyToken, async (req, res) => {
             name: menuData.name,
             image: images[0] || null,
             images
+          });
+        } else {
+          let imgUrl = item.image || null;
+          if (imgUrl && !imgUrl.startsWith("http")) {
+            const cleanPath = imgUrl.replace(/^.*(uploads|bills)/, "$1").replace(/\\/g, "/");
+            imgUrl = `${backendUrl}/${cleanPath.replace(/^\/+/, "")}`;
+          }
+          populatedItems.push({
+            ...item,
+            name: item.name || "Menu item",
+            image: imgUrl,
           });
         }
       }
@@ -497,17 +581,32 @@ router.post("/bill-preview", verifyToken, async (req, res) => {
   }
 });
 
-router.post("/verify", async (req, res) => {
-  const { razorpay_payment_id, razorpay_order_id, razorpay_signature, order_id } = req.body;
+router.post("/verify", verifyToken, async (req, res) => {
+  try {
+    const crypto = require("crypto");
+    const { razorpay_payment_id, razorpay_order_id, razorpay_signature, order_id } = req.body;
+    if (!razorpay_payment_id || !razorpay_order_id || !razorpay_signature || !order_id) {
+      return res.status(400).json({ success: false, message: "Invalid payment data" });
+    }
+    const expectedSignature = crypto
+      .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET || "")
+      .update(`${razorpay_order_id}|${razorpay_payment_id}`)
+      .digest("hex");
+    if (expectedSignature !== razorpay_signature) {
+      return res.status(400).json({ success: false, message: "Signature verification failed" });
+    }
 
-  // signature verification logic here
+    await Order.findByIdAndUpdate(order_id, {
+      payment_status: "Paid",
+      status: "Preparing",
+      razorpay_payment_id,
+    });
 
-  await Order.findByIdAndUpdate(order_id, {
-    payment_status: 'Paid',
-    status: 'Preparing'
-  });
-      
-  res.json({ success: true });
+    res.json({ success: true });
+  } catch (err) {
+    console.error("Order verify error:", err);
+    res.status(500).json({ success: false, message: "Verification failed" });
+  }
 });
 
 /* ================= ORDER STATUS ================= */

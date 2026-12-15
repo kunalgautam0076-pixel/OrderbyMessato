@@ -1,5 +1,5 @@
 import { useState } from "react";
-import axios from "axios";
+import API from "../services/api";
 import "./adminAuth.css";
 import { useNavigate, Link } from "react-router-dom";
 
@@ -13,8 +13,8 @@ const AdminLogin = () => {
     console.log("Login clicked");
 
     try {
-      const res = await axios.post(
-        "http://localhost:5000/api/admin/auth/login",
+      const res = await API.post(
+        "/admin/auth/login",
         {
           email: email.trim(),
           password: password.trim(),

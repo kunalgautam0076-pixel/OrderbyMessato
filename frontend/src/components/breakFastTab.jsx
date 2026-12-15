@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo } from "react";
 import axios from "axios";
 import RestaurantCard from "../components/RestaurantCard";
 import FilterBar from "../components/filterbar";
+import { API_ORIGIN } from "../utils/api";
 import "./breakFastTab.css";
 
 const getGreeting = (h) => {
@@ -71,7 +72,7 @@ const BreakfastTab = () => {
     const fetch_ = async () => {
       setLoading(true);
       try {
-        const res = await axios.get(`http://localhost:5000/api/menu/nearby`, {
+        const res = await axios.get(`${API_ORIGIN}/api/menu/nearby`, {
           params: {
             mealType: "Breakfast",
             lat: userLocation.lat,

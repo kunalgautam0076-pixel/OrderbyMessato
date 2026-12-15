@@ -4,6 +4,7 @@ import { useLocation } from "react-router-dom";
 import { useNavigate } from "react-router-dom";
 import Navbar from "../components/navbar";
 import Footer from "../components/footer";
+import { API_ORIGIN } from "../utils/api";
 
 const formatIST = (dateString) => {
   if (!dateString) return "—";
@@ -40,7 +41,7 @@ const MyOrders = () => {
       }
 
       const res = await fetch(
-        `http://localhost:5000/api/orders/my-orders`,
+        `${API_ORIGIN}/api/orders/my-orders`,
         {
           headers: { Authorization: `Bearer ${token}` },
         }
@@ -79,7 +80,7 @@ useEffect(() => {
       const token = localStorage.getItem("token");
 
       const res = await fetch(
-        `http://localhost:5000/api/orders/cancel/${orderId}`,
+        `${API_ORIGIN}/api/orders/cancel/${orderId}`,
         {
           method: "PUT",
           headers: {

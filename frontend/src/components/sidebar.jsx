@@ -1,5 +1,6 @@
 import { NavLink, useNavigate } from "react-router-dom";
 import { useState } from "react";
+import { API_ORIGIN } from "../utils/api";
 import "./sidebar.css";
 
 const UserSidebar = () => {
@@ -16,7 +17,7 @@ const UserSidebar = () => {
       const token = localStorage.getItem("token");
 
       // 🔥 Backend logout API call
-      await fetch(`http://localhost:5000/api/logout`, {
+      await fetch(`${API_ORIGIN}/api/auth/logout`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -28,11 +29,11 @@ const UserSidebar = () => {
       // 🔥 Clear frontend auth data
       localStorage.removeItem("user");
       localStorage.removeItem("token");
+      localStorage.removeItem("role");
+      localStorage.removeItem("isLoggedIn");
       localStorage.removeItem("vendor");
       localStorage.removeItem("vendorToken");
-
-      // Optional: clear everything
-      // localStorage.clear();
+      window.dispatchEvent(new Event("auth-changed"));
 
       navigate("/", { replace: true });
 

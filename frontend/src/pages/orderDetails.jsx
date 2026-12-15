@@ -1,7 +1,8 @@
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useEffect, useState } from "react";
 import Navbar from "../components/navbar";
 import Footer from "../components/footer";
+import { useCart } from "../components/useCart";
 import "./OrderDetails.css";
 import OrderTracking from "./orderTracking";
 
@@ -9,7 +10,10 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:5000";
 
 const OrderDetails = () => {
   const { orderId } = useParams();
+  const [searchParams] = useSearchParams();
+  const showTracking = searchParams.get("track") === "true";
   const navigate = useNavigate();
+  const { addToCart } = useCart();
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -44,15 +48,17 @@ const OrderDetails = () => {
   }, [orderId, navigate]);
 
   const handleReorder = () => {
-    const cartItems = order.items.map(item => ({
-      id: item.menu_id,
-      quantity: item.quantity,
-      price: item.price,
-      name: item.name,
-      image: item.image
-    }));
-
-    localStorage.setItem("reorderCart", JSON.stringify(cartItems));
+    (order.items || []).forEach((item) => {
+      addToCart({
+        id: item.menu_id || item._id,
+        vendor_id: order.vendor_id,
+        quantity: Number(item.quantity || 1),
+        price: Number(item.price || 0),
+        name: item.name,
+        image: item.image,
+        meal_time: order.meal_time || "",
+      });
+    });
     navigate("/cart");
   };
 
@@ -64,6 +70,16 @@ const OrderDetails = () => {
       <Navbar />
 
       <div className="order-details-container">
+
+        {(showTracking || ["Out for Delivery", "Arriving"].includes(order.status)) && (
+          <div className="summary-card" style={{ marginBottom: 16 }}>
+            <OrderTracking
+              orderId={order.id}
+              vendorLat={order.vendor_latitude}
+              vendorLng={order.vendor_longitude}
+            />
+          </div>
+        )}
 
         <div className="summary-card">
           <h3>Order summary</h3>

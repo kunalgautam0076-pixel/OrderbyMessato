@@ -9,7 +9,7 @@ import { CiBellOn, CiLocationOn } from "react-icons/ci";
 import { MdDashboard, MdClose, MdSave, MdMyLocation } from "react-icons/md";
 import { IoSettingsSharp } from "react-icons/io5";
 import { useCart } from "./useCart";
-import CartDrawer from "./CartDrawer";
+import { API_ORIGIN } from "../utils/api";
 
 /* ─────────────────────────────────────────────────────
    ROLE DETECTION
@@ -36,7 +36,7 @@ const saveLocation = (data) => {
 };
 
 const reverseGeocode = async (lat, lng) => {
-  const res  = await fetch(`http://localhost:5000/api/location/reverse-geocode?lat=${lat}&lng=${lng}`);
+  const res  = await fetch(`${API_ORIGIN}/api/location/reverse-geocode?lat=${lat}&lng=${lng}`);
   const data = await res.json();
   const area = data.address?.suburb || data.address?.neighbourhood || data.address?.village || "";
   const city = data.address?.city   || data.address?.town          || data.address?.state_district || "";
@@ -48,10 +48,10 @@ const reverseGeocode = async (lat, lng) => {
 ───────────────────────────────────────────────────── */
 const Navbar = ({ hasSidebar = false }) => {
   useLocation();
-  const role = getRole();
+  const [role, setRole] = useState(getRole);
 
   useEffect(() => {
-    const refresh = () => getRole();
+    const refresh = () => setRole(getRole());
     const onStorage = (e) => {
       if (e.key === "role" || e.key === "token" || e.key === null) refresh();
     };
@@ -81,7 +81,7 @@ const UserNavbar = ({ user }) => {
   const token        = localStorage.getItem("token");
   const isLoggedIn   = Boolean(user);
 
-  const { cart, cartOpen, setCartOpen } = useCart();
+  const { cart, setCartOpen } = useCart();
   const cartCount = useMemo(() => cart.reduce((t, i) => t + i.quantity, 0), [cart]);
 
   const ordersKey   = user ? `orders_${user.id}` : null;
@@ -141,11 +141,16 @@ const UserNavbar = ({ user }) => {
   detectLocation();
 }, []);
 
-  /* Listen for manual location changes from anywhere */
+  /* Listen for manual location changes & openLocationModal from anywhere */
   useEffect(() => {
     const handler = e => { if (e.detail?.address) setLocation(e.detail.address); };
+    const openModalHandler = () => setShowLocationModal(true);
     window.addEventListener("locationChanged", handler);
-    return () => window.removeEventListener("locationChanged", handler);
+    window.addEventListener("openLocationModal", openModalHandler);
+    return () => {
+      window.removeEventListener("locationChanged", handler);
+      window.removeEventListener("openLocationModal", openModalHandler);
+    };
   }, []);
 
   /* Fetch notifications */
@@ -154,7 +159,7 @@ const UserNavbar = ({ user }) => {
     let alive = true;
     (async () => {
       try {
-        const res  = await fetch(`http://localhost:5000/api/notifications`, {
+        const res  = await fetch(`${API_ORIGIN}/api/notifications`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         const data = await res.json();
@@ -167,7 +172,7 @@ const UserNavbar = ({ user }) => {
   const markAllAsRead = async () => {
     await Promise.all(
       notifications.filter(n => !n.is_read).map(n =>
-        fetch(`http://localhost:5000/api/notifications/${n.id}/read`, {
+        fetch(`${API_ORIGIN}/api/notifications/${n.id}/read`, {
           method: "PUT", headers: { Authorization: `Bearer ${token}` },
         })
       )
@@ -206,7 +211,7 @@ const UserNavbar = ({ user }) => {
   const searchAddress = async (query) => {
     if (!query.trim()) { setSuggestions([]); return; }
     try {
-      const res  = await fetch(`http://localhost:5000/api/location/search-location?q=${encodeURIComponent(query)}`);
+      const res  = await fetch(`${API_ORIGIN}/api/location/search-location?q=${encodeURIComponent(query)}`);
       const data = await res.json();
       setSuggestions(data.map(i => ({ display_name: i.display_name, lat: i.lat, lng: i.lon })));
     } catch { setSuggestions([]); }
@@ -290,7 +295,6 @@ const UserNavbar = ({ user }) => {
                 <FaShoppingCart />
                 {cartCount > 0 && <span className="badge">{cartCount}</span>}
               </button>
-              <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} />
 
               <div className="user-menu" ref={userMenuRef}>
                 <button className="user-initial-btn" onClick={() => setShowUserMenu(p => !p)}>
@@ -298,7 +302,7 @@ const UserNavbar = ({ user }) => {
                 </button>
                 {showUserMenu && (
                   <div className="user-dropdown">
-                    <div onClick={() => navigate("/Profile")}>Profile</div>
+                    <div onClick={() => navigate("/profile")}>Profile</div>
                     <div onClick={() => navigate("/user-dashboard")}>Dashboard</div>
                     <div className="logout" onClick={handleLogout}>Logout</div>
                   </div>
@@ -417,7 +421,7 @@ const VendorNavbar = ({ vendor: initialVendor, hasSidebar }) => {
     let alive = true;
     (async () => {
       try {
-        const res  = await fetch(`http://localhost:5000/api/vendor/notifications`, {
+        const res  = await fetch(`${API_ORIGIN}/api/vendor/notifications`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         const data = await res.json();
@@ -441,14 +445,14 @@ const VendorNavbar = ({ vendor: initialVendor, hasSidebar }) => {
     setToggling(true);
     const newVal = !isActive;
     try {
-      const res = await fetch(`http://localhost:5000/api/vendor/toggle-active`, {
+      const res = await fetch(`${API_ORIGIN}/api/vendor/toggle-active`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ is_active: newVal ? 1 : 0 }),
+        body: JSON.stringify({ is_active: newVal }),
       });
       if (res.ok) {
         setIsActive(newVal);
-        const updated = { ...vendor, is_active: newVal ? 1 : 0 };
+        const updated = { ...vendor, is_active: newVal };
         setVendor(updated);
         localStorage.setItem("vendor", JSON.stringify(updated));
       }
@@ -460,14 +464,14 @@ const VendorNavbar = ({ vendor: initialVendor, hasSidebar }) => {
   const toggleMeal = async (meal) => {
     const newVal = !mealStatus[meal];
     try {
-      const res = await fetch(`http://localhost:5000/api/vendor/toggle-meal`, {
+      const res = await fetch(`${API_ORIGIN}/api/vendor/toggle-meal`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ meal, value: newVal ? 1 : 0 }),
+        body: JSON.stringify({ meal, value: newVal }),
       });
       if (res.ok) {
         setMealStatus(prev => ({ ...prev, [meal]: newVal }));
-        const updated = { ...vendor, [meal]: newVal ? 1 : 0 };
+        const updated = { ...vendor, [meal]: newVal };
         setVendor(updated);
         localStorage.setItem("vendor", JSON.stringify(updated));
       }
@@ -479,7 +483,7 @@ const VendorNavbar = ({ vendor: initialVendor, hasSidebar }) => {
   const saveSettings = async () => {
     setSavingSettings(true);
     try {
-      const res = await fetch(`http://localhost:5000/api/vendor/update-profile`, {
+      const res = await fetch(`${API_ORIGIN}/api/vendor/update-profile`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify(settings),
@@ -503,6 +507,8 @@ const VendorNavbar = ({ vendor: initialVendor, hasSidebar }) => {
     setTimeout(() => {
       localStorage.removeItem("vendor");
       localStorage.removeItem("token");
+      localStorage.removeItem("role");
+      localStorage.removeItem("isLoggedIn");
       setLoggingOut(false);
       window.dispatchEvent(new Event("auth-changed"));
       navigate("/user-login", { replace: true });
@@ -571,7 +577,7 @@ const VendorNavbar = ({ vendor: initialVendor, hasSidebar }) => {
                       {isActive ? "● Open" : "● Closed"}
                     </span>
                   </div>
-                  <div onClick={() => { navigate("/vendor-profile"); setShowMenu(false); }}>
+                  <div onClick={() => { navigate("/vendor-dashboard/shop-profile"); setShowMenu(false); }}>
                     <FaEdit style={{ marginRight: 9 }} />Edit Profile
                   </div>
                   <div onClick={() => { navigate("/vendor-dashboard"); setShowMenu(false); }}>

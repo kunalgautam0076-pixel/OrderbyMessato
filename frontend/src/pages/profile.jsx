@@ -1,10 +1,15 @@
 import { useState, useEffect } from "react";
 import "./profile.css";
 import { useNavigate } from "react-router-dom";
+import { API_ORIGIN } from "../utils/api";
 
 /* ── tiny helpers ── */
-const BASE = "http://localhost:5000";
-const docUrl = (path) => (path ? `${BASE}/${path.replace(/^\//, "")}` : null);
+const BASE = API_ORIGIN;
+const docUrl = (path) => {
+  if (!path) return null;
+  if (path.startsWith("http")) return path;
+  return `${BASE}/${path.replace(/^\//, "")}`;
+};
 
 const SECTION = ({ title, icon, children }) => (
   <div className="upr-section">
@@ -78,6 +83,8 @@ const Profile = () => {
     try { return JSON.parse(localStorage.getItem("user")); }
     catch { return null; }
   });
+  const role = localStorage.getItem("role") || "user";
+  const isVendor = role === "vendor";
 
   const [profile,     setProfile]     = useState(null);
   const [loading,     setLoading]     = useState(true);
@@ -106,26 +113,52 @@ const Profile = () => {
     const fetchProfile = async () => {
       try {
         const token = localStorage.getItem("token");
-        const res = await fetch(`${BASE}/api/vendor/profile`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        const data = await res.json();
-        if (data) {
-          setProfile(data);
-          const nameParts = (data.owner_name || "").split(" ");
-          setFields({
-            firstName:   nameParts[0] || "",
-            lastName:    nameParts.slice(1).join(" ") || "",
-            email:       data.email        || "",
-            mobile:      data.mobile       || "",
-            altMobile:   data.alt_mobile   || "",
-            country:     data.country      || "India",
-            state:       data.state        || data.town || "Maharashtra",
-            zip:         data.pincode      || "",
-            town:        data.town         || "",
-            shopName:    data.shop_name    || "",
-            description: data.description || "",
+        if (!token) { setLoading(false); return; }
+
+        if (isVendor) {
+          const res = await fetch(`${BASE}/api/vendor/profile`, {
+            headers: { Authorization: `Bearer ${token}` },
           });
+          const data = await res.json();
+          if (res.ok && data) {
+            setProfile(data);
+            const nameParts = (data.owner_name || "").split(" ");
+            setFields({
+              firstName:   nameParts[0] || "",
+              lastName:    nameParts.slice(1).join(" ") || "",
+              email:       data.email        || "",
+              mobile:      data.mobile       || "",
+              altMobile:   data.alt_mobile   || "",
+              country:     data.country      || "India",
+              state:       data.state        || data.town || "Maharashtra",
+              zip:         data.pincode      || "",
+              town:        data.town         || "",
+              shopName:    data.shop_name    || "",
+              description: data.description || "",
+            });
+          }
+        } else {
+          const res = await fetch(`${BASE}/api/user/profile`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          const data = await res.json();
+          if (res.ok && data) {
+            setProfile(data);
+            const nameParts = (data.name || "").split(" ");
+            setFields({
+              firstName:   nameParts[0] || "",
+              lastName:    nameParts.slice(1).join(" ") || "",
+              email:       data.email       || "",
+              mobile:      data.user_number || "",
+              altMobile:   "",
+              country:     "India",
+              state:       "Maharashtra",
+              zip:         "",
+              town:        data.location    || "",
+              shopName:    "",
+              description: data.food_type   || "Veg",
+            });
+          }
         }
       } catch (err) {
         console.error("Profile fetch error", err);
@@ -134,9 +167,9 @@ const Profile = () => {
       }
     };
     fetchProfile();
-  }, []);
+  }, [isVendor]);
 
-  if (!user) return <p style={{ padding: 20 }}>User not logged in</p>;
+  if (!user && !isVendor) return <p style={{ padding: 20 }}>User not logged in</p>;
   if (loading) return (
     <div className="upr-loader-wrapper">
       <div className="upr-spinner" />
@@ -155,39 +188,60 @@ const Profile = () => {
     setSaving(true);
     try {
       const token = localStorage.getItem("token");
-      const res = await fetch(`${BASE}/api/vendor/profile`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          ownerName:   `${fields.firstName} ${fields.lastName}`.trim(),
-          email:       fields.email,
-          mobile:      fields.mobile,
-          alt_mobile:  fields.altMobile,
-          country:     fields.country,
-          state:       fields.state,
-          zip:         fields.zip,
-          town:        fields.town,
-          shopName:    fields.shopName,
-          description: fields.description,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || "Save failed");
+      if (isVendor) {
+        const res = await fetch(`${BASE}/api/vendor/profile`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            ownerName:   `${fields.firstName} ${fields.lastName}`.trim(),
+            email:       fields.email,
+            mobile:      fields.mobile,
+            alt_mobile:  fields.altMobile,
+            country:     fields.country,
+            state:       fields.state,
+            zip:         fields.zip,
+            town:        fields.town,
+            shopName:    fields.shopName,
+            description: fields.description,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || "Save failed");
 
-      const stored = JSON.parse(localStorage.getItem("user") || "{}");
-      stored.name = `${fields.firstName} ${fields.lastName}`.trim();
-      localStorage.setItem("user", JSON.stringify(stored));
+        setEditing(false);
+        showToast(
+          data.requiresApproval
+            ? "Profile submitted — waiting for admin approval"
+            : "Profile updated successfully ✓",
+          "success"
+        );
+      } else {
+        const fullName = `${fields.firstName} ${fields.lastName}`.trim();
+        const res = await fetch(`${BASE}/api/user/profile`, {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            name: fullName,
+            user_number: fields.mobile,
+            location: fields.town,
+            food_type: fields.description || "Veg",
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || "Save failed");
 
-      setEditing(false);
-      showToast(
-        data.requiresApproval
-          ? "Profile submitted — waiting for admin approval"
-          : "Profile updated successfully ✓",
-        "success"
-      );
+        const stored = JSON.parse(localStorage.getItem("user") || "{}");
+        stored.name = fullName;
+        localStorage.setItem("user", JSON.stringify(stored));
+        setEditing(false);
+        showToast("Profile updated successfully ✓", "success");
+      }
     } catch (err) {
       showToast(err.message || "Something went wrong", "error");
     } finally {

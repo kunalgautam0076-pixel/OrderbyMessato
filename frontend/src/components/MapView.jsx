@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import axios from "axios";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { API_ORIGIN } from "../utils/api";
 
 // 🔧 Fix default marker icon issue
 delete L.Icon.Default.prototype._getIconUrl;
@@ -53,19 +54,21 @@ const MapView = () => {
     const fetchServices = async () => {
       try {
         let res = await axios.get(
-          `http://localhost:5000/api/tiffin/nearby?lat=${userLocation.lat}&lng=${userLocation.lng}&radius=1`
+          `${API_ORIGIN}/api/map/nearby?lat=${userLocation.lat}&lng=${userLocation.lng}&radius=1`
         );
+        let list = Array.isArray(res.data) ? res.data : res.data?.services || [];
 
-        if (!res.data.services || res.data.services.length === 0) {
+        if (list.length === 0) {
           res = await axios.get(
-            `http://localhost:5000/api/tiffin/nearby?lat=${userLocation.lat}&lng=${userLocation.lng}&radius=2`
+            `${API_ORIGIN}/api/map/nearby?lat=${userLocation.lat}&lng=${userLocation.lng}&radius=2`
           );
+          list = Array.isArray(res.data) ? res.data : res.data?.services || [];
           setRadiusUsed(2);
         } else {
           setRadiusUsed(1);
         }
 
-        setServices(res.data.services || []);
+        setServices(list);
       } catch (err) {
         console.error(err);
         setError("Failed to load nearby tiffin services");
@@ -123,11 +126,11 @@ const MapView = () => {
           {/* VENDOR MARKERS */}
           {services.map((s) => (
             <Marker
-              key={s.id}
+              key={s.vendor_id || s.id}
               position={[Number(s.latitude), Number(s.longitude)]}
             >
               <Popup>
-                <strong>{s.name}</strong>
+                <strong>{s.shop_name || s.name}</strong>
                 <br />
                 {Number(s.distance).toFixed(2)} km away
               </Popup>

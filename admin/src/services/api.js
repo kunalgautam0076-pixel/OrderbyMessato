@@ -1,10 +1,12 @@
 import axios from "axios";
 
+export const API_ORIGIN = import.meta.env.VITE_API_BASE_URL || "http://localhost:5000";
+
 /* =========================
    AXIOS INSTANCE
 ========================= */
 const API = axios.create({
-  baseURL: "http://localhost:5000/api",
+  baseURL: `${API_ORIGIN}/api`,
   headers: {
     "Content-Type": "application/json",
   },
@@ -55,7 +57,12 @@ API.interceptors.response.use(
       localStorage.removeItem("user");
       localStorage.removeItem("isLoggedIn");
 
-      window.location.href = "/admin-login";
+      if (!window.location.pathname.startsWith("/admin-login") &&
+          !window.location.pathname.startsWith("/admin-register") &&
+          !window.location.pathname.startsWith("/admin-forgot-password") &&
+          !window.location.pathname.startsWith("/admin-reset-password")) {
+        window.location.href = "/admin-login";
+      }
     }
 
     return Promise.reject(error);

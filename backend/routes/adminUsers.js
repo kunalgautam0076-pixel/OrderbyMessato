@@ -22,7 +22,7 @@ router.get(
       
       const oneWeekAgo = new Date();
       oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
-      const newWeek = await User.countDocuments({ created_at: { $gte: oneWeekAgo } });
+      const newWeek = await User.countDocuments({ createdAt: { $gte: oneWeekAgo } });
 
       res.json({ total, active, blocked, newWeek });
     } catch (err) {
@@ -66,7 +66,8 @@ router.get(
           user_number: u.user_number,
           status: u.status,
           block_reason: u.block_reason,
-          created_at: u.created_at,
+          location: u.location || null,
+          created_at: u.createdAt || u.created_at,
           orders: ordersCount,
           subscriptions: subsCount
         };

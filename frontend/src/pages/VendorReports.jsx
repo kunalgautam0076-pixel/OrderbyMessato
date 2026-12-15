@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import "./VendorReports.css";
-// import axios from "../utils/api";
+import API from "../utils/api";
 
 const VendorReports = () => {
   const [reports, setReports] = useState({
@@ -19,22 +19,9 @@ const VendorReports = () => {
     : [];
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
-
-    fetch(`http://localhost:5000/api/vendor/reports`, {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`, // ✅ FIXED
-      },
-    })
+    API.get("/vendor/reports")
       .then((res) => {
-        if (res.status === 401) {
-          throw new Error("Unauthorized - Please login again");
-        }
-        return res.json();
-      })
-      .then((data) => {
+        const data = res.data || {};
         setReports({
           revenue: Number(data.revenue) || 0,
           totalOrders: Number(data.totalOrders) || 0,

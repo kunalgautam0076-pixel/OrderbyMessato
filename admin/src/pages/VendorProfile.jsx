@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import API from "../services/api";
+import API, { API_ORIGIN } from "../services/api";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import "./VendorProfile.css";
@@ -17,14 +17,14 @@ import {
 const fileUrl = (path) => {
   if (!path) return null;
   if (path.startsWith("http")) return path;
-  return `https://messatoweb-beryl.vercel.app/${path}`;
+  return `${API_ORIGIN}${path.startsWith("/") ? "" : "/"}${path}`;
 };
 
 export default function VendorProfile() {
   const { id } = useParams();
   const navigate = useNavigate();
 
-  const [vendor, setVendor] = useState(null);
+  const [vendor, setVendor] = useState(undefined);
   const [reason, setReason] = useState("");
   const [showReject, setShowReject] = useState(false);
   const [previewDoc, setPreviewDoc] = useState(null);
@@ -331,6 +331,24 @@ export default function VendorProfile() {
                 onClick={() => setPreviewDoc(fileUrl(vendor.shop_act_license))}
               >
                 Shop Act License
+              </button>
+            )}
+
+            {vendor.aadhaar_doc && (
+              <button
+                className="doc-btn"
+                onClick={() => setPreviewDoc(fileUrl(vendor.aadhaar_doc))}
+              >
+                Aadhaar Card
+              </button>
+            )}
+
+            {vendor.pan_doc && (
+              <button
+                className="doc-btn"
+                onClick={() => setPreviewDoc(fileUrl(vendor.pan_doc))}
+              >
+                PAN Card
               </button>
             )}
           </div>

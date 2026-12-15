@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useMemo } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import socket from "../socket";
@@ -16,12 +16,12 @@ export default function AddressTracking() {
   const userMarkerRef = useRef(null);
   const routeLayerRef = useRef(null);
 
-  const truckIcon = L.divIcon({
-  className: "truck-icon",
-  html: `<img src="https://cdn-icons-png.flaticon.com/512/1995/1995528.png" class="truck-img" />`,
-  iconSize: [40, 40],
-  iconAnchor: [20, 20],
-});
+  const truckIcon = useMemo(() => L.divIcon({
+    className: "truck-icon",
+    html: `<img src="https://cdn-icons-png.flaticon.com/512/1995/1995528.png" class="truck-img" />`,
+    iconSize: [40, 40],
+    iconAnchor: [20, 20],
+  }), []);
 
 
 const calculateBearing = (startLat, startLng, endLat, endLng) => {
@@ -91,6 +91,7 @@ const calculateBearing = (startLat, startLng, endLat, endLng) => {
   };
 
   fetchOrders();
+  if (!socket.connected) socket.connect();
 
   // 🔥 Auto refresh when order status changes
   socket.on("orderStatusUpdated", fetchOrders);

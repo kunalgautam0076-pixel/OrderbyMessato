@@ -83,7 +83,7 @@ const Users = () => {
       setShowReason(false);
       setBlockReason("");
       fetchAll();
-    } catch (err) {
+    } catch {
       console.error("Status update failed");
     }
   };
@@ -237,20 +237,25 @@ const Users = () => {
 
       {/* BLOCK MODAL */}
       {showReason && (
-        <div className="drawer-overlay">
-          <div className="block-modal">
+        <div className="drawer-overlay" onClick={() => setShowReason(false)}>
+          <div className="block-modal" onClick={(e) => e.stopPropagation()}>
             <h4>Block User</h4>
             <textarea
               value={blockReason}
               onChange={(e) => setBlockReason(e.target.value)}
               placeholder="Enter block reason..."
             />
-            <button
-              className="danger"
-              onClick={() => updateStatus("blocked")}
-            >
-              Confirm Block
-            </button>
+            <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end" }}>
+              <button type="button" onClick={() => setShowReason(false)}>
+                Cancel
+              </button>
+              <button
+                className="danger"
+                onClick={() => updateStatus("blocked")}
+              >
+                Confirm Block
+              </button>
+            </div>
           </div>
         </div>
       )}
