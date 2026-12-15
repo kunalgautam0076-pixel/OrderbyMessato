@@ -399,6 +399,7 @@ function CalendarStrip({ selected, onSelect, menuList }) {
 ═══════════════════════════════ */
 const EMPTY_FORM = {
   name:"", description:"", price:"", cuisine:"",
+  category:"",
   foodType:"Veg", mealType:"Breakfast",
   menuScope:"Daily", menu_date:"",
   dayOfWeek:"", monthName:"", _files:[],
@@ -568,6 +569,21 @@ function MenuModal({ isEditing, form, setForm, onSave, onClose, saving, sharedFi
                 <input className="mf-input" placeholder="e.g. Punjabi, South Indian"
                   value={form.cuisine} onChange={e=>setForm(f=>({...f,cuisine:e.target.value}))} />
               </div>
+            </div>
+
+            {/* menu category */}
+            <div className="mf-row">
+              <label className="mf-lbl">Food Category <span className="mf-opt">(optional)</span></label>
+              <select
+                className="mf-input"
+                value={form.category || ""}
+                onChange={e=>setForm(f=>({...f,category:e.target.value}))}
+              >
+                <option value="">Select category</option>
+                {TIFFIN_CATEGORIES.map(cat => (
+                  <option key={cat.key} value={cat.label}>{cat.icon} {cat.label}</option>
+                ))}
+              </select>
             </div>
 
             {/* date — FIX: reads selected value as local */}
@@ -764,6 +780,7 @@ const VendorMenuPage = () => {
       description: item.description || "",
       price:       item.price       || "",
       cuisine:     item.cuisine     || "",
+      category:    item.category    || "",
       foodType:    item.food_type   || "Veg",
       mealType:    item.meal_type   || "Breakfast",
       dayOfWeek:   item.day_of_week || "",
@@ -810,6 +827,7 @@ const VendorMenuPage = () => {
       fd.append("description",  form.description || "");
       fd.append("price",        form.price);
       fd.append("cuisine",      form.cuisine     || "");
+      fd.append("category",     form.category    || "");
       fd.append("foodType",     form.foodType);
       fd.append("mealType",     form.mealType);
       fd.append("menuScope",    form.menuScope);

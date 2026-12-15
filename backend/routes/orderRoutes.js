@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 
+const mongoose = require("mongoose");
 const { URL } = require("url");
 require("dotenv").config();
 const controller = require("../controllers/orderController");
@@ -40,6 +41,8 @@ router.get("/my-orders", verifyToken, async (req, res) => {
     const orders = await Order.find({ user_id: userId }).sort({ _id: -1 }).lean();
 
     for (const order of orders) {
+      order.id = order._id.toString();
+
       // Assuming order items might be embedded or we need to lookup manually if it's a separate model
       // But usually in Mongo, order items are embedded. If they are an array of objects with menu_id:
       // We will emulate the join
@@ -72,6 +75,12 @@ router.get("/my-orders", verifyToken, async (req, res) => {
               name: menuData.name,
               image: images[0] || null,
               images
+            });
+          } else {
+            populatedItems.push({
+              ...item,
+              name: item.name || "Menu item",
+              image: item.image || null,
             });
           }
         }
@@ -215,10 +224,19 @@ router.post("/place", verifyToken, async (req, res) => {
     let order_status = "Preparing"; 
 
     /* ================= INSERT ORDER ================= */
-    const orderItems = cart.map(item => ({
-      menu_id: item.id,
-      quantity: item.quantity,
-      price: item.price
+    const orderItems = await Promise.all(cart.map(async item => {
+      let menu = null;
+      if (item.id && mongoose.Types.ObjectId.isValid(item.id)) {
+        menu = await Menu.findById(item.id).lean();
+      }
+
+      return {
+        menu_id: item.id,
+        name: menu?.name || item.name || "Menu Item",
+        quantity: Number(item.quantity || 1),
+        price: Number(item.price || menu?.price || 0),
+        image: menu?.image || item.image || null
+      };
     }));
 
     const newOrder = new Order({
@@ -318,6 +336,10 @@ router.get("/:id", verifyToken, async (req, res) => {
     const orderId = req.params.id;
     const userId = req.auth.id;
 
+    if (!mongoose.Types.ObjectId.isValid(orderId)) {
+      return res.status(400).json({ message: "Invalid order ID" });
+    }
+
     console.log("========== ORDER DEBUG ==========");
     console.log("Requested Order ID:", orderId);
     console.log("Token User ID:", userId);
@@ -329,7 +351,15 @@ router.get("/:id", verifyToken, async (req, res) => {
       return res.status(404).json({ message: "Order not found" });
     }
 
-    const vendor = await Vendor.findOne({ vendor_id: order.vendor_id }).lean();
+    order.id = order._id.toString();
+
+    let vendor = null;
+    if (mongoose.Types.ObjectId.isValid(order.vendor_id)) {
+      vendor = await Vendor.findById(order.vendor_id).lean();
+    }
+    if (!vendor && Number.isInteger(Number(order.vendor_id))) {
+      vendor = await Vendor.findOne({ vendor_id: Number(order.vendor_id) }).lean();
+    }
     if (vendor) {
       order.vendor_name = vendor.shop_name;
       order.vendor_latitude = vendor.latitude;

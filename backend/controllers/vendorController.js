@@ -211,7 +211,7 @@ const addMenu = async (req, res) => {
 
     const {
       name, description, price, cuisine,
-      foodType, mealType, menuScope,
+      foodType, mealType, menuScope, category,
       menu_date, tiffin_items, latitude, longitude,
     } = req.body;
 
@@ -245,8 +245,10 @@ const addMenu = async (req, res) => {
         description: description || null,
         price: price ? Number(price) : null,
         cuisine: cuisine || null,
+        category: category || null,
         meal_type: mealType,
         food_type: foodType || "Veg",
+        is_available: true,
         menu_scope: menuScope,
         day_of_week: dayOfWeek,
         month_name: parsedMonthName,
@@ -326,7 +328,7 @@ const updateMenu = async (req, res) => {
 
     const {
       name, description, price, cuisine,
-      foodType, mealType, menuScope,
+      foodType, mealType, menuScope, category,
       menu_date, tiffin_items, latitude, longitude,
     } = req.body;
 
@@ -361,6 +363,7 @@ const updateMenu = async (req, res) => {
         description: description || existing.description,
         price: price ? Number(price) : existing.price,
         cuisine: cuisine || existing.cuisine,
+        category: category || existing.category,
         meal_type: mealType || existing.meal_type,
         food_type: foodType || existing.food_type,
         menu_scope: targetScope,

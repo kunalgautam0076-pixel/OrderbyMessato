@@ -20,7 +20,7 @@ const formatIST = (dateString) => {
   });
 };
 
-
+const getOrderId = (order) => order?.id || order?._id || "";
 
 const MyOrders = () => {
   const [orders, setOrders] = useState([]);
@@ -123,14 +123,14 @@ useEffect(() => {
         {/* ORDER LIST */}
         {orders.map((order) => (
           <div
-            key={order.id}
+            key={getOrderId(order)}
             className="order-card clickable"
-            onClick={() => navigate(`/orders/${order.id}`)}
+            onClick={() => getOrderId(order) && navigate(`/orders/${getOrderId(order)}`)}
           >
             {/* TOP */}
             <div className="order-top">
               <span>
-                <strong>Order ID:</strong> #{order.id}
+                <strong>Order ID:</strong> #{getOrderId(order)}
               </span>
 
               <span className={`status ${order.status?.toLowerCase()}`}>
@@ -166,7 +166,7 @@ useEffect(() => {
                 <ul className="order-items-list">
                   {Array.isArray(order.items) && order.items.length > 0 ? (
                     order.items.map((item, i) => (
-                      <li key={i}>
+                      <li key={item.menu_id || item._id || `${order.id}-${i}`}>
                         {item.name} × {item.quantity}
                       </li>
                     ))
@@ -194,7 +194,7 @@ useEffect(() => {
                           className="pay-btn"
                           onClick={(e) => {
                             e.stopPropagation();
-                            navigate(`/payment/${order.id}`);
+                            navigate(`/payment/${getOrderId(order)}`);
                           }}
                         >
                           Pay Now
@@ -204,7 +204,7 @@ useEffect(() => {
                           className="cancel-btn"
                           onClick={(e) => {
                             e.stopPropagation();
-                            cancelOrder(order.id);
+                            cancelOrder(getOrderId(order));
                           }}
                         >
                           Cancel
@@ -230,7 +230,7 @@ useEffect(() => {
       className="track-btn"
       onClick={(e) => {
         e.stopPropagation();
-        navigate(`/orders/${order.id}?track=true`);
+        navigate(`/orders/${getOrderId(order)}?track=true`);
       }}
     > Track order</button>
                       🚚 Your order is on the way

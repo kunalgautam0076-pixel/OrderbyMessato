@@ -237,6 +237,7 @@ router.get("/nearby", async (req, res) => {
 
       return {
         ...m.toObject(),
+        id: m._id,
         image: prefixedImages[0] || null,
         images: prefixedImages,
         shop_name: v?.shop_name,
