@@ -23,4 +23,7 @@ const menuSchema = new mongoose.Schema(
   { timestamps: { createdAt: "created_at", updatedAt: "updated_at" } }
 );
 
+menuSchema.index({ vendor_id: 1, is_available: 1, meal_type: 1 });
+menuSchema.index({ meal_type: 1, is_available: 1, menu_scope: 1 });
+
 module.exports = mongoose.model("Menu", menuSchema);

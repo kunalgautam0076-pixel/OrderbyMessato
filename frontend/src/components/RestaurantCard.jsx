@@ -55,8 +55,9 @@ const RestaurantCard = ({ restaurant }) => {
     ? restaurant.images.filter(Boolean)
     : restaurant.image ? [restaurant.image] : [];
 
-  const [idx, setIdx]   = useState(0);
-  const ticker          = useRef(null);
+  const [idx, setIdx] = useState(0);
+  const [hovered, setHovered] = useState(false);
+  const ticker = useRef(null);
 
   if (!restaurant?.id || !restaurant.name || images.length === 0) return null;
 
@@ -75,6 +76,7 @@ const RestaurantCard = ({ restaurant }) => {
   );
 
   const handleEnter = () => {
+    setHovered(true);
     if (images.length <= 1) return;
     ticker.current = setInterval(() => setIdx((p) => (p + 1) % images.length), 650);
   };
@@ -104,12 +106,17 @@ const RestaurantCard = ({ restaurant }) => {
 
       {/* ── IMAGE ── */}
       <div className="rc__img-wrap" onMouseEnter={handleEnter} onMouseLeave={handleLeave}>
-        {images.map((img, i) => (
-          <img key={i} src={img} alt="food"
-            className={`rc__img ${i === idx ? "rc__img--on" : ""}`}
-            draggable={false}
-          />
-        ))}
+        {images.map((img, i) => {
+          if (!hovered && i > 0) return null;
+          return (
+            <img key={i} src={img} alt={restaurant.name || "food"}
+              className={`rc__img ${i === idx ? "rc__img--on" : ""}`}
+              loading="lazy"
+              decoding="async"
+              draggable={false}
+            />
+          );
+        })}
         <div className="rc__scrim" />
 
         {/* Veg / Non-Veg badge */}

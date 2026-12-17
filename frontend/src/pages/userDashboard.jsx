@@ -1,14 +1,15 @@
-import { useState, useRef, useEffect } from "react";
+import { lazy, Suspense, useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 
 import Navbar from "../components/navbar";
 import MealTab from "../components/MealTab";
 import InspirationCarousel from "../components/InspirationCarousel";
-import LunchTab from "../components/LunchTab";
 import BreakfastTab from "../components/breakFastTab";
-import DinnerTab from "../components/DinnerTab";
 import Footer from "../components/footer";
 import { API_ORIGIN } from "../utils/api";
+
+const LunchTab = lazy(() => import("../components/LunchTab"));
+const DinnerTab = lazy(() => import("../components/DinnerTab"));
 
 import "./userDashboard.css";
 
@@ -171,7 +172,9 @@ const UserDashboard = () => {
             Lunch near you
           </h2>
 
-          <LunchTab vendors={lunchVendors} />
+          <Suspense fallback={<div style={{ padding: 24, textAlign: "center", color: "#64748b" }}>Loading lunch menu…</div>}>
+            <LunchTab vendors={lunchVendors} />
+          </Suspense>
         </section>
       )}
 
@@ -181,7 +184,9 @@ const UserDashboard = () => {
             Dinner near you
           </h2>
 
-          <DinnerTab vendors={dinnerVendors} />
+          <Suspense fallback={<div style={{ padding: 24, textAlign: "center", color: "#64748b" }}>Loading dinner menu…</div>}>
+            <DinnerTab vendors={dinnerVendors} />
+          </Suspense>
         </section>
       )}
 

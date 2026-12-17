@@ -1,11 +1,12 @@
-import { useState, useEffect } from "react";
+import { lazy, Suspense, useState, useEffect } from "react";
 import { useNavigate, useLocation, Outlet } from "react-router-dom";
 import Navbar from "../components/navbar";
 import VendorSideMenu from "./VendorSideMenu";
-import VendorShopProfilePage from "./VendorShopProfilePage";
-import UnderReviewPage from "./UnderReviewPage";
-import RejectedPage from "./RejectedPage";
 import API from "../utils/api";
+
+const VendorShopProfilePage = lazy(() => import("./VendorShopProfilePage"));
+const UnderReviewPage = lazy(() => import("./UnderReviewPage"));
+const RejectedPage = lazy(() => import("./RejectedPage"));
 
 const VendorDashboard = () => {
   const navigate = useNavigate();
@@ -66,18 +67,34 @@ const VendorDashboard = () => {
   const status = vendor?.status?.toLowerCase();
 
   if (status === "incomplete") {
-    return <VendorShopProfilePage />;
+    return (
+      <Suspense fallback={<div style={{ padding: 50 }}>Loading...</div>}>
+        <VendorShopProfilePage />
+      </Suspense>
+    );
   }
 
   if (status === "pending") {
-    return <UnderReviewPage />;
+    return (
+      <Suspense fallback={<div style={{ padding: 50 }}>Loading...</div>}>
+        <UnderReviewPage />
+      </Suspense>
+    );
   }
 
   if (status === "rejected") {
     if (location.pathname.includes("shop-profile")) {
-      return <VendorShopProfilePage />;
+      return (
+        <Suspense fallback={<div style={{ padding: 50 }}>Loading...</div>}>
+          <VendorShopProfilePage />
+        </Suspense>
+      );
     }
-    return <RejectedPage reason={vendor.reject_reason} />;
+    return (
+      <Suspense fallback={<div style={{ padding: 50 }}>Loading...</div>}>
+        <RejectedPage reason={vendor.reject_reason} />
+      </Suspense>
+    );
   }
 
   if (status === "approved") {

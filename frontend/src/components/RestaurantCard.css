@@ -2,7 +2,7 @@
    RestaurantCard.css  ·  Blue & White
 ═══════════════════════════════════════ */
 
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display&display=swap');
+/* Fonts loaded non-blocking via index.html */
 
 :root {
   --rc-font:    'DM Sans', sans-serif;

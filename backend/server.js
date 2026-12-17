@@ -17,6 +17,7 @@ const hpp = require("hpp");
 const cron = require("node-cron");
 const fs = require("fs");
 const path = require("path");
+const zlib = require("zlib");
 const { URL } = require("url");
 const { Server } = require("socket.io");
 const connectDB = require("./config/mongoDb");
@@ -203,6 +204,34 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
+// Zero-dependency gzip compression for JSON API payloads > 1KB
+app.use((req, res, next) => {
+  const acceptEncoding = req.headers["accept-encoding"] || "";
+  if (!acceptEncoding.includes("gzip")) return next();
+
+  const origJson = res.json.bind(res);
+  res.json = (body) => {
+    if (res.headersSent) return origJson(body);
+    try {
+      const payload = Buffer.from(JSON.stringify(body));
+      if (payload.length < 1024) {
+        return origJson(body);
+      }
+      zlib.gzip(payload, (err, compressed) => {
+        if (err || res.headersSent) return origJson(body);
+        res.setHeader("Content-Encoding", "gzip");
+        res.setHeader("Vary", "Accept-Encoding");
+        res.setHeader("Content-Type", "application/json; charset=utf-8");
+        res.setHeader("Content-Length", compressed.length);
+        res.status(res.statusCode || 200).send(compressed);
+      });
+    } catch {
+      return origJson(body);
+    }
+  };
+  next();
+});
+
 /* =========================
    🔹 SESSION STORE
    Use MySQLStore locally / in long-running servers.
@@ -276,10 +305,10 @@ app.use("/api/admin/audit", require("./routes/adminAudit"));
 app.use("/api/admin/bills", require("./routes/billRoutes"));
 app.use("/api/admin/earnings", require("./routes/adminEarningRoutes"));
 
-// Static
+// Static (cached in browser for fast repeat loads)
 // serve from whichever directory we ended up using (could be /tmp)
-app.use("/uploads", express.static(uploadsDir));
-app.use("/bills", express.static(billsDir));
+app.use("/uploads", express.static(uploadsDir, { maxAge: "7d", etag: true }));
+app.use("/bills", express.static(billsDir, { maxAge: "7d", etag: true }));
 
 /* =========================
    🔹 ROOT

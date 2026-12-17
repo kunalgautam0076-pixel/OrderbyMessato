@@ -2,7 +2,7 @@
    VENDOR DASHBOARD — FINAL THEME
    Light/Dark via [data-vd-theme]
 ═══════════════════════════════════════════ */
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+/* Fonts loaded non-blocking via index.html */
 
 /* ── LIGHT ── */
 [data-vd-theme="light"], .vd-root {

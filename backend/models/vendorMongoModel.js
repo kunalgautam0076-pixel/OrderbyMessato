@@ -36,5 +36,6 @@ const vendorSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+vendorSchema.index({ status: 1, is_active: 1 });
 
 module.exports = mongoose.model("Vendor", vendorSchema);

@@ -22,13 +22,15 @@ router.get("/nearby", async (req, res) => {
       return res.status(400).json({ message: "Invalid coordinates" });
     }
 
-    // 1. Fetch all approved and active vendors with lat/lng
+    // 1. Fetch all approved and active vendors with lat/lng (lean + tight projection)
     const vendors = await Vendor.find({
       status: "approved",
       is_active: true,
       latitude: { $ne: null },
       longitude: { $ne: null },
-    });
+    })
+      .select("_id shop_name latitude longitude")
+      .lean();
 
     // 2. Haversine function
     const getDistance = (lat1, lon1, lat2, lon2) => {
@@ -58,6 +60,7 @@ router.get("/nearby", async (req, res) => {
       .filter(v => v.distance <= r)
       .sort((a, b) => a.distance - b.distance);
 
+    res.set("Cache-Control", "public, max-age=20, stale-while-revalidate=60");
     res.json(nearby);
   } catch (err) {
     console.error("Nearby vendors error:", err);

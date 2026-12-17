@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import "./landing.css";
 import Navbar from "../components/navbar"
 import foodVideo from "../assets/3578-172488167_small.mp4"
@@ -6,14 +6,26 @@ import Footer from "../components/footer";
 import InspirationCarousel from "../components/InspirationCarousel";
 import MealTab from "../components/MealTab";
 import BreakfastTab from "../components/breakFastTab";
-import LunchTab from "../components/LunchTab";
-import DinnerTab from "../components/DinnerTab";
+
+const LunchTab = lazy(() => import("../components/LunchTab"));
+const DinnerTab = lazy(() => import("../components/DinnerTab"));
 
 const Landing = () => {
   const heroRef = useRef(null);
   const discoveryRef = useRef(null);
   const [showHero, setShowHero] = useState(true);
   const [activeMeal, setActiveMeal] = useState("breakfast");
+  const [loadVideo, setLoadVideo] = useState(false);
+
+  useEffect(() => {
+    const start = () => setLoadVideo(true);
+    if (typeof window !== "undefined" && "requestIdleCallback" in window) {
+      const id = window.requestIdleCallback(start, { timeout: 250 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = setTimeout(start, 60);
+    return () => clearTimeout(timer);
+  }, []);
 
   const openMeals = (meal) => {
     setActiveMeal(meal);
@@ -48,11 +60,12 @@ const Landing = () => {
         <section className="video-hero" ref={heroRef}>
           <video
             className="bg-video"
-            src={foodVideo}
+            src={loadVideo ? foodVideo : undefined}
             autoPlay
             loop
             muted
             playsInline
+            preload="metadata"
           />
           <div className="overlay"></div>
           <div className="hero-content">
@@ -85,8 +98,10 @@ const Landing = () => {
 
           <div className="landing-meal-content">
             {activeMeal === "breakfast" && <BreakfastTab />}
-            {activeMeal === "lunch" && <LunchTab />}
-            {activeMeal === "dinner" && <DinnerTab />}
+            <Suspense fallback={<div style={{ padding: 32, textAlign: "center", color: "#64748b" }}>Loading menu…</div>}>
+              {activeMeal === "lunch" && <LunchTab />}
+              {activeMeal === "dinner" && <DinnerTab />}
+            </Suspense>
           </div>
         </section>
       </main>

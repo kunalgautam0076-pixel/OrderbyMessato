@@ -1,44 +1,49 @@
+import { lazy, Suspense } from "react";
 import { Routes, Route } from "react-router-dom";
-import "leaflet/dist/leaflet.css";
 
-/* ================= USER PAGES ================= */
+/* ================= CRITICAL ENTRY PAGE ================= */
 import Landing from "./pages/landing";
-import UserAuth from "./pages/UserAuth";
-import UserLogin from "./pages/userLogin";
-import UserSignup from "./pages/userSignup";
-import UserDashboard from "./pages/userDashboard";
-import Profile from "./pages/profile";
-import TiffinDashboard from "./pages/TiffinDashboard";
-import MyOrders from "./pages/MyOrder";
-import Logout from "./pages/Logout";
-import CartPage from "./pages/CartPage";
-import CardDetails from "./pages/CardDetails";
-import Payment from "./pages/Payment";
-import OrderDetails from "./pages/orderDetails";
 
-/* ================= VENDOR PAGES ================= */
-import VendorDashboard from "./pages/vendorDashboard";
-import VendorDashboardHome from "./pages/VendorDashboardHome";
-import VendorOrdersPage from "./pages/VendorOrdersPage";
-import VendorSubscriptionsPage from "./pages/VendorSubscriptionsPage";
-import VendorMenuPage from "./pages/VendorMenupage";
-import VendorLiveTrackingPage from "./pages/VendorLiveTrackingPage";
-import VendorPaymentsPage from "./pages/VendorPaymentsPage";
-import VendorShopProfilePage from "./pages/VendorShopProfilePage";
-import VendorOtpDeliveryPage from "./pages/VendorOtpDeliveryPage";
-import VendorReports from "./pages/VendorReports";
-import VendorEarnings from "./pages/VendorEarnings";
+/* ================= LAZY USER PAGES ================= */
+const UserAuth = lazy(() => import("./pages/UserAuth"));
+const UserLogin = lazy(() => import("./pages/userLogin"));
+const UserSignup = lazy(() => import("./pages/userSignup"));
+const UserDashboard = lazy(() => import("./pages/userDashboard"));
+const Profile = lazy(() => import("./pages/profile"));
+const TiffinDashboard = lazy(() => import("./pages/TiffinDashboard"));
+const MyOrders = lazy(() => import("./pages/MyOrder"));
+const Logout = lazy(() => import("./pages/Logout"));
+const CartPage = lazy(() => import("./pages/CartPage"));
+const CardDetails = lazy(() => import("./pages/CardDetails"));
+const Payment = lazy(() => import("./pages/Payment"));
+const OrderDetails = lazy(() => import("./pages/orderDetails"));
 
-/* ================= COMPONENTS ================= */
-import CartProvider from "./components/cartProviser";
+/* ================= LAZY VENDOR PAGES ================= */
+const VendorDashboard = lazy(() => import("./pages/vendorDashboard"));
+const VendorDashboardHome = lazy(() => import("./pages/VendorDashboardHome"));
+const VendorOrdersPage = lazy(() => import("./pages/VendorOrdersPage"));
+const VendorSubscriptionsPage = lazy(() => import("./pages/VendorSubscriptionsPage"));
+const VendorMenuPage = lazy(() => import("./pages/VendorMenupage"));
+const VendorLiveTrackingPage = lazy(() => import("./pages/VendorLiveTrackingPage"));
+const VendorPaymentsPage = lazy(() => import("./pages/VendorPaymentsPage"));
+const VendorShopProfilePage = lazy(() => import("./pages/VendorShopProfilePage"));
+const VendorOtpDeliveryPage = lazy(() => import("./pages/VendorOtpDeliveryPage"));
+const VendorReports = lazy(() => import("./pages/VendorReports"));
+const VendorEarnings = lazy(() => import("./pages/VendorEarnings"));
 
 /* ================= ROUTES ================= */
 import PublicRoute from "./routes/PublicRoute";
 import ProtectedRoute from "./routes/ProtectedRoute";
 
+const RouteFallback = () => (
+  <div style={{ minHeight: "60vh", display: "grid", placeItems: "center", color: "#64748b", fontSize: 14 }}>
+    Loading…
+  </div>
+);
+
 function App() {
   return (
-    <CartProvider>
+    <Suspense fallback={<RouteFallback />}>
       <Routes>
 
         {/* ================= USER ROUTES ================= */}
@@ -99,7 +104,7 @@ function App() {
         </Route>
 
       </Routes>
-    </CartProvider>
+    </Suspense>
   );
 }
 

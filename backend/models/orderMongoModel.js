@@ -59,5 +59,8 @@ const orderSchema = new mongoose.Schema(
   { timestamps: { createdAt: "created_at", updatedAt: "updated_at" } }
 );
 
+orderSchema.index({ user_id: 1, created_at: -1 });
+orderSchema.index({ vendor_id: 1, status: 1, created_at: -1 });
+
 module.exports =
   mongoose.models.Order || mongoose.model("Order", orderSchema);
