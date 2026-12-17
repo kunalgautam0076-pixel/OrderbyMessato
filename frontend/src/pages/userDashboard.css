@@ -46,7 +46,7 @@
 }
 
 @media (max-width: 768px) {
-  :root { --navbar-height: 100px; }
+  :root { --navbar-height: 101px; }
 }
 
 /* ═══════════════════════════════════════════════════
@@ -115,8 +115,8 @@
   box-shadow: var(--shadow-xs), inset 0 1px 0 rgba(255,255,255,0.9);
 }
 
-/* ── Each tab item ── */
-.meal-item {
+/* ── Each tab item inside .meal-tab-inner ── */
+.meal-tab .meal-item {
   position: relative;
   display: flex;
   align-items: center;
@@ -134,12 +134,12 @@
   user-select: none;
 }
 
-.meal-item:hover {
+.meal-tab .meal-item:hover {
   color: var(--blue-600);
   background: rgba(219,234,254,0.5);
 }
 
-.meal-item.active {
+.meal-tab .meal-item.active {
   background: linear-gradient(135deg, var(--blue-600), var(--blue-400));
   color: #fff;
   box-shadow: 0 4px 14px rgba(37,99,235,0.28), 0 1px 4px rgba(37,99,235,0.2);
@@ -147,7 +147,7 @@
 }
 
 /* Remove the old underline pseudo-element */
-.meal-item::after { display: none; }
+.meal-tab .meal-item::after { display: none; }
 
 /* ── Tab emoji/icon ── */
 .meal-item-icon {
@@ -483,7 +483,7 @@
     padding: 4px 5px;
   }
 
-  .meal-item {
+  .meal-tab .meal-item {
     font-size: 12.5px;
     padding: 7px 14px;
     gap: 5px;
@@ -500,7 +500,7 @@
    RESPONSIVE — SMALL MOBILE
 ═══════════════════════════════════════════════════ */
 @media (max-width: 480px) {
-  :root { --tab-height: 10px; }
+  :root { --navbar-height: 97px; --tab-height: 52px; }
 
   .userdashboard-content {
     padding-top: 10px;
@@ -511,13 +511,10 @@
     margin-bottom: 22px;
   }
 
-  .meal-item {
+  .meal-tab .meal-item {
     font-size: 12px;
     padding: 6px 12px;
   }
-
-  /* On very small screens, hide icon to save space */
-  .meal-item-icon { display: none; }
 
   .ud-card-body { padding: 12px 12px 14px; }
   .ud-card-title { font-size: 13.5px; }
@@ -615,8 +612,7 @@
 }
 
 @media (max-width: 480px) {
-  .meal-item{
-   
+  .meal-tab .meal-item {
     justify-content: center;
   }
   .ud-location-banner {

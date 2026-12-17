@@ -1,107 +1,108 @@
 /* ================= MEAL NAVBAR ================= */
 .meal-navbar {
- position: sticky;
-  /* top: var(--navbar-height); */
-  top:0;
-  z-index: 999;
+  position: sticky;
+  top: var(--navbar-height, 68px);
+  z-index: 997;
 
-  display: flex;
-  justify-content: center;        /* 🔥 center tabs */
-  align-items: center;
-
-  width: 100%;
-  background: #ffffff;
-  border-bottom: 1px solid #e5e7eb;
-  gap:200px ;
-  padding: 14px 16px;
-
-  overflow-x: auto;
-  scrollbar-width: none; /* Firefox */
-}
-
-.meal-navbar::-webkit-scrollbar {
-  display: none;           /* Chrome */
-}
-.meal-navbar > * {
-  flex-shrink: 0;
-}
-/* ================= TAB ITEM ================= */
-.meal-item {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: center;
   gap: 8px;
+
+  width: 100%;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid #e2e8f0;
+  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
+  padding: 10px max(16px, calc((100% - 760px) / 2));
+}
+
+/* ================= TAB ITEM ================= */
+.meal-navbar .meal-item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  height: 44px;
+  padding: 8px 14px;
+  margin: 0;
+  border-radius: 12px;
   white-space: nowrap;
 
-  font-size: clamp(13px, 1vw, 15px);
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 600;
   color: #64748b;
+  background: transparent;
 
   cursor: pointer;
   position: relative;
-  padding-bottom: 8px;
-
-  transition: 0.25s ease;
+  user-select: none;
+  transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
 }
 
-/* spacing between tabs */
-.meal-item:not(:last-child) {
-  margin-right: clamp(24px, 6vw, 80px);
+.meal-navbar .meal-item svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: inherit;
 }
 
-/* ICON */
-.meal-item svg {
-  font-size: 16px;
+.meal-navbar .meal-item:hover {
+  color: #1d4ed8;
+  background: #f1f5f9;
 }
 
-/* HOVER */
-.meal-item:hover {
+.meal-navbar .meal-item.active {
   color: #2563eb;
+  font-weight: 700;
+  background: #eff6ff;
+  box-shadow: inset 0 0 0 1px #bfdbfe, 0 2px 8px rgba(37, 99, 235, 0.12);
 }
 
-/* ACTIVE */
-.meal-item.active {
-  color: #2563eb;
-  font-weight: 600;
-}
-
-/* ACTIVE UNDERLINE */
-.meal-item.active::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  bottom: -10px;
-  width: 100%;
-  height: 3px;
-  background: #2563eb;
-  border-radius: 10px;
-}
-
-/* ================= TABLET ================= */
-@media (max-width: 992px) {
-  .meal-item:not(:last-child) {
-    margin-right: 40px;
-  }
+.meal-navbar .meal-item::after {
+  display: none;
 }
 
 /* ================= MOBILE ================= */
-@media (max-width: 600px) {
-
+@media (max-width: 768px) {
   .meal-navbar {
-    justify-content: flex-start; 
-    gap:10px;
-    padding-top: 30px;  /* allow scroll */
+    top: var(--navbar-height, 100px);
+    padding: 8px 12px;
+    gap: 6px;
   }
 
-  .meal-item {
+  .meal-navbar .meal-item {
+    height: 40px;
+    padding: 6px 8px;
     font-size: 13px;
+    gap: 6px;
+    border-radius: 10px;
   }
 
-  .meal-item:not(:last-child) {
-    margin-right: 28px;
+  .meal-navbar .meal-item svg {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+@media (max-width: 360px) {
+  .meal-navbar {
+    padding: 7px 10px;
+    gap: 4px;
   }
 
-  .meal-item.active::after {
-    display: none; /* cleaner mobile UI */
+  .meal-navbar .meal-item {
+    height: 36px;
+    padding: 5px 4px;
+    font-size: 12px;
+    gap: 4px;
+  }
+
+  .meal-navbar .meal-item svg {
+    width: 13px;
+    height: 13px;
   }
 }
 
